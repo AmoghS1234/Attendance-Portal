@@ -1,71 +1,86 @@
-# Hardware Setup & Wiring Guide
+# Raspberry Pi Attendance Appliance: Setup & Wiring Guide
 
-This guide details how to wire the physical components of the Attendance Appliance to the Raspberry Pi.
-
-## Required Components
-- 1x Raspberry Pi (3B+, 4, or Zero 2 W recommended)
-- 1x RC522 RFID SPI Module
-- 1x 0.96" I2C OLED Display (SSD1306)
-- 2x Push Buttons (Momentary)
-- Jumper Wires
+This document contains everything you need to physically wire the components to your Raspberry Pi and initialize the software.
 
 ---
 
-## 1. I2C OLED Display (SSD1306)
+## PART 1: Circuit Wiring Guide
 
-Connects via the standard I2C bus (I2C1).
+This section is written for total beginners. Look at your Raspberry Pi. The GPIO pins are the two rows of 20 metal spikes. 
+**Pin 1** is the pin closest to the SD card slot (on the inside row).
 
-| OLED Pin | Raspberry Pi Pin | Pin Number |
-|----------|------------------|------------|
-| VCC      | 3.3V Power       | 1 or 17    |
-| GND      | Ground           | 6, 9 or 14 |
-| SCL      | GPIO 3 (SCL)     | 5          |
-| SDA      | GPIO 2 (SDA)     | 3          |
+> [!WARNING]
+> ALWAYS turn off the Raspberry Pi and unplug it from power before connecting wires. Connecting wires while powered on can fry the Pi.
 
----
+### Component 1: OLED Screen (SSD1306)
+This uses 4 wires. It's an I2C device.
 
-## 2. SPI RC522 RFID Reader
+1. Connect OLED **VCC** -> to **Physical Pin 1** (3.3V Power)
+2. Connect OLED **GND** -> to **Physical Pin 9** (Ground)
+3. Connect OLED **SCL** -> to **Physical Pin 5** (GPIO 3)
+4. Connect OLED **SDA** -> to **Physical Pin 3** (GPIO 2)
 
-Connects via the primary SPI bus (SPI0).
+### Component 2: RFID Reader (RC522)
+This uses 7 wires. It's an SPI device.
 
-| RC522 Pin | Raspberry Pi Pin | Pin Number |
-|-----------|------------------|------------|
-| 3.3V      | 3.3V Power       | 1 or 17    |
-| RST       | GPIO 25          | 22         |
-| GND       | Ground           | 6, 9 or 14 |
-| MISO      | GPIO 9 (MISO)    | 21         |
-| MOSI      | GPIO 10 (MOSI)   | 19         |
-| SCK       | GPIO 11 (SCLK)   | 23         |
-| SDA / NSS | GPIO 8 (CE0)     | 24         |
+1. Connect RC522 **3.3V** -> to **Physical Pin 17** (3.3V Power)
+   *(CRITICAL: Do NOT connect to 5V. It will permanently destroy the RC522).*
+2. Connect RC522 **RST** -> to **Physical Pin 22** (GPIO 25)
+3. Connect RC522 **GND** -> to **Physical Pin 6** (Ground)
+4. Connect RC522 **MISO** -> to **Physical Pin 21** (GPIO 9)
+5. Connect RC522 **MOSI** -> to **Physical Pin 19** (GPIO 10)
+6. Connect RC522 **SCK** -> to **Physical Pin 23** (GPIO 11)
+7. Connect RC522 **SDA** (or NSS) -> to **Physical Pin 24** (GPIO 8)
 
-*(Note: Ensure you use 3.3V. Using 5V will permanently damage the RC522 and the Pi).*
+### Component 3: The Physical Buttons
+We need two push buttons. You don't need resistors; the code uses the Raspberry Pi's internal resistors.
+Each button has two legs. It doesn't matter which leg goes where.
 
----
+**Button A (The "Start / Accept" Button):**
+1. Connect one leg of Button A to **Physical Pin 11** (GPIO 17).
+2. Connect the other leg to **Physical Pin 14** (Ground).
 
-## 3. Physical Buttons
-
-We use internal Pull-Up resistors in the software, so the buttons should be wired to connect the GPIO pin directly to Ground when pressed. **No external resistors are needed.**
-
-### Button A (Start / Accept / Retry)
-- **Pin 1:** GPIO 17 (Pin 11)
-- **Pin 2:** Ground (Pin 14 or any ground)
-
-### Button B (Cancel / Reject)
-- **Pin 1:** GPIO 27 (Pin 13)
-- **Pin 2:** Ground (Pin 20 or any ground)
+**Button B (The "Cancel / Reject" Button):**
+1. Connect one leg of Button B to **Physical Pin 13** (GPIO 27).
+2. Connect the other leg to **Physical Pin 20** (Ground).
 
 ---
 
-## Testing
+## PART 2: Initializing the Raspberry Pi
 
-If you run `python3 appliance.py` on the Raspberry Pi:
-1. It will automatically detect `RPi.GPIO` and the other libraries.
-2. If it fails to import them, it will fall back to "SIMULATION mode" and ask you to type the inputs via the keyboard.
+Once your circuit is built and you have booted up the Raspberry Pi, follow these exact steps to make the system run automatically.
 
-Ensure I2C and SPI are enabled on your Raspberry Pi:
+### Step 1: Enable Hardware Interfaces
+The Raspberry Pi needs to be told to allow the screen and RFID reader to talk to it.
+1. Open a terminal on the Pi and run: `sudo raspi-config`
+2. Go to **Interface Options**.
+3. Select **I2C** and enable it.
+4. Select **SPI** and enable it.
+5. Exit and reboot if it asks you to.
+
+### Step 2: Put the Files in the Right Place
+1. Copy this entire `pi-appliance` folder onto your Raspberry Pi.
+2. Move it to the `/opt/` directory and rename it so the exact path is `/opt/attendance-appliance`.
+   *(Command: `sudo mv pi-appliance /opt/attendance-appliance`)*
+
+### Step 3: Run the Setup Scripts
+Now, you will install the required software and tell the Pi to run this program every time it turns on.
+
+Open a terminal and run these commands one by one:
+
 ```bash
-sudo raspi-config
-# Go to Interface Options -> Enable I2C
-# Go to Interface Options -> Enable SPI
-# Reboot
+# 1. Go into the folder
+cd /opt/attendance-appliance
+
+# 2. Run the setup script. This installs Python libraries, sets up the virtual environment, and installs WiFi tools.
+# (This will take a few minutes. Make sure the Pi is connected to the internet!)
+sudo ./scripts/setup.sh
+
+# 3. Install the background service. This makes the code start automatically on boot.
+sudo ./scripts/install_service.sh
 ```
+
+### Step 4: You're Done!
+The Raspberry Pi is now fully configured. 
+- You can manually start the system right now by typing: `sudo systemctl start attendance-appliance.service`
+- Or, you can just unplug the Pi and plug it back in. It will boot up, turn on the OLED screen, and wait for a teacher to scan their RFID tag!

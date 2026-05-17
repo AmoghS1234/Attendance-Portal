@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Teacher Login</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="admin-body">
+    <div class="login-container">
+        <div class="login-card">
+            <div class="login-header">
+                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                </svg>
+                <h1>Teacher Login</h1>
+                <p>Enter your PIN to access the dashboard</p>
+            </div>
+
+            {% if error %}
+            <div class="alert alert-error">{{ error }}</div>
+            {% endif %}
+
+            <form action="{{ url_for('admin.login') }}" method="POST" class="login-form">
+                <div class="input-group">
+                    <div class="input-wrapper">
+                        <input type="password" id="pin" name="pin" placeholder="Enter PIN"
+                               inputmode="numeric" required autocomplete="off" autofocus>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary">Unlock Dashboard</button>
+            </form>
+        </div>
+    </div>
+</body>
+</html>

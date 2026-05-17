@@ -1,0 +1,198 @@
+import uuid
+import csv
+import io
+from app.database import get_db
+from app.config import Config
+
+
+def create_session(class_id):
+    """Create a new attendance session. Returns the session UUID."""
+    session_id = str(uuid.uuid4())
+    db = get_db()
+    db.execute(
+        "INSERT INTO sessions (id, class_id) VALUES (?, ?)",
+        (session_id, class_id)
+    )
+    db.commit()
+    db.close()
+    return session_id
+
+
+def end_session(session_id):
+    """Mark a session as ended."""
+    db = get_db()
+    db.execute(
+        "UPDATE sessions SET is_active = 0, ended_at = CURRENT_TIMESTAMP WHERE id = ?",
+        (session_id,)
+    )
+    db.commit()
+    db.close()
+
+
+def delete_session_data(session_id):
+    """Permanently delete a session and all its attendance records.
+    Used when a teacher rejects/cancels an attendance attempt."""
+    db = get_db()
+    db.execute("DELETE FROM attendance WHERE session_id = ?", (session_id,))
+    db.execute("DELETE FROM sessions WHERE id = ?", (session_id,))
+    db.commit()
+    db.close()
+
+
+def get_active_session():
+    """Get the currently active session, if any."""
+    db = get_db()
+    session = db.execute(
+        """SELECT s.*, c.name as class_name 
+           FROM sessions s 
+           LEFT JOIN classes c ON s.class_id = c.id 
+           WHERE s.is_active = 1 
+           ORDER BY s.started_at DESC LIMIT 1"""
+    ).fetchone()
+    db.close()
+    return session
+
+
+def mark_attendance(session_id, usn, mac_address, ip_address):
+    """Record attendance with anti-proxy checks.
+    
+    Security model (when ENFORCE_MAC_CHECK is True):
+    - Admin pre-registers devices via the web portal
+    - Unknown USNs or unregistered MACs are REJECTED
+    - One device can only submit for one USN per session
+    
+    When ENFORCE_MAC_CHECK is False:
+    - Only USN existence and class enrollment are checked
+    - Any device can submit for any registered USN
+    
+    Returns (success, message).
+    """
+    usn = usn.upper().strip()
+    db = get_db()
+    
+    try:
+        # 1. Check if USN exists in students table
+        student = db.execute("SELECT usn, class_id FROM students WHERE usn = ?", (usn,)).fetchone()
+        if not student:
+            return False, "Unknown USN. You are not registered in this class."
+
+        # 2. Check if this USN belongs to the class for this session
+        session = db.execute("SELECT class_id FROM sessions WHERE id = ?", (session_id,)).fetchone()
+        if session and student['class_id'] != session['class_id']:
+            return False, "You are not enrolled in this class."
+
+        # 3-5. MAC address checks (only when enabled)
+        if Config.ENFORCE_MAC_CHECK and mac_address:
+            # 3. Check if USN has a registered device
+            registered = db.execute("SELECT mac_address FROM device_registry WHERE usn = ?", (usn,)).fetchone()
+            if not registered:
+                return False, "No device registered for this USN. Contact your admin."
+
+            # 4. Check if the connecting MAC matches the registered MAC
+            if registered['mac_address'].upper() != mac_address.upper():
+                return False, "Anti-Proxy: This device does not match the one registered to your USN."
+
+            # 5. Per-session MAC check — prevent 1 device submitting for 2 USNs
+            session_mac = db.execute(
+                "SELECT usn FROM attendance WHERE session_id = ? AND mac_address = ?",
+                (session_id, mac_address)
+            ).fetchone()
+            if session_mac and session_mac['usn'] != usn:
+                return False, "Anti-Proxy: This device already submitted attendance for a different USN."
+
+        # 6. All checks passed — record attendance
+        attendance_id = str(uuid.uuid4())
+        db.execute(
+            """INSERT INTO attendance (id, session_id, usn, mac_address, ip_address)
+               VALUES (?, ?, ?, ?, ?)""",
+            (attendance_id, session_id, usn, mac_address, ip_address)
+        )
+        db.commit()
+        return True, "Attendance marked successfully."
+        
+    except Exception as e:
+        if "UNIQUE constraint" in str(e):
+            return False, "Attendance already marked for this session."
+        return False, str(e)
+    finally:
+        db.close()
+
+
+def has_marked_attendance(session_id, mac_address, ip_address):
+    """Check if a device has already marked attendance."""
+    db = get_db()
+    record = db.execute(
+        """SELECT id FROM attendance 
+           WHERE session_id = ? AND (mac_address = ? OR ip_address = ?)""",
+        (session_id, mac_address, ip_address)
+    ).fetchone()
+    db.close()
+    return record is not None
+
+
+def get_session_attendance(session_id):
+    """Get all attendance records for a session."""
+    db = get_db()
+    records = db.execute(
+        """SELECT usn, mac_address, ip_address, submitted_at
+           FROM attendance WHERE session_id = ? ORDER BY submitted_at DESC""",
+        (session_id,)
+    ).fetchall()
+    db.close()
+    return records
+
+
+def get_session_count(session_id):
+    """Get the number of students who marked attendance in a session."""
+    db = get_db()
+    count = db.execute(
+        "SELECT COUNT(*) FROM attendance WHERE session_id = ?",
+        (session_id,)
+    ).fetchone()[0]
+    db.close()
+    return count
+
+
+def get_all_sessions():
+    """Get all sessions with their student counts."""
+    db = get_db()
+    sessions = db.execute(
+        """SELECT s.*, c.name as class_name, COUNT(a.id) as student_count
+           FROM sessions s 
+           LEFT JOIN classes c ON s.class_id = c.id
+           LEFT JOIN attendance a ON s.id = a.session_id
+           GROUP BY s.id ORDER BY s.started_at DESC"""
+    ).fetchall()
+    db.close()
+    return sessions
+
+
+def export_csv(session_id):
+    """Generate CSV content for a session. Returns (csv_string, session_row)."""
+    db = get_db()
+    session = db.execute(
+        """SELECT s.*, c.name as class_name
+           FROM sessions s LEFT JOIN classes c ON s.class_id = c.id
+           WHERE s.id = ?""",
+        (session_id,)
+    ).fetchone()
+    records = db.execute(
+        """SELECT usn, mac_address, ip_address, submitted_at
+           FROM attendance WHERE session_id = ? ORDER BY usn""",
+        (session_id,)
+    ).fetchall()
+    db.close()
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(['Class', session['class_name'] or 'N/A'])
+    writer.writerow(['Date', session['started_at']])
+    writer.writerow([])
+    writer.writerow(['#', 'USN', 'MAC Address', 'IP Address', 'Time'])
+    for i, record in enumerate(records, 1):
+        writer.writerow([
+            i, record['usn'], record['mac_address'],
+            record['ip_address'], record['submitted_at']
+        ])
+
+    return output.getvalue(), session

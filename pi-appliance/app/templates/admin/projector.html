@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Projector - Attendance</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        body {
+            background-color: var(--bg-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Inter', -apple-system, sans-serif;
+        }
+        .projector-container {
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            gap: 2rem;
+            width: 100%;
+            padding: 2rem;
+        }
+        .otp-display {
+            font-size: 15rem;
+            font-weight: 800;
+            letter-spacing: 2rem;
+            color: var(--primary-color);
+            text-shadow: 0 10px 30px rgba(79, 70, 229, 0.2);
+            font-variant-numeric: tabular-nums;
+            margin-right: -2rem; /* Compensate for letter spacing */
+        }
+        .info-row {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin-top: 4rem;
+        }
+        .stat-card {
+            background: white;
+            padding: 2rem 4rem;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.05);
+        }
+        .stat-value {
+            font-size: 5rem;
+            font-weight: 700;
+            color: var(--text-color);
+        }
+        .stat-label {
+            font-size: 1.5rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-top: 0.5rem;
+        }
+
+        .inactive-text {
+            font-size: 4rem;
+            color: var(--text-muted);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="projector-container">
+        {% if active_session %}
+            <div class="info-row">
+                <div class="stat-card">
+                    <div class="stat-value" id="student-count">{{ student_count }}</div>
+                    <div class="stat-label">Students Marked</div>
+                </div>
+            </div>
+        {% else %}
+            <div class="inactive-text">No Active Session</div>
+        {% endif %}
+    </div>
+
+    {% if active_session %}
+    <script>
+        // Auto-refresh periodically to update the student count
+        setInterval(() => {
+            fetch(window.location.href)
+                .then(r => r.text())
+                .then(html => {
+                    const parser = new DOMParser();
+                    const doc = parser.parseFromString(html, 'text/html');
+                    const newCount = doc.getElementById('student-count');
+                    if (newCount) {
+                        document.getElementById('student-count').textContent = newCount.textContent;
+                    }
+                });
+        }, 3000);
+    </script>
+    {% else %}
+    <script>
+        // Reload every 5 seconds to check if a session started
+        setTimeout(() => window.location.reload(), 5000);
+    </script>
+    {% endif %}
+
+</body>
+</html>

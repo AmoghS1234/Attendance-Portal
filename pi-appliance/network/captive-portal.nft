@@ -1,0 +1,55 @@
+#!/usr/sbin/nft -f
+
+table inet captive_portal {
+    chain prerouting {
+        type nat hook prerouting priority dstnat; policy accept;
+
+        # Intercept ALL DNS and force it to local dnsmasq
+        iifname "wlan0" udp dport 53 redirect to :53
+        iifname "wlan0" tcp dport 53 redirect to :53
+
+        # Intercept ALL HTTP traffic and force it to Flask on port 80.
+        # This catches captive portal probes sent to hardcoded Google IPs.
+        iifname "wlan0" tcp dport 80 redirect to :80
+    }
+
+    chain input {
+        type filter hook input priority filter; policy drop;
+
+        iif lo accept
+        ct state established,related accept
+
+        # DHCP
+        iifname "wlan0" udp dport { 67, 68 } accept
+
+        # DNS
+        iifname "wlan0" udp dport 53 accept
+        iifname "wlan0" tcp dport 53 accept
+
+        # HTTP (Flask on port 80)
+        iifname "wlan0" tcp dport 80 accept
+
+        # Reject HTTPS and DoT immediately (fast failure triggers captive portal)
+        iifname "wlan0" tcp dport { 443, 853 } reject with tcp reset
+        iifname "wlan0" udp dport 443 reject
+
+        # SSH
+        tcp dport 22 accept
+
+        # Non-hotspot interfaces
+        iifname != "wlan0" accept
+    }
+
+    chain forward {
+        type filter hook forward priority filter; policy drop;
+
+        # Allow return traffic for DNATed connections
+        ct state established,related accept
+
+        # Allow packets that were DNATed/redirected in prerouting
+        ct status dnat accept
+
+        # Reject everything else with a fast failure signal
+        iifname "wlan0" reject
+    }
+}

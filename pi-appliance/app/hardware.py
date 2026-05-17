@@ -5,10 +5,7 @@ try:
     # Try importing Raspberry Pi hardware libraries
     import RPi.GPIO as GPIO
     from mfrc522 import SimpleMFRC522
-    import board
-    import busio
-    import adafruit_ssd1306
-    from PIL import Image, ImageDraw, ImageFont
+    from RPLCD.i2c import CharLCD
     
     HAS_HARDWARE = True
 except ImportError:
@@ -28,25 +25,23 @@ BTN_B_PIN = 27  # GPIO 27 (Cancel / Reject)
 # MISO     -> GPIO 9 (MISO)
 # RST      -> GPIO 25
 
-# OLED (I2C)
+# LCD (I2C)
 # SDA      -> GPIO 2 (SDA)
 # SCL      -> GPIO 3 (SCL)
-OLED_WIDTH = 128
-OLED_HEIGHT = 64
+LCD_ADDRESS = 0x27
+LCD_COLS = 16
+LCD_ROWS = 2
 
 
 # ─── HARDWARE STATE ──────────────────────────────────────────────────────────
 
 _reader = None
-_oled = None
-_oled_image = None
-_oled_draw = None
-_oled_font = None
+_lcd = None
 
 
 def setup_hardware():
     """Initialize GPIO, SPI, and I2C components."""
-    global _reader, _oled, _oled_image, _oled_draw, _oled_font
+    global _reader, _lcd
     if not HAS_HARDWARE:
         return
 
@@ -61,55 +56,48 @@ def setup_hardware():
     # Initialize RFID Reader
     _reader = SimpleMFRC522()
 
-    # Initialize OLED Display (I2C)
+    # Initialize LCD Display (I2C)
     try:
-        i2c = busio.I2C(board.SCL, board.SDA)
-        _oled = adafruit_ssd1306.SSD1306_I2C(OLED_WIDTH, OLED_HEIGHT, i2c)
-        _oled.fill(0)
-        _oled.show()
-        
-        _oled_image = Image.new("1", (OLED_WIDTH, OLED_HEIGHT))
-        _oled_draw = ImageDraw.Draw(_oled_image)
-        try:
-            _oled_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 12)
-        except IOError:
-            _oled_font = ImageFont.load_default()
+        _lcd = CharLCD(i2c_expander='PCF8574', address=LCD_ADDRESS, port=1, cols=LCD_COLS, rows=LCD_ROWS, dotsize=8)
+        _lcd.clear()
     except Exception as e:
-        print(f"Warning: OLED initialization failed: {e}")
-        _oled = None
+        print(f"Warning: LCD initialization failed: {e}")
+        _lcd = None
 
 
 # ─── HARDWARE APIs (with Fallbacks) ──────────────────────────────────────────
 
-def display(line1, line2="", line3=""):
-    """Write text to the OLED display (or print to stdout if simulation)."""
-    if HAS_HARDWARE and _oled:
-        _oled_draw.rectangle((0, 0, OLED_WIDTH, OLED_HEIGHT), outline=0, fill=0)
-        _oled_draw.text((0, 0), line1, font=_oled_font, fill=255)
-        _oled_draw.text((0, 20), line2, font=_oled_font, fill=255)
-        _oled_draw.text((0, 40), line3, font=_oled_font, fill=255)
-        _oled.image(_oled_image)
-        _oled.show()
-    else:
-        print(f"\n┌{'─'*48}┐")
-        print(f"│ {line1:<46} │")
+def display(line1, line2=""):
+    """Write text to the LCD display (or print to stdout if simulation).
+    Formats strings to fit 16 characters."""
+    
+    # Trim to 16 chars
+    line1 = line1[:LCD_COLS]
+    line2 = line2[:LCD_COLS]
+    
+    if HAS_HARDWARE and _lcd:
+        _lcd.clear()
+        _lcd.write_string(line1)
         if line2:
-            print(f"│ {line2:<46} │")
-        if line3:
-            print(f"│ {line3:<46} │")
-        print(f"└{'─'*48}┘")
+            _lcd.cursor_pos = (1, 0)
+            _lcd.write_string(line2)
+    else:
+        print(f"\n┌{'─'*18}┐")
+        print(f"│ {line1:<16} │")
+        if line2:
+            print(f"│ {line2:<16} │")
+        print(f"└{'─'*18}┘")
 
 
 def display_update(text):
-    """Inline display update for countdowns."""
-    if HAS_HARDWARE and _oled:
-        # Just update the bottom line
-        _oled_draw.rectangle((0, 40, OLED_WIDTH, OLED_HEIGHT), outline=0, fill=0)
-        _oled_draw.text((0, 40), text, font=_oled_font, fill=255)
-        _oled.image(_oled_image)
-        _oled.show()
+    """Inline display update for countdowns (rewrites the second line)."""
+    text = text[:LCD_COLS]
+    if HAS_HARDWARE and _lcd:
+        _lcd.cursor_pos = (1, 0)
+        # Pad with spaces to clear old text
+        _lcd.write_string(text.ljust(LCD_COLS))
     else:
-        sys.stdout.write(f"\r│ {text:<46} │")
+        sys.stdout.write(f"\r│ {text:<16} │")
         sys.stdout.flush()
 
 
@@ -177,7 +165,6 @@ def check_button_pressed(timeout=1.0):
 def cleanup_hardware():
     """Clean up GPIO resources."""
     if HAS_HARDWARE:
-        if _oled:
-            _oled.fill(0)
-            _oled.show()
+        if _lcd:
+            _lcd.clear()
         GPIO.cleanup()

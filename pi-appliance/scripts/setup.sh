@@ -20,7 +20,7 @@ elif command -v apt &>/dev/null; then
     PM="apt"
     echo "Detected: Debian/Raspberry Pi OS"
     sudo apt update
-    sudo apt install -y hostapd dnsmasq nftables python3 python3-pip python3-venv
+    sudo apt install -y hostapd dnsmasq nftables python3 python3-pip python3-venv i2c-tools python3-smbus
 else
     echo "ERROR: Unsupported package manager. Install manually: hostapd dnsmasq nftables python3 python3-pip"
     exit 1

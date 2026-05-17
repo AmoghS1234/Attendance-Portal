@@ -12,13 +12,14 @@ This section is written for total beginners. Look at your Raspberry Pi. The GPIO
 > [!WARNING]
 > ALWAYS turn off the Raspberry Pi and unplug it from power before connecting wires. Connecting wires while powered on can fry the Pi.
 
-### Component 1: OLED Screen (SSD1306)
-This uses 4 wires. It's an I2C device.
+### Component 1: 1602 LCD Screen (I2C)
+This uses 4 wires. It's an I2C device (usually address 0x27 or 0x3F).
 
-1. Connect OLED **VCC** -> to **Physical Pin 1** (3.3V Power)
-2. Connect OLED **GND** -> to **Physical Pin 9** (Ground)
-3. Connect OLED **SCL** -> to **Physical Pin 5** (GPIO 3)
-4. Connect OLED **SDA** -> to **Physical Pin 3** (GPIO 2)
+1. Connect LCD **VCC** -> to **Physical Pin 1** (3.3V Power) or **Physical Pin 2/4** (5V Power)
+   *(Note: Most 1602 LCDs need 5V to run the backlight brightly. Try 5V if 3.3V is too dim).*
+2. Connect LCD **GND** -> to **Physical Pin 9** (Ground)
+3. Connect LCD **SCL** -> to **Physical Pin 5** (GPIO 3)
+4. Connect LCD **SDA** -> to **Physical Pin 3** (GPIO 2)
 
 ### Component 2: RFID Reader (RC522)
 This uses 7 wires. It's an SPI device.

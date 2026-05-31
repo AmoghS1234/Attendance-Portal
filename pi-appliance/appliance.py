@@ -27,7 +27,7 @@ from app.services.attendance import (
 from app.config import Config
 from app.hardware import (
     setup_hardware, cleanup_hardware, display, display_update,
-    wait_for_rfid, wait_for_button, check_button_pressed
+    wait_for_rfid, wait_for_rfid_or_button, wait_for_button, check_button_pressed
 )
 
 
@@ -181,9 +181,16 @@ def state_syncing():
 
 
 def state_idle():
-    """Wait for an RFID tag scan."""
-    display("READY", "Scan RFID tag")
-    tag_id = wait_for_rfid()
+    """Wait for an RFID tag scan or resync button."""
+    display("READY", "[A] Resync")
+    result = wait_for_rfid_or_button()
+    
+    if result['type'] == 'button':
+        if result['value'] == 'a':
+            return "SYNCING"
+        return "IDLE"
+        
+    tag_id = result['value']
     
     if not tag_id:
         return "IDLE"
@@ -229,7 +236,16 @@ def state_attendance_active():
     
     # Deferred class sync
     display("Syncing Class...", f"Class: {tag['class_name']}")
-    pull_class_metadata(tag['class_id'])
+    success = pull_class_metadata(tag['class_id'])
+    
+    if not success:
+        display("Sync Failed!", "[A] Retry [B] X")
+        key = wait_for_button("Press 'a' to retry, 'b' to cancel", valid_keys=["a", "b"])
+        if key == "a":
+            return "ATTENDANCE_ACTIVE"
+        else:
+            _current_tag = None
+            return "IDLE"
     
     # Create session in local DB
     session_id = create_session(subject_id=tag['subject_id'])
@@ -243,7 +259,7 @@ def state_attendance_active():
     # Start Flask captive portal
     start_flask()
     
-    display("HOTSPOT ACTIVE", "Students connect")
+    display("HOTSPOT ACTIVE", "[A] Cancel")
     print(f"  Press 'a' during countdown to CANCEL")
     print(f"{'═'*50}")
     

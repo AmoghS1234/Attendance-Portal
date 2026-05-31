@@ -135,6 +135,43 @@ def wait_for_rfid():
         return input("\n>>> [RFID] Enter tag UID manually (or press Enter to cancel): ").strip()
 
 
+def wait_for_rfid_or_button():
+    """Wait for either an RFID tag OR a button press. Returns dict {'type': 'rfid'|'button', 'value': str}"""
+    if HAS_HARDWARE:
+        while True:
+            # Check buttons
+            if GPIO.input(BTN_A_PIN) == GPIO.LOW:
+                time.sleep(0.3)
+                return {'type': 'button', 'value': 'a'}
+            if GPIO.input(BTN_B_PIN) == GPIO.LOW:
+                time.sleep(0.3)
+                return {'type': 'button', 'value': 'b'}
+            
+            # Check RFID
+            if _reader:
+                try:
+                    id = _reader.read_id_no_block()
+                    if id:
+                        return {'type': 'rfid', 'value': str(id).strip()}
+                except Exception as e:
+                    # Ignore normal read errors
+                    pass
+            
+            time.sleep(0.1)
+    else:
+        # Simulation
+        print("\n>>> [IDLE] Enter tag UID manually, or press 'a'/'b' for buttons:")
+        import select
+        while True:
+            ready, _, _ = select.select([sys.stdin], [], [], 0.5)
+            if ready:
+                val = sys.stdin.readline().strip().lower()
+                if val in ['a', 'b']:
+                    return {'type': 'button', 'value': val}
+                elif val:
+                    return {'type': 'rfid', 'value': val.upper()}
+
+
 def wait_for_button(prompt, valid_keys=None):
     """Block until BTN_A or BTN_B is pressed."""
     if HAS_HARDWARE:

@@ -124,12 +124,20 @@ def submit():
 
     if success:
         # Kick the student off the WiFi so they can't proxy for someone else
-        import subprocess
+        # We run this in a background thread with a delay so they can actually
+        # see the "success.html" page before their WiFi connection drops.
         if mac:
-            try:
-                subprocess.run(['sudo', 'hostapd_cli', 'deauthenticate', mac], check=False)
-            except Exception as e:
-                print(f"Failed to deauthenticate {mac}: {e}")
+            import threading
+            import time
+            import subprocess
+            def deauth():
+                time.sleep(2)
+                try:
+                    subprocess.run(['sudo', 'hostapd_cli', 'deauthenticate', mac], check=False)
+                except Exception as e:
+                    print(f"Failed to deauthenticate {mac}: {e}")
+            
+            threading.Thread(target=deauth, daemon=True).start()
             
         return render_template('portal/success.html', usn=usn)
     else:

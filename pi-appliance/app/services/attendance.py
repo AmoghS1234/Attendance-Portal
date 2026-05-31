@@ -94,6 +94,11 @@ def mark_attendance(session_id, usn, mac_address, ip_address):
             registered = db.execute("SELECT mac_address FROM device_registry WHERE usn = ?", (usn,)).fetchone()
             
             if not registered:
+                # Check if this MAC is already registered to SOMEONE ELSE
+                mac_owner = db.execute("SELECT usn FROM device_registry WHERE mac_address = ?", (mac_address.upper(),)).fetchone()
+                if mac_owner:
+                    return False, f"Anti-Proxy: This device is already registered to another student ({mac_owner['usn']})."
+
                 # Auto-register this device for the USN
                 db.execute(
                     "INSERT INTO device_registry (usn, mac_address, synced) VALUES (?, ?, 0)",

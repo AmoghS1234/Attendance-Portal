@@ -41,10 +41,15 @@ def run_cmd(cmd):
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
-def toggle_network(state):
+def toggle_network(state, ssid=None):
     """Toggle between 'internet' and 'hotspot' modes."""
     script = os.path.join(os.path.dirname(__file__), 'scripts', 'toggle_network.sh')
-    run_cmd(f"sudo {script} {state} {Config.WIFI_INTERFACE}")
+    if ssid:
+        import shlex
+        safe_ssid = shlex.quote(ssid)
+        run_cmd(f"sudo {script} {state} {Config.WIFI_INTERFACE} {safe_ssid}")
+    else:
+        run_cmd(f"sudo {script} {state} {Config.WIFI_INTERFACE}")
 
 
 def is_wifi_connected():
@@ -253,7 +258,10 @@ def state_attendance_active():
     
     # Switch to hotspot mode
     display("Starting Hotspot...", "Switching network...")
-    toggle_network("hotspot")
+    # Generate dynamic SSID
+    safe_class_name = "".join(c for c in tag['class_name'] if c.isalnum() or c in [' ', '-', '_'])
+    dynamic_ssid = f"Attendance {safe_class_name}"
+    toggle_network("hotspot", ssid=dynamic_ssid)
     time.sleep(1)
     
     # Start Flask captive portal

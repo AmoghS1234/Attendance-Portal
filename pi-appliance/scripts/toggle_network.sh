@@ -4,6 +4,7 @@
 
 STATE="${1:-internet}"
 IFACE="${2:-wlan0}"
+SSID="${3:-ATTENDANCE}"
 AP_IP="192.168.4.1"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
@@ -14,10 +15,11 @@ if [ "$EUID" -ne 0 ]; then
 fi
 
 if [ "$STATE" == "hotspot" ]; then
-    echo "Starting Isolated Hotspot on $IFACE..."
+    echo "Starting Isolated Hotspot on $IFACE with SSID: $SSID..."
     
     # Ensure configs use correct interface
     sed -i "s/^interface=.*/interface=$IFACE/" "$PROJECT_DIR/network/hostapd.conf"
+    sed -i "s/^ssid=.*/ssid=$SSID/" "$PROJECT_DIR/network/hostapd.conf"
     sed -i "s/^interface=.*/interface=$IFACE/" "$PROJECT_DIR/network/dnsmasq.conf"
     sed -i "s/\"wlan0\"/\"$IFACE\"/g" "$PROJECT_DIR/network/captive-portal.nft"
     

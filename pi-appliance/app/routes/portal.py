@@ -135,8 +135,9 @@ def submit():
                 try:
                     interface = Config.WIFI_INTERFACE
                     # Try both deauthenticate and disassociate to ensure the device is kicked
-                    subprocess.run(['sudo', 'hostapd_cli', '-i', interface, 'deauthenticate', mac], check=False)
-                    subprocess.run(['sudo', 'hostapd_cli', '-i', interface, 'disassociate', mac], check=False)
+                    # hostapd_cli requires lowercase MAC addresses
+                    subprocess.run(['sudo', 'hostapd_cli', '-i', interface, 'deauthenticate', mac.lower()], check=False)
+                    subprocess.run(['sudo', 'hostapd_cli', '-i', interface, 'disassociate', mac.lower()], check=False)
                 except Exception as e:
                     print(f"Failed to deauthenticate {mac}: {e}")
             

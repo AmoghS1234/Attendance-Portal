@@ -19,8 +19,14 @@ def init_db():
     conn.executescript('''
         CREATE TABLE IF NOT EXISTS classes (
             id TEXT PRIMARY KEY,
+            name TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS subjects (
+            id TEXT PRIMARY KEY,
             name TEXT NOT NULL,
-            teacher_id TEXT
+            class_id TEXT REFERENCES classes(id) NOT NULL,
+            teacher_id TEXT NOT NULL
         );
 
         CREATE TABLE IF NOT EXISTS students (
@@ -38,14 +44,13 @@ def init_db():
 
         CREATE TABLE IF NOT EXISTS rfid_tags (
             tag_id TEXT PRIMARY KEY,
-            teacher_id TEXT NOT NULL,
-            class_id TEXT REFERENCES classes(id) NOT NULL,
+            subject_id TEXT REFERENCES subjects(id) NOT NULL,
             label TEXT NOT NULL
         );
 
         CREATE TABLE IF NOT EXISTS sessions (
             id TEXT PRIMARY KEY,
-            class_id TEXT REFERENCES classes(id),
+            subject_id TEXT REFERENCES subjects(id),
             started_at DATETIME DEFAULT CURRENT_TIMESTAMP,
             ended_at DATETIME,
             is_active BOOLEAN DEFAULT 1,

@@ -1,212 +1,132 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { Users, Clock, CheckCircle } from 'lucide-react'
+import { Users, Clock, Layers, Smartphone, AlertCircle } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import Navbar from '../components/Navbar'
+import StatCard from '../components/StatCard'
 
 export default function Dashboard() {
-  const navigate = useNavigate()
   const [loading, setLoading] = useState(true)
   const [user, setUser] = useState<any>(null)
-  const [classes, setClasses] = useState<any[]>([])
-  const [sessions, setSessions] = useState<any[]>([])
-  const [selectedSession, setSelectedSession] = useState<any>(null)
-  const [attendance, setAttendance] = useState<any[]>([])
-  const [loadingAttendance, setLoadingAttendance] = useState(false)
+  
+  // Stats
+  const [stats, setStats] = useState({
+    teachers: 0,
+    classes: 0,
+    subjects: 0,
+    students: 0,
+    devices: 0,
+    sessions: 0
+  })
 
   useEffect(() => {
-    checkUser()
+    fetchData()
   }, [])
 
-  const checkUser = async () => {
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) {
-      navigate('/login')
-      return
-    }
+  const fetchData = async () => {
+    const { data: { user: authUser } } = await supabase.auth.getUser()
+    if (!authUser) return
 
     const { data: profile } = await supabase
       .from('users')
       .select('*')
-      .eq('id', user.id)
+      .eq('id', authUser.id)
       .single()
 
     setUser(profile)
 
-    if (profile?.role === 'admin') {
-      navigate('/admin')
-      return
+    if (profile.role === 'admin') {
+      const [t, c, sub, s, d, sess] = await Promise.all([
+        supabase.from('users').select('id', { count: 'exact', head: true }).eq('role', 'teacher'),
+        supabase.from('classes').select('id', { count: 'exact', head: true }),
+        supabase.from('subjects').select('id', { count: 'exact', head: true }),
+        supabase.from('students').select('usn', { count: 'exact', head: true }),
+        supabase.from('device_registry').select('usn', { count: 'exact', head: true }),
+        supabase.from('sessions').select('id', { count: 'exact', head: true })
+      ])
+      setStats({
+        teachers: t.count || 0,
+        classes: c.count || 0,
+        subjects: sub.count || 0,
+        students: s.count || 0,
+        devices: d.count || 0,
+        sessions: sess.count || 0
+      })
+    } else {
+      const [sub, sess] = await Promise.all([
+        supabase.from('subjects').select('id', { count: 'exact', head: true }).eq('teacher_id', profile.id),
+        supabase.from('sessions').select('id', { count: 'exact', head: true }) // RLS limits this to teacher's sessions
+      ])
+      setStats({
+        ...stats,
+        subjects: sub.count || 0,
+        sessions: sess.count || 0
+      })
     }
-
-    fetchTeacherData()
-  }
-
-  const fetchTeacherData = async () => {
-    const [classesRes, sessionsRes] = await Promise.all([
-      supabase.from('classes').select('*').order('created_at', { ascending: false }),
-      supabase.from('sessions').select('*, classes(name)').order('started_at', { ascending: false })
-    ])
-
-    if (classesRes.data) setClasses(classesRes.data)
-    if (sessionsRes.data) setSessions(sessionsRes.data)
     setLoading(false)
   }
 
-  const viewAttendance = async (session: any) => {
-    setSelectedSession(session)
-    setLoadingAttendance(true)
-    const { data } = await supabase
-      .from('attendance')
-      .select('*, students(name)')
-      .eq('session_id', session.id)
-      .order('submitted_at', { ascending: true })
-
-    if (data) setAttendance(data)
-    setLoadingAttendance(false)
-  }
-
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-slate-900 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-indigo-500"></div>
-      </div>
-    )
-  }
+  if (loading) return null
 
   return (
-    <div className="min-h-screen bg-slate-900 text-slate-100 font-sans selection:bg-indigo-500/30">
-      <Navbar user={user} />
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-white tracking-tight">Dashboard</h1>
+        <p className="text-slate-400 mt-1">Welcome back, {user?.name}</p>
+      </div>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="space-y-8">
-          {/* Stats Cards */}
-          <div className="grid md:grid-cols-3 gap-6">
-            <div className="bg-slate-800/50 border border-slate-700 p-6 rounded-2xl">
-              <div className="flex items-center gap-4">
-                <div className="p-3 bg-indigo-500/20 text-indigo-400 rounded-xl">
-                  <Users className="w-6 h-6" />
-                </div>
-                <div>
-                  <p className="text-sm text-slate-400 font-medium">Assigned Classes</p>
-                  <p className="text-3xl font-bold text-white mt-1">{classes.length}</p>
-                </div>
-              </div>
-            </div>
-            <div className="bg-slate-800/50 border border-slate-700 p-6 rounded-2xl">
-              <div className="flex items-center gap-4">
-                <div className="p-3 bg-purple-500/20 text-purple-400 rounded-xl">
-                  <Clock className="w-6 h-6" />
-                </div>
-                <div>
-                  <p className="text-sm text-slate-400 font-medium">Total Sessions</p>
-                  <p className="text-3xl font-bold text-white mt-1">{sessions.length}</p>
-                </div>
-              </div>
-            </div>
-          </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        {user?.role === 'admin' && (
+          <>
+            <StatCard 
+              icon={Users} 
+              label="Total Teachers" 
+              value={stats.teachers} 
+              bgClass="bg-indigo-500/20" 
+              colorClass="text-indigo-400" 
+            />
+            <StatCard 
+              icon={GraduationCap} 
+              label="Total Students" 
+              value={stats.students} 
+              bgClass="bg-emerald-500/20" 
+              colorClass="text-emerald-400" 
+            />
+            <StatCard 
+              icon={Smartphone} 
+              label="Registered Devices" 
+              value={stats.devices} 
+              bgClass="bg-amber-500/20" 
+              colorClass="text-amber-400" 
+            />
+          </>
+        )}
+        <StatCard 
+          icon={Layers} 
+          label={user?.role === 'admin' ? "Total Subjects" : "My Subjects"}
+          value={stats.subjects} 
+          bgClass="bg-blue-500/20" 
+          colorClass="text-blue-400" 
+        />
+        <StatCard 
+          icon={Clock} 
+          label={user?.role === 'admin' ? "Total Sessions" : "My Sessions"} 
+          value={stats.sessions} 
+          bgClass="bg-purple-500/20" 
+          colorClass="text-purple-400" 
+        />
+      </div>
 
-          {/* Session Drill-Down Modal */}
-          {selectedSession && (
-            <div className="bg-slate-800/50 border border-slate-700 rounded-2xl p-6">
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="text-lg font-bold text-white">
-                  Attendance for {selectedSession.classes?.name} — {new Date(selectedSession.started_at).toLocaleDateString()}
-                </h2>
-                <button
-                  onClick={() => setSelectedSession(null)}
-                  className="text-sm text-slate-400 hover:text-white transition-colors px-3 py-1 rounded-lg hover:bg-slate-700"
-                >
-                  Close
-                </button>
-              </div>
-              {loadingAttendance ? (
-                <div className="flex justify-center py-8">
-                  <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-indigo-500"></div>
-                </div>
-              ) : attendance.length === 0 ? (
-                <p className="text-slate-400 text-center py-6">No attendance records found for this session.</p>
-              ) : (
-                <table className="w-full text-left text-sm text-slate-300">
-                  <thead className="bg-slate-800 text-xs uppercase text-slate-400 font-semibold border-b border-slate-700">
-                    <tr>
-                      <th className="px-6 py-3">#</th>
-                      <th className="px-6 py-3">USN</th>
-                      <th className="px-6 py-3">Name</th>
-                      <th className="px-6 py-3">Time</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {attendance.map((a, i) => (
-                      <tr key={a.id} className="border-b border-slate-800/50 hover:bg-slate-800/30 transition-colors">
-                        <td className="px-6 py-3 text-slate-500">{i + 1}</td>
-                        <td className="px-6 py-3 font-mono text-indigo-300">{a.usn}</td>
-                        <td className="px-6 py-3 text-white">{a.students?.name || '—'}</td>
-                        <td className="px-6 py-3">{new Date(a.submitted_at).toLocaleTimeString()}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-            </div>
-          )}
-
-          {/* Sessions Table */}
-          <div>
-            <h2 className="text-xl font-bold text-white mb-4">Recent Sessions</h2>
-            <div className="bg-slate-800/50 border border-slate-700 rounded-2xl overflow-hidden">
-              {sessions.length === 0 ? (
-                <div className="p-8 text-center text-slate-400">
-                  No sessions recorded yet. Scan your tag on the Pi to start a session.
-                </div>
-              ) : (
-                <table className="w-full text-left text-sm text-slate-300">
-                  <thead className="bg-slate-800 text-xs uppercase text-slate-400 font-semibold border-b border-slate-700">
-                    <tr>
-                      <th className="px-6 py-4">Class</th>
-                      <th className="px-6 py-4">Date</th>
-                      <th className="px-6 py-4">Status</th>
-                      <th className="px-6 py-4"></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {sessions.map((s) => (
-                      <tr key={s.id} className="border-b border-slate-800/50 hover:bg-slate-800/30 transition-colors">
-                        <td className="px-6 py-4 font-medium text-white">
-                          {s.classes?.name || 'Unknown'}
-                        </td>
-                        <td className="px-6 py-4">
-                          {new Date(s.started_at).toLocaleString()}
-                        </td>
-                        <td className="px-6 py-4">
-                          {s.is_active ? (
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-400 text-xs font-medium border border-amber-500/20">
-                              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
-                              In Progress
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400 text-xs font-medium border border-emerald-500/20">
-                              <CheckCircle className="w-3.5 h-3.5" />
-                              Completed
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-6 py-4">
-                          <button
-                            onClick={() => viewAttendance(s)}
-                            className="text-indigo-400 hover:text-indigo-300 text-sm font-medium transition-colors"
-                          >
-                            View Roster →
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-            </div>
-          </div>
-        </div>
-      </main>
+      <div className="bg-slate-900 border border-slate-800 p-6 rounded-2xl">
+        <h2 className="text-lg font-bold text-white mb-2 flex items-center gap-2">
+          <AlertCircle className="w-5 h-5 text-slate-400" />
+          System Status
+        </h2>
+        <p className="text-slate-400 text-sm">
+          The ApplianceCloud backend is fully operational. All data is automatically synchronized with connected Raspberry Pi appliances.
+        </p>
+      </div>
     </div>
   )
 }
+
+// Ensure GraduationCap is available (was imported above or locally defined)
+import { GraduationCap } from 'lucide-react'

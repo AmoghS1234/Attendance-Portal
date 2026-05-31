@@ -40,11 +40,19 @@ def pull_metadata():
     
     try:
         # 1. Pull Classes (names for display)
-        classes = supabase.table("classes").select("id, name, teacher_id").execute()
+        classes = supabase.table("classes").select("id, name").execute()
         for c in classes.data:
             db.execute(
-                "INSERT OR REPLACE INTO classes (id, name, teacher_id) VALUES (?, ?, ?)",
-                (c['id'], c['name'], c['teacher_id'])
+                "INSERT OR REPLACE INTO classes (id, name) VALUES (?, ?)",
+                (c['id'], c['name'])
+            )
+
+        # 1.5 Pull Subjects
+        subjects = supabase.table("subjects").select("id, name, class_id, teacher_id").execute()
+        for sub in subjects.data:
+            db.execute(
+                "INSERT OR REPLACE INTO subjects (id, name, class_id, teacher_id) VALUES (?, ?, ?, ?)",
+                (sub['id'], sub['name'], sub['class_id'], sub['teacher_id'])
             )
 
         # 2. Pull Students (USN + name + class, for validation)
@@ -63,12 +71,12 @@ def pull_metadata():
                 (d['usn'], d['mac_address'], d['registered_at'])
             )
 
-        # 4. Pull RFID Tags (tag→teacher+class mapping)
-        tags = supabase.table("rfid_tags").select("tag_id, teacher_id, class_id, label").execute()
+        # 4. Pull RFID Tags (tag→subject mapping)
+        tags = supabase.table("rfid_tags").select("tag_id, subject_id, label").execute()
         for t in tags.data:
             db.execute(
-                "INSERT OR REPLACE INTO rfid_tags (tag_id, teacher_id, class_id, label) VALUES (?, ?, ?, ?)",
-                (t['tag_id'], t['teacher_id'], t['class_id'], t['label'])
+                "INSERT OR REPLACE INTO rfid_tags (tag_id, subject_id, label) VALUES (?, ?, ?)",
+                (t['tag_id'], t['subject_id'], t['label'])
             )
 
         db.commit()
@@ -106,11 +114,11 @@ def push_attendance():
         # 2. Push Sessions
         new_sessions = db.execute("SELECT * FROM sessions WHERE synced = 0").fetchall()
         for s in new_sessions:
-            if not s['class_id']:
+            if not s['subject_id']:
                 continue
             supabase.table("sessions").upsert({
                 "id": s['id'],
-                "class_id": s['class_id'],
+                "subject_id": s['subject_id'],
                 "started_at": s['started_at'],
                 "ended_at": s['ended_at'],
                 "is_active": bool(s['is_active'])
@@ -121,8 +129,8 @@ def push_attendance():
         # 3. Push Attendance
         new_attendance = db.execute("SELECT * FROM attendance WHERE synced = 0").fetchall()
         for a in new_attendance:
-            sess = db.execute("SELECT class_id FROM sessions WHERE id = ?", (a['session_id'],)).fetchone()
-            if not sess or not sess['class_id']:
+            sess = db.execute("SELECT subject_id FROM sessions WHERE id = ?", (a['session_id'],)).fetchone()
+            if not sess or not sess['subject_id']:
                 continue
                 
             supabase.table("attendance").upsert({

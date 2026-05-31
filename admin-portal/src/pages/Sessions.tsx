@@ -1,0 +1,159 @@
+import { useEffect, useState } from 'react'
+import { Search, CheckCircle, ChevronRight, X } from 'lucide-react'
+import { supabase } from '../lib/supabase'
+import DataTable from '../components/DataTable'
+import type { Column } from '../components/DataTable'
+
+export default function Sessions() {
+  const [loading, setLoading] = useState(true)
+  const [sessions, setSessions] = useState<any[]>([])
+  const [searchQuery, setSearchQuery] = useState('')
+  
+  // Roster view state
+  const [selectedSession, setSelectedSession] = useState<any>(null)
+  const [attendance, setAttendance] = useState<any[]>([])
+  const [loadingAttendance, setLoadingAttendance] = useState(false)
+
+  useEffect(() => {
+    fetchSessions()
+  }, [])
+
+  const fetchSessions = async () => {
+    const { data: { user: authUser } } = await supabase.auth.getUser()
+    if (!authUser) return
+
+    const { data: profile } = await supabase.from('users').select('role, id').eq('id', authUser.id).single()
+
+    let query = supabase.from('sessions').select('*, subjects(name, classes(name)), attendance(count)').order('started_at', { ascending: false })
+    
+    // RLS handles this, but we can explicitly filter just in case
+    if (profile?.role === 'teacher') {
+      query = query.eq('subjects.teacher_id', profile.id)
+    }
+
+    const { data } = await query
+    if (data) {
+      // Due to the way Supabase handles relations, subjects might be null if not matched
+      const validSessions = profile?.role === 'teacher' ? data.filter(d => d.subjects) : data
+      setSessions(validSessions)
+    }
+    setLoading(false)
+  }
+
+  const viewRoster = async (session: any) => {
+    setSelectedSession(session)
+    setLoadingAttendance(true)
+    const { data } = await supabase
+      .from('attendance')
+      .select('*, students(name)')
+      .eq('session_id', session.id)
+      .order('submitted_at', { ascending: true })
+
+    if (data) setAttendance(data)
+    setLoadingAttendance(false)
+  }
+
+  const filteredSessions = sessions.filter(s => 
+    s.subjects?.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    s.subjects?.classes?.name?.toLowerCase().includes(searchQuery.toLowerCase())
+  )
+
+  const sessionColumns: Column<any>[] = [
+    { header: 'Subject', accessor: (s) => <span className="font-medium text-white">{s.subjects?.name || 'Unknown'}</span> },
+    { header: 'Class', accessor: (s) => <span className="text-slate-300">{s.subjects?.classes?.name || '—'}</span> },
+    { header: 'Date', accessor: (s) => <span className="text-slate-300">{new Date(s.started_at).toLocaleDateString()}</span> },
+    { header: 'Time', accessor: (s) => <span className="text-slate-400">{new Date(s.started_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span> },
+    { 
+      header: 'Status', 
+      accessor: (s) => s.is_active ? (
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-400 text-xs font-medium border border-amber-500/20">
+          <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span> In Progress
+        </span>
+      ) : (
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400 text-xs font-medium border border-emerald-500/20">
+          <CheckCircle className="w-3.5 h-3.5" /> Completed
+        </span>
+      )
+    },
+    { 
+      header: 'Students', 
+      accessor: (s) => (
+        <span className="px-2 py-1 rounded bg-slate-800 text-slate-300 text-xs font-medium border border-slate-700">
+          {s.attendance[0]?.count || 0}
+        </span>
+      ) 
+    },
+    { 
+      header: '', 
+      accessor: (s) => (
+        <button onClick={() => viewRoster(s)} className="flex items-center gap-1 text-indigo-400 hover:text-indigo-300 text-sm font-medium transition-colors float-right">
+          Roster <ChevronRight className="w-4 h-4" />
+        </button>
+      ) 
+    }
+  ]
+
+  const rosterColumns: Column<any>[] = [
+    { header: 'USN', accessor: (a) => <span className="font-mono text-indigo-300">{a.usn}</span> },
+    { header: 'Name', accessor: (a) => <span className="text-white">{a.students?.name || '—'}</span> },
+    { header: 'Time', accessor: (a) => <span className="text-slate-400">{new Date(a.submitted_at).toLocaleTimeString()}</span> },
+  ]
+
+  if (loading) return null
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-white tracking-tight">Sessions</h1>
+        <p className="text-slate-400 mt-1">View class attendance history and rosters</p>
+      </div>
+
+      <div className="flex flex-col lg:flex-row gap-6">
+        
+        {/* Left Side: Sessions List */}
+        <div className={`flex-1 space-y-4 ${selectedSession ? 'hidden lg:block lg:w-[60%]' : 'w-full'}`}>
+          <div className="relative">
+            <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search subjects or classes..."
+              className="w-full pl-9 pr-3 py-2 bg-slate-900 border border-slate-800 rounded-lg text-slate-200 placeholder-slate-500 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
+            />
+          </div>
+
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+            <DataTable data={filteredSessions} columns={sessionColumns} keyExtractor={(s) => s.id} emptyMessage="No sessions recorded yet" />
+          </div>
+        </div>
+
+        {/* Right Side: Selected Roster */}
+        {selectedSession && (
+          <div className="flex-1 lg:w-[40%] bg-slate-900 border border-slate-800 rounded-2xl flex flex-col max-h-[calc(100vh-12rem)] sticky top-6">
+            <div className="p-6 border-b border-slate-800 flex items-center justify-between">
+              <div>
+                <h2 className="text-lg font-bold text-white">{selectedSession.subjects?.name}</h2>
+                <p className="text-sm text-slate-400">{selectedSession.subjects?.classes?.name} — {new Date(selectedSession.started_at).toLocaleString()}</p>
+              </div>
+              <button onClick={() => setSelectedSession(null)} className="p-2 text-slate-500 hover:text-white bg-slate-800 rounded-lg transition-colors">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            
+            <div className="flex-1 overflow-y-auto custom-scrollbar p-0">
+              {loadingAttendance ? (
+                <div className="flex justify-center py-12">
+                  <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-indigo-500"></div>
+                </div>
+              ) : (
+                <DataTable data={attendance} columns={rosterColumns} keyExtractor={(a) => a.id} emptyMessage="No students marked attendance." />
+              )}
+            </div>
+          </div>
+        )}
+
+      </div>
+    </div>
+  )
+}

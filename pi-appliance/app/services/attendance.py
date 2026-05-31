@@ -5,13 +5,13 @@ from app.database import get_db
 from app.config import Config
 
 
-def create_session(class_id):
+def create_session(subject_id):
     """Create a new attendance session. Returns the session UUID."""
     session_id = str(uuid.uuid4())
     db = get_db()
     db.execute(
-        "INSERT INTO sessions (id, class_id) VALUES (?, ?)",
-        (session_id, class_id)
+        "INSERT INTO sessions (id, subject_id) VALUES (?, ?)",
+        (session_id, subject_id)
     )
     db.commit()
     db.close()
@@ -43,9 +43,10 @@ def get_active_session():
     """Get the currently active session, if any."""
     db = get_db()
     session = db.execute(
-        """SELECT s.*, c.name as class_name 
+        """SELECT s.*, sub.name as subject_name, c.name as class_name 
            FROM sessions s 
-           LEFT JOIN classes c ON s.class_id = c.id 
+           LEFT JOIN subjects sub ON s.subject_id = sub.id 
+           LEFT JOIN classes c ON sub.class_id = c.id 
            WHERE s.is_active = 1 
            ORDER BY s.started_at DESC LIMIT 1"""
     ).fetchone()
@@ -77,7 +78,13 @@ def mark_attendance(session_id, usn, mac_address, ip_address):
             return False, "Unknown USN. You are not registered in this class."
 
         # 2. Check if this USN belongs to the class for this session
-        session = db.execute("SELECT class_id FROM sessions WHERE id = ?", (session_id,)).fetchone()
+        # First, find the class_id of the session's subject
+        session = db.execute(
+            """SELECT sub.class_id FROM sessions s
+               JOIN subjects sub ON s.subject_id = sub.id
+               WHERE s.id = ?""", (session_id,)
+        ).fetchone()
+        
         if session and student['class_id'] != session['class_id']:
             return False, "You are not enrolled in this class."
 
@@ -163,9 +170,10 @@ def get_all_sessions():
     """Get all sessions with their student counts."""
     db = get_db()
     sessions = db.execute(
-        """SELECT s.*, c.name as class_name, COUNT(a.id) as student_count
+        """SELECT s.*, sub.name as subject_name, c.name as class_name, COUNT(a.id) as student_count
            FROM sessions s 
-           LEFT JOIN classes c ON s.class_id = c.id
+           LEFT JOIN subjects sub ON s.subject_id = sub.id
+           LEFT JOIN classes c ON sub.class_id = c.id
            LEFT JOIN attendance a ON s.id = a.session_id
            GROUP BY s.id ORDER BY s.started_at DESC"""
     ).fetchall()
@@ -177,8 +185,10 @@ def export_csv(session_id):
     """Generate CSV content for a session. Returns (csv_string, session_row)."""
     db = get_db()
     session = db.execute(
-        """SELECT s.*, c.name as class_name
-           FROM sessions s LEFT JOIN classes c ON s.class_id = c.id
+        """SELECT s.*, sub.name as subject_name, c.name as class_name
+           FROM sessions s 
+           LEFT JOIN subjects sub ON s.subject_id = sub.id
+           LEFT JOIN classes c ON sub.class_id = c.id
            WHERE s.id = ?""",
         (session_id,)
     ).fetchone()
@@ -191,6 +201,7 @@ def export_csv(session_id):
 
     output = io.StringIO()
     writer = csv.writer(output)
+    writer.writerow(['Subject', session['subject_name'] or 'N/A'])
     writer.writerow(['Class', session['class_name'] or 'N/A'])
     writer.writerow(['Date', session['started_at']])
     writer.writerow([])

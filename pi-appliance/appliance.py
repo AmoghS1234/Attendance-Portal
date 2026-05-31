@@ -66,12 +66,13 @@ def is_wifi_connected():
 
 def lookup_rfid(tag_id):
     """Look up an RFID tag in the local database.
-    Returns dict {tag_id, teacher_id, class_id, label, class_name} or None."""
+    Returns dict {tag_id, subject_id, label, subject_name, class_name} or None."""
     db = get_db()
     result = db.execute(
-        """SELECT r.tag_id, r.teacher_id, r.class_id, r.label, c.name as class_name
+        """SELECT r.tag_id, r.subject_id, r.label, sub.name as subject_name, c.name as class_name
            FROM rfid_tags r
-           JOIN classes c ON r.class_id = c.id
+           JOIN subjects sub ON r.subject_id = sub.id
+           JOIN classes c ON sub.class_id = c.id
            WHERE r.tag_id = ?""",
         (tag_id,)
     ).fetchone()
@@ -205,11 +206,11 @@ _current_session_id = None
 
 
 def state_rfid_scanned():
-    """RFID tag recognized. Show teacher/class and wait for start."""
+    """RFID tag recognized. Show subject/class and wait for start."""
     global _current_tag
     tag = _current_tag
     
-    display(f"{tag['label']}", f"Class: {tag['class_name']}")
+    display(f"{tag['subject_name']}", f"{tag['class_name']}")
     print(f"  [A] Start Attendance  |  [B] Cancel")
     
     key = wait_for_button("Press 'a' to start, 'b' to cancel", valid_keys=["a", "b"])
@@ -227,7 +228,7 @@ def state_attendance_active():
     tag = _current_tag
     
     # Create session in local DB
-    session_id = create_session(class_id=tag['class_id'])
+    session_id = create_session(subject_id=tag['subject_id'])
     _current_session_id = session_id
     
     # Switch to hotspot mode

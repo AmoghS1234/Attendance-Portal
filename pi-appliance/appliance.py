@@ -374,7 +374,9 @@ def main():
         except KeyboardInterrupt:
             print("\n\n[SHUTDOWN] Cleaning up...")
             stop_flask()
-            toggle_network("internet")
+            if subprocess.run(["pgrep", "-x", "hostapd"], capture_output=True).returncode == 0:
+                print("  Restoring internet connection...")
+                toggle_network("internet")
             display("Shutting down...", "Goodbye!")
             cleanup_hardware()
             sys.exit(0)

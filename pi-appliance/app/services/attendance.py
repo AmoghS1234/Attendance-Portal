@@ -85,12 +85,18 @@ def mark_attendance(session_id, usn, mac_address, ip_address):
         if Config.ENFORCE_MAC_CHECK and mac_address:
             # 3. Check if USN has a registered device
             registered = db.execute("SELECT mac_address FROM device_registry WHERE usn = ?", (usn,)).fetchone()
+            
             if not registered:
-                return False, "No device registered for this USN. Contact your admin."
-
-            # 4. Check if the connecting MAC matches the registered MAC
-            if registered['mac_address'].upper() != mac_address.upper():
-                return False, "Anti-Proxy: This device does not match the one registered to your USN."
+                # Auto-register this device for the USN
+                db.execute(
+                    "INSERT INTO device_registry (usn, mac_address, synced) VALUES (?, ?, 0)",
+                    (usn, mac_address.upper())
+                )
+                db.commit()
+            else:
+                # 4. Check if the connecting MAC matches the registered MAC
+                if registered['mac_address'].upper() != mac_address.upper():
+                    return False, "Anti-Proxy: This device does not match the one registered to your USN."
 
             # 5. Per-session MAC check — prevent 1 device submitting for 2 USNs
             session_mac = db.execute(

@@ -4,7 +4,7 @@ import os
 import time
 
 # Ensure project root is on the path
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app.hardware import setup_hardware, wait_for_rfid, cleanup_hardware
 

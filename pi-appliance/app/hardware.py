@@ -68,8 +68,7 @@ def setup_hardware():
             dotsize=8,
             charmap='A02',
             auto_linebreaks=True,
-            backlight_enabled=True,
-            compat_mode=False,
+            backlight_enabled=True
         )
         _lcd.clear()
         print("[LCD] Initialized successfully.")

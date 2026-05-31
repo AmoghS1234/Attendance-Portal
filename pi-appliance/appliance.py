@@ -49,12 +49,16 @@ def toggle_network(state):
 
 
 def is_wifi_connected():
-    """Check if we have an active WiFi connection with internet."""
-    result = subprocess.run(
-        ["ping", "-c", "1", "-W", "3", "8.8.8.8"],
-        capture_output=True
-    )
-    return result.returncode == 0
+    """Check if we have an active WiFi connection with internet, with retries."""
+    for _ in range(10):
+        result = subprocess.run(
+            ["ping", "-c", "1", "-W", "3", "8.8.8.8"],
+            capture_output=True
+        )
+        if result.returncode == 0:
+            return True
+        time.sleep(1)
+    return False
 
 
 # ══════════════════════════════════════════════════════════════════════════════

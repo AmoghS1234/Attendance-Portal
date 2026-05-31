@@ -1,6 +1,8 @@
 import os
+from dotenv import load_dotenv
 
 BASE_DIR = os.path.abspath(os.path.dirname(os.path.dirname(__file__)))
+load_dotenv(os.path.join(BASE_DIR, '.env'))
 
 
 class Config:
@@ -21,7 +23,7 @@ class Config:
 
     # Attendance
     ATTENDANCE_DURATION = 120  # seconds
-    ENFORCE_MAC_CHECK = True   # Set to False to skip MAC↔USN device registry checks
+    ENFORCE_MAC_CHECK = os.environ.get('ENFORCE_MAC_CHECK', 'true').lower() == 'true'
 
     # Export
     EXPORT_DIR = os.path.join(BASE_DIR, 'exports')

@@ -1,0 +1,18 @@
+[Unit]
+Description=Attendance Appliance Daemon
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/home/amoghs1234/Attendance-Portal/pi-appliance
+Environment=PATH=/home/amoghs1234/Attendance-Portal/pi-appliance/venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+ExecStart=/home/amoghs1234/Attendance-Portal/pi-appliance/venv/bin/python3 appliance.py
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

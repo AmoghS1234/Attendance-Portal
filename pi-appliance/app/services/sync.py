@@ -25,8 +25,8 @@ def check_connection():
         return False
 
 
-def pull_metadata():
-    """Download only what the Pi needs: rfid_tags, classes, students, device_registry.
+def pull_initial_metadata():
+    """Download only the metadata needed to resolve RFID scans.
     
     Security: We deliberately do NOT pull the users table (contains offline PINs,
     admin credentials). If the Pi is stolen, the attacker gets nothing sensitive.
@@ -35,7 +35,7 @@ def pull_metadata():
         print("[SYNC] Supabase credentials not found. Skipping.")
         return False
         
-    print("[SYNC] Pulling metadata from Supabase...")
+    print("[SYNC] Pulling initial metadata from Supabase...")
     db = get_db()
     
     try:
@@ -47,31 +47,15 @@ def pull_metadata():
                 (c['id'], c['name'])
             )
 
-        # 1.5 Pull Subjects
-        subjects = supabase.table("subjects").select("id, name, class_id, teacher_id").execute()
+        # 1.5 Pull Subjects (with code)
+        subjects = supabase.table("subjects").select("id, name, code, class_id, teacher_id").execute()
         for sub in subjects.data:
             db.execute(
-                "INSERT OR REPLACE INTO subjects (id, name, class_id, teacher_id) VALUES (?, ?, ?, ?)",
-                (sub['id'], sub['name'], sub['class_id'], sub['teacher_id'])
+                "INSERT OR REPLACE INTO subjects (id, name, code, class_id, teacher_id) VALUES (?, ?, ?, ?, ?)",
+                (sub['id'], sub['name'], sub['code'], sub['class_id'], sub['teacher_id'])
             )
 
-        # 2. Pull Students (USN + name + class, for validation)
-        students = supabase.table("students").select("usn, name, class_id").execute()
-        for s in students.data:
-            db.execute(
-                "INSERT OR REPLACE INTO students (usn, name, class_id) VALUES (?, ?, ?)",
-                (s['usn'], s['name'], s['class_id'])
-            )
-
-        # 3. Pull Device Registry (USN→MAC bindings, for anti-proxy)
-        devices = supabase.table("device_registry").select("usn, mac_address, registered_at").execute()
-        for d in devices.data:
-            db.execute(
-                "INSERT OR REPLACE INTO device_registry (usn, mac_address, registered_at, synced) VALUES (?, ?, ?, 1)",
-                (d['usn'], d['mac_address'], d['registered_at'])
-            )
-
-        # 4. Pull RFID Tags (tag→subject mapping)
+        # 2. Pull RFID Tags (tag→subject mapping)
         tags = supabase.table("rfid_tags").select("tag_id, subject_id, label").execute()
         for t in tags.data:
             db.execute(
@@ -80,12 +64,53 @@ def pull_metadata():
             )
 
         db.commit()
-        print("[SYNC] Metadata pulled successfully.")
+        print("[SYNC] Initial metadata pulled successfully.")
         return True
     except Exception as e:
         import traceback
         traceback.print_exc()
-        print(f"[SYNC] Error pulling metadata: {e}")
+        print(f"[SYNC] Error pulling initial metadata: {e}")
+        return False
+    finally:
+        db.close()
+
+
+def pull_class_metadata(class_id):
+    """Download students and devices specifically for the class we are about to host.
+    This keeps the initial sync fast and ensures data is completely up to date.
+    """
+    if not supabase:
+        return False
+        
+    print(f"[SYNC] Pulling class details for {class_id}...")
+    db = get_db()
+    
+    try:
+        # 1. Pull Students for this class
+        students = supabase.table("students").select("usn, name, class_id").eq("class_id", class_id).execute()
+        for s in students.data:
+            db.execute(
+                "INSERT OR REPLACE INTO students (usn, name, class_id) VALUES (?, ?, ?)",
+                (s['usn'], s['name'], s['class_id'])
+            )
+
+        # 2. Pull Device Registry only for students in this class
+        usns = [s['usn'] for s in students.data]
+        if usns:
+            # Note: We do this safely in batches or just pull devices for those USNs.
+            # A simple way via PostgREST is an in() filter.
+            devices = supabase.table("device_registry").select("usn, mac_address, registered_at").in_("usn", usns).execute()
+            for d in devices.data:
+                db.execute(
+                    "INSERT OR REPLACE INTO device_registry (usn, mac_address, registered_at, synced) VALUES (?, ?, ?, 1)",
+                    (d['usn'], d['mac_address'], d['registered_at'])
+                )
+
+        db.commit()
+        print("[SYNC] Class metadata pulled successfully.")
+        return True
+    except Exception as e:
+        print(f"[SYNC] Error pulling class metadata: {e}")
         return False
     finally:
         db.close()

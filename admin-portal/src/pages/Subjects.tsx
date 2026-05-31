@@ -15,7 +15,7 @@ export default function Subjects() {
   const [showModal, setShowModal] = useState(false)
   const [modalLoading, setModalLoading] = useState(false)
   const [modalError, setModalError] = useState<string | null>(null)
-  const [newSubject, setNewSubject] = useState({ name: '', teacher_id: '', class_id: '' })
+  const [newSubject, setNewSubject] = useState({ name: '', code: '', teacher_id: '', class_id: '' })
 
   useEffect(() => {
     fetchData()
@@ -39,13 +39,14 @@ export default function Subjects() {
 
     const { error } = await supabase.from('subjects').insert({
       name: newSubject.name,
+      code: newSubject.code,
       teacher_id: newSubject.teacher_id,
       class_id: newSubject.class_id,
     })
 
     if (error) { setModalError(error.message); setModalLoading(false); return }
     setShowModal(false)
-    setNewSubject({ name: '', teacher_id: '', class_id: '' })
+    setNewSubject({ name: '', code: '', teacher_id: '', class_id: '' })
     setModalLoading(false)
     fetchData()
   }
@@ -59,11 +60,13 @@ export default function Subjects() {
 
   const filteredSubjects = subjects.filter(s => 
     s.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
+    s.code?.toLowerCase().includes(searchQuery.toLowerCase()) ||
     s.users?.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
     s.classes?.name?.toLowerCase().includes(searchQuery.toLowerCase())
   )
 
   const columns: Column<any>[] = [
+    { header: 'Subject Code', accessor: (s) => <span className="font-semibold text-indigo-400">{s.code}</span> },
     { header: 'Subject Name', accessor: (s) => <span className="font-medium text-white">{s.name}</span> },
     { header: 'Class', accessor: (s) => s.classes?.name || '—' },
     { header: 'Teacher', accessor: (s) => s.users?.name || '—' },
@@ -117,6 +120,10 @@ export default function Subjects() {
       >
         <div className="space-y-4">
           <div>
+            <label className="block text-sm font-medium text-slate-300 mb-1">Subject Code</label>
+            <input className="w-full px-3 py-2.5 bg-slate-950 border border-slate-800 rounded-lg text-slate-200 focus:ring-2 focus:ring-indigo-500 uppercase" placeholder="CS101" maxLength={8} value={newSubject.code} onChange={(e) => setNewSubject({ ...newSubject, code: e.target.value.toUpperCase() })} />
+          </div>
+          <div>
             <label className="block text-sm font-medium text-slate-300 mb-1">Subject Name</label>
             <input className="w-full px-3 py-2.5 bg-slate-950 border border-slate-800 rounded-lg text-slate-200 focus:ring-2 focus:ring-indigo-500" placeholder="Operating Systems" value={newSubject.name} onChange={(e) => setNewSubject({ ...newSubject, name: e.target.value })} />
           </div>
@@ -140,7 +147,7 @@ export default function Subjects() {
               <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-3 pointer-events-none" />
             </div>
           </div>
-          <button onClick={createSubject} disabled={modalLoading || !newSubject.name || !newSubject.class_id || !newSubject.teacher_id}
+          <button onClick={createSubject} disabled={modalLoading || !newSubject.name || !newSubject.code || !newSubject.class_id || !newSubject.teacher_id}
             className="w-full py-2.5 bg-indigo-500 hover:bg-indigo-600 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold rounded-lg transition-colors mt-6">
             {modalLoading ? 'Creating...' : 'Create Subject'}
           </button>

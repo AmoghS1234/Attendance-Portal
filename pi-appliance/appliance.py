@@ -20,7 +20,7 @@ import os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from app.database import init_db, get_db
-from app.services.sync import pull_metadata, push_attendance, check_connection
+from app.services.sync import pull_initial_metadata, pull_class_metadata, push_attendance, check_connection
 from app.services.attendance import (
     create_session, end_session, delete_session_data, get_session_count
 )
@@ -66,10 +66,10 @@ def is_wifi_connected():
 
 def lookup_rfid(tag_id):
     """Look up an RFID tag in the local database.
-    Returns dict {tag_id, subject_id, label, subject_name, class_name} or None."""
+    Returns dict {tag_id, subject_id, label, subject_name, subject_code, class_name} or None."""
     db = get_db()
     result = db.execute(
-        """SELECT r.tag_id, r.subject_id, r.label, sub.name as subject_name, c.name as class_name
+        """SELECT r.tag_id, r.subject_id, r.label, sub.name as subject_name, sub.code as subject_code, c.name as class_name, c.id as class_id
            FROM rfid_tags r
            JOIN subjects sub ON r.subject_id = sub.id
            JOIN classes c ON sub.class_id = c.id
@@ -168,7 +168,7 @@ def state_syncing():
 
     # 2. Pull fresh metadata
     display("Downloading data", "Syncing...")
-    pull_result = pull_metadata()
+    pull_result = pull_initial_metadata()
     
     if pull_result:
         display("Sync Complete!", "* Ready")
@@ -206,11 +206,11 @@ _current_session_id = None
 
 
 def state_rfid_scanned():
-    """RFID tag recognized. Show subject/class and wait for start."""
+    """RFID tag recognized. Show subject code/class and wait for start."""
     global _current_tag
     tag = _current_tag
     
-    display(f"{tag['subject_name']}", f"{tag['class_name']}")
+    display(f"{tag['subject_code']} {tag['class_name']}", "[A] OK  [B] X")
     print(f"  [A] Start Attendance  |  [B] Cancel")
     
     key = wait_for_button("Press 'a' to start, 'b' to cancel", valid_keys=["a", "b"])
@@ -223,9 +223,13 @@ def state_rfid_scanned():
 
 
 def state_attendance_active():
-    """2-minute attendance window. Hotspot ON, Flask running."""
+    """Sync class details, then 2-minute attendance window. Hotspot ON, Flask running."""
     global _current_tag, _current_session_id
     tag = _current_tag
+    
+    # Deferred class sync
+    display("Syncing Class...", f"Class: {tag['class_name']}")
+    pull_class_metadata(tag['class_id'])
     
     # Create session in local DB
     session_id = create_session(subject_id=tag['subject_id'])
@@ -289,7 +293,7 @@ def state_review():
     count = get_session_count(_current_session_id)
     tag = _current_tag
     
-    display(f"Done! Students: {count}", f"Class: {tag['class_name']}")
+    display(f"Done! Std: {count}", "[A] Save [B] Del")
     print(f"  [A] Accept & Save  |  [B] Reject & Delete")
     
     key = wait_for_button("Press 'a' to accept, 'b' to reject", valid_keys=["a", "b"])

@@ -25,6 +25,7 @@ def init_db():
         CREATE TABLE IF NOT EXISTS subjects (
             id TEXT PRIMARY KEY,
             name TEXT NOT NULL,
+            code TEXT NOT NULL,
             class_id TEXT REFERENCES classes(id) NOT NULL,
             teacher_id TEXT NOT NULL
         );

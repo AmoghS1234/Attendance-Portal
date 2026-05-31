@@ -259,7 +259,7 @@ def state_attendance_active():
     # Start Flask captive portal
     start_flask()
     
-    display("HOTSPOT ACTIVE", "[A] Cancel")
+    display("ACTIVE [A]Cancel", "Students connect")
     print(f"  Press 'a' during countdown to CANCEL")
     print(f"{'═'*50}")
     

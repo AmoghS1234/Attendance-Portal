@@ -133,7 +133,10 @@ def submit():
             def deauth():
                 time.sleep(2)
                 try:
-                    subprocess.run(['sudo', 'hostapd_cli', 'deauthenticate', mac], check=False)
+                    interface = Config.WIFI_INTERFACE
+                    # Try both deauthenticate and disassociate to ensure the device is kicked
+                    subprocess.run(['sudo', 'hostapd_cli', '-i', interface, 'deauthenticate', mac], check=False)
+                    subprocess.run(['sudo', 'hostapd_cli', '-i', interface, 'disassociate', mac], check=False)
                 except Exception as e:
                     print(f"Failed to deauthenticate {mac}: {e}")
             

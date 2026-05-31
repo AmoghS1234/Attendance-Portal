@@ -49,7 +49,7 @@ def toggle_network(state):
 
 def is_wifi_connected():
     """Check if we have an active WiFi connection with working DNS."""
-    for _ in range(10):
+    for _ in range(20):
         result = subprocess.run(
             ["ping", "-c", "1", "-W", "3", "google.com"],
             capture_output=True
@@ -187,7 +187,7 @@ def state_idle():
     
     if result['type'] == 'button':
         if result['value'] == 'a':
-            return "SYNCING"
+            return "CONNECTING_WIFI"
         return "IDLE"
         
     tag_id = result['value']

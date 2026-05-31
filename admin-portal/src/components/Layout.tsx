@@ -59,6 +59,9 @@ export default function Layout({ children }: LayoutProps) {
 
   const teacherLinks = [
     { path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { path: '/subjects', label: 'My Subjects', icon: BookOpen },
+    { path: '/students', label: 'My Students', icon: GraduationCap },
+    { path: '/rfid', label: 'RFID Tags', icon: Tag },
     { path: '/sessions', label: 'My Sessions', icon: Clock },
   ]
 

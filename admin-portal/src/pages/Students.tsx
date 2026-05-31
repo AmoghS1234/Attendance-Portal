@@ -12,6 +12,8 @@ export default function Students() {
   const [devices, setDevices] = useState<any[]>([])
   const [searchQuery, setSearchQuery] = useState('')
   
+  const [user, setUser] = useState<any>(null)
+  
   const [showModal, setShowModal] = useState(false)
   const [modalLoading, setModalLoading] = useState(false)
   const [modalError, setModalError] = useState<string | null>(null)
@@ -22,6 +24,12 @@ export default function Students() {
   }, [])
 
   const fetchData = async () => {
+    const { data: { user: authUser } } = await supabase.auth.getUser()
+    if (authUser) {
+      const { data: profile } = await supabase.from('users').select('*').eq('id', authUser.id).single()
+      setUser(profile)
+    }
+
     const [s, c, d] = await Promise.all([
       supabase.from('students').select('*, classes(name)').order('usn', { ascending: true }),
       supabase.from('classes').select('id, name'),
@@ -80,11 +88,11 @@ export default function Students() {
     },
     { 
       header: '', 
-      accessor: (s) => (
+      accessor: (s) => user?.role === 'admin' ? (
         <button onClick={() => deleteStudent(s.usn)} className="text-slate-500 hover:text-red-400 transition-colors p-1 rounded hover:bg-red-500/10 float-right">
           <Trash2 className="w-4 h-4" />
         </button>
-      ) 
+      ) : null
     }
   ]
 
@@ -97,12 +105,14 @@ export default function Students() {
           <h1 className="text-2xl font-bold text-white tracking-tight">Students</h1>
           <p className="text-slate-400 mt-1">Manage student roster and class assignments</p>
         </div>
-        <button
-          onClick={() => { setShowModal(true); setModalError(null); }}
-          className="flex items-center gap-2 px-4 py-2 bg-indigo-500 hover:bg-indigo-600 text-white text-sm font-semibold rounded-lg transition-colors shrink-0"
-        >
-          <Plus className="w-4 h-4" /> Add Student
-        </button>
+        {user?.role === 'admin' && (
+          <button
+            onClick={() => { setShowModal(true); setModalError(null); }}
+            className="flex items-center gap-2 px-4 py-2 bg-indigo-500 hover:bg-indigo-600 text-white text-sm font-semibold rounded-lg transition-colors shrink-0"
+          >
+            <Plus className="w-4 h-4" /> Add Student
+          </button>
+        )}
       </div>
 
       <div className="relative max-w-md">

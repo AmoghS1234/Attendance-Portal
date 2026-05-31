@@ -5,7 +5,7 @@ try:
     # Try importing Raspberry Pi hardware libraries
     import RPi.GPIO as GPIO
     from mfrc522 import SimpleMFRC522
-    import smbus2 as smbus
+    from RPLCD.i2c import CharLCD
     HAS_HARDWARE = True
 except ImportError:
     HAS_HARDWARE = False
@@ -25,58 +25,22 @@ BTN_B_PIN = 27  # GPIO 27 (Cancel / Reject)
 # RST      -> GPIO 25
 
 # LCD (I2C)
+# SDA      -> GPIO 2 (SDA)
+# SCL      -> GPIO 3 (SCL)
 LCD_ADDRESS = 0x27
 LCD_COLS = 16
+LCD_ROWS = 2
 
-# LCD Raw Commands
-LCD_CHR = 1 # Mode - Sending data
-LCD_CMD = 0 # Mode - Sending command
-LCD_LINE_1 = 0x80 # LCD RAM address for the 1st line
-LCD_LINE_2 = 0xC0 # LCD RAM address for the 2nd line
-LCD_BACKLIGHT  = 0x08  # On
-# LCD_BACKLIGHT = 0x00  # Off
-ENABLE = 0b00000100 # Enable bit
-
-# Timing constants
-E_PULSE = 0.0005
-E_DELAY = 0.0005
 
 # ─── HARDWARE STATE ──────────────────────────────────────────────────────────
 
 _reader = None
-_bus = None
-
-def lcd_toggle_enable(bits):
-    time.sleep(E_DELAY)
-    _bus.write_byte(LCD_ADDRESS, (bits | ENABLE))
-    time.sleep(E_PULSE)
-    _bus.write_byte(LCD_ADDRESS, (bits & ~ENABLE))
-    time.sleep(E_DELAY)
-
-def lcd_byte(bits, mode):
-    bits_high = mode | (bits & 0xF0) | LCD_BACKLIGHT
-    bits_low = mode | ((bits << 4) & 0xF0) | LCD_BACKLIGHT
-
-    _bus.write_byte(LCD_ADDRESS, bits_high)
-    lcd_toggle_enable(bits_high)
-
-    _bus.write_byte(LCD_ADDRESS, bits_low)
-    lcd_toggle_enable(bits_low)
-
-def lcd_string(message, line):
-    message = message.ljust(LCD_COLS, " ")
-    lcd_byte(line, LCD_CMD)
-    for i in range(LCD_COLS):
-        lcd_byte(ord(message[i]), LCD_CHR)
-
-def lcd_clear():
-    lcd_byte(0x01, LCD_CMD) # 000001 Clear display
-    time.sleep(0.002)
+_lcd = None
 
 
 def setup_hardware():
     """Initialize GPIO, SPI, and I2C components."""
-    global _reader, _bus
+    global _reader, _lcd
     if not HAS_HARDWARE:
         return
 
@@ -91,20 +55,27 @@ def setup_hardware():
     # Initialize RFID Reader
     _reader = SimpleMFRC522()
 
-    # Initialize LCD Display (I2C) via raw smbus
+    # Initialize LCD Display (I2C)
+    # compat_mode=True adds extra delays for cheap HD44780 clones
+    # that don't follow standard timing specifications.
     try:
-        _bus = smbus.SMBus(1)
-        # LCD Initialization sequence
-        lcd_byte(0x33, LCD_CMD) # 110011 Initialise
-        lcd_byte(0x32, LCD_CMD) # 110010 Initialise
-        lcd_byte(0x06, LCD_CMD) # 000110 Cursor move direction
-        lcd_byte(0x0C, LCD_CMD) # 001100 Display On,Cursor Off, Blink Off 
-        lcd_byte(0x28, LCD_CMD) # 101000 Data length, number of lines, font size
-        lcd_byte(0x01, LCD_CMD) # 000001 Clear display
-        time.sleep(E_DELAY)
+        _lcd = CharLCD(
+            i2c_expander='PCF8574',
+            address=LCD_ADDRESS,
+            port=1,
+            cols=LCD_COLS,
+            rows=LCD_ROWS,
+            dotsize=8,
+            charmap='A02',
+            auto_linebreaks=True,
+            backlight_enabled=True,
+            compat_mode=True,
+        )
+        _lcd.clear()
+        print("[LCD] Initialized successfully.")
     except Exception as e:
         print(f"Warning: LCD initialization failed: {e}")
-        _bus = None
+        _lcd = None
 
 
 # ─── HARDWARE APIs (with Fallbacks) ──────────────────────────────────────────
@@ -117,11 +88,15 @@ def display(line1, line2=""):
     line1 = line1[:LCD_COLS]
     line2 = line2[:LCD_COLS]
     
-    if HAS_HARDWARE and _bus:
-        lcd_clear()
-        lcd_string(line1, LCD_LINE_1)
-        if line2:
-            lcd_string(line2, LCD_LINE_2)
+    if HAS_HARDWARE and _lcd:
+        try:
+            _lcd.clear()
+            _lcd.write_string(line1)
+            if line2:
+                _lcd.cursor_pos = (1, 0)
+                _lcd.write_string(line2)
+        except Exception as e:
+            print(f"[LCD] Display error: {e}")
     else:
         print(f"\n┌{'─'*18}┐")
         print(f"│ {line1:<16} │")
@@ -133,8 +108,13 @@ def display(line1, line2=""):
 def display_update(text):
     """Inline display update for countdowns (rewrites the second line)."""
     text = text[:LCD_COLS]
-    if HAS_HARDWARE and _bus:
-        lcd_string(text, LCD_LINE_2)
+    if HAS_HARDWARE and _lcd:
+        try:
+            _lcd.cursor_pos = (1, 0)
+            # Pad with spaces to clear old text
+            _lcd.write_string(text.ljust(LCD_COLS))
+        except Exception as e:
+            print(f"[LCD] Update error: {e}")
     else:
         sys.stdout.write(f"\r│ {text:<16} │")
         sys.stdout.flush()
@@ -204,6 +184,10 @@ def check_button_pressed(timeout=1.0):
 def cleanup_hardware():
     """Clean up GPIO resources."""
     if HAS_HARDWARE:
-        if _bus:
-            lcd_clear()
+        if _lcd:
+            try:
+                _lcd.clear()
+                _lcd.backlight_enabled = False
+            except Exception:
+                pass
         GPIO.cleanup()

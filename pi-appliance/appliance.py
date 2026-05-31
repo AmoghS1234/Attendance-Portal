@@ -14,7 +14,6 @@ Hardware Abstraction:
 import time
 import sys
 import subprocess
-import threading
 import os
 
 # Ensure project root is on the path
@@ -91,7 +90,7 @@ def start_flask():
     global _flask_process
     _flask_process = subprocess.Popen(
         [sys.executable, "-c",
-         "from app import create_app; create_app().run(host='0.0.0.0', port=5000, debug=False)"],
+         "from app import create_app; create_app().run(host='0.0.0.0', port=80, debug=False)"],
         cwd=os.path.dirname(os.path.abspath(__file__)),
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL
@@ -114,7 +113,7 @@ def stop_flask():
 
 def state_boot():
     """Initialize the database and prepare the system."""
-    display("ATTENDANCE APPLIANCE", "Booting up...")
+    display("ATTENDANCE", "Booting up...")
     init_db()
     time.sleep(1)
     return "CONNECTING_WIFI"
@@ -122,12 +121,21 @@ def state_boot():
 
 def state_connecting_wifi():
     """Attempt to connect to the teacher's mobile hotspot."""
-    display("Connecting to WiFi...", "Please ensure hotspot is ON")
+    display("Connecting WiFi", "Checking...")
+    
+    # First, check if we already have a working connection
+    if is_wifi_connected():
+        display("WiFi Connected!", "Already online")
+        time.sleep(1)
+        return "SYNCING"
+    
+    # Only reset the network if we're NOT already connected
+    display("Connecting WiFi", "Resetting network")
     toggle_network("internet")
     time.sleep(2)  # Let NetworkManager settle
     
     if is_wifi_connected():
-        display("WiFi Connected!", "✓ Internet available")
+        display("WiFi Connected!", "Online")
         time.sleep(1)
         return "SYNCING"
     else:
@@ -143,37 +151,37 @@ def state_wifi_failed():
 
 def state_syncing():
     """Push any pending data, then pull fresh metadata."""
-    display("State: SYNCING", "Connecting to cloud...")
+    display("SYNCING", "Connecting...")
     
     # Force time sync so attendance timestamps are correct
     subprocess.run(["timedatectl", "set-ntp", "true"], check=False)
     
     # 1. Push first (recover from crash/power-loss)
-    display("Uploading pending data...", "Please wait...")
+    display("Uploading data", "Please wait...")
     push_result = push_attendance()
     if push_result:
-        display("Pending data uploaded!", "✓ Upload complete")
+        display("Data uploaded!", "* Upload done")
     else:
-        display("No pending data or upload skipped", "Continuing...")
+        display("No pending data", "Continuing...")
     time.sleep(1)
 
     # 2. Pull fresh metadata
-    display("Downloading class data...", "Syncing from server...")
+    display("Downloading data", "Syncing...")
     pull_result = pull_metadata()
     
     if pull_result:
-        display("Sync Complete!", "✓ Ready for attendance")
+        display("Sync Complete!", "* Ready")
         time.sleep(2)
         return "IDLE"
     else:
-        display("Sync Failed!", "Could not reach server")
+        display("Sync Failed!", "No server")
         time.sleep(2)
         return "WIFI_FAILED"
 
 
 def state_idle():
     """Wait for an RFID tag scan."""
-    display("READY", "Scan teacher's RFID tag...")
+    display("READY", "Scan RFID tag")
     tag_id = wait_for_rfid()
     
     if not tag_id:
@@ -230,7 +238,7 @@ def state_attendance_active():
     # Start Flask captive portal
     start_flask()
     
-    display("HOTSPOT ACTIVE", "Students can connect now!")
+    display("HOTSPOT ACTIVE", "Students connect")
     print(f"  Press 'a' during countdown to CANCEL")
     print(f"{'═'*50}")
     
@@ -240,7 +248,7 @@ def state_attendance_active():
     for remaining in range(duration, 0, -1):
         count = get_session_count(session_id)
         mins, secs = divmod(remaining, 60)
-        display_update(f"Time: {mins}:{secs:02d}  |  Students: {count}")
+        display_update(f"{mins}:{secs:02d} Std:{count}")
         
         # Non-blocking check if cancel button pressed
         key = check_button_pressed(timeout=1.0)
@@ -252,7 +260,7 @@ def state_attendance_active():
     
     # Give Flask a 10s grace period to process any final pending submissions
     if not cancelled:
-        display_update("Processing final submissions...")
+        display_update("Finishing...")
         time.sleep(10)
     
     # Stop Flask & hotspot
@@ -302,7 +310,7 @@ def state_post_sync():
     """Upload accepted attendance to the cloud."""
     global _current_session_id, _current_tag
     
-    display("Connecting to WiFi...", "Uploading attendance...")
+    display("Connecting WiFi", "Uploading...")
     
     # Try to connect and push
     max_retries = 10
@@ -310,7 +318,7 @@ def state_post_sync():
         if is_wifi_connected():
             success = push_attendance()
             if success:
-                display("SYNCED!", "✓ Attendance uploaded")
+                display("SYNCED!", "* Uploaded")
                 time.sleep(3)
                 _current_session_id = None
                 _current_tag = None

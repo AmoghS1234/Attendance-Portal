@@ -88,6 +88,10 @@ def pull_class_metadata(class_id):
     try:
         # 1. Pull Students for this class
         students = supabase.table("students").select("usn, name, class_id").eq("class_id", class_id).execute()
+        
+        # Clear local students for this class to catch deletions
+        db.execute("DELETE FROM students WHERE class_id = ?", (class_id,))
+        
         for s in students.data:
             db.execute(
                 "INSERT OR REPLACE INTO students (usn, name, class_id) VALUES (?, ?, ?)",
@@ -97,6 +101,10 @@ def pull_class_metadata(class_id):
         # 2. Pull Device Registry only for students in this class
         usns = [s['usn'] for s in students.data]
         if usns:
+            # Clear local synced devices to catch remote unlinks
+            placeholders = ','.join(['?'] * len(usns))
+            db.execute(f"DELETE FROM device_registry WHERE synced = 1 AND usn IN ({placeholders})", usns)
+            
             # Note: We do this safely in batches or just pull devices for those USNs.
             # A simple way via PostgREST is an in() filter.
             devices = supabase.table("device_registry").select("usn, mac_address, registered_at").in_("usn", usns).execute()

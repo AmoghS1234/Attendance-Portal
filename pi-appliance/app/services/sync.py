@@ -89,9 +89,6 @@ def pull_class_metadata(class_id):
         # 1. Pull Students for this class
         students = supabase.table("students").select("usn, name, class_id").eq("class_id", class_id).execute()
         
-        # Clear local students for this class to catch deletions
-        db.execute("DELETE FROM students WHERE class_id = ?", (class_id,))
-        
         for s in students.data:
             db.execute(
                 "INSERT OR REPLACE INTO students (usn, name, class_id) VALUES (?, ?, ?)",

@@ -121,6 +121,11 @@ def state_boot():
     """Initialize the database and prepare the system."""
     display("ATTENDANCE", "Booting up...")
     init_db()
+    
+    # Close out any sessions that were interrupted by a power cut
+    from app.services.attendance import cleanup_abandoned_sessions
+    cleanup_abandoned_sessions()
+    
     time.sleep(1)
     return "CONNECTING_WIFI"
 

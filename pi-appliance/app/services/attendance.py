@@ -29,6 +29,16 @@ def end_session(session_id):
     db.close()
 
 
+def cleanup_abandoned_sessions():
+    """Find any sessions marked as active and force them to end (e.g. after a power cut)."""
+    db = get_db()
+    db.execute(
+        "UPDATE sessions SET is_active = 0, ended_at = CURRENT_TIMESTAMP WHERE is_active = 1"
+    )
+    db.commit()
+    db.close()
+
+
 def delete_session_data(session_id):
     """Permanently delete a session and all its attendance records.
     Used when a teacher rejects/cancels an attendance attempt."""

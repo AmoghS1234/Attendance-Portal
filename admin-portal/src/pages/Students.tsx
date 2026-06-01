@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Plus, Trash2, Search, GraduationCap, ChevronDown } from 'lucide-react'
+import { Plus, Trash2, Search, GraduationCap, ChevronDown, Unlink } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import DataTable from '../components/DataTable'
 import type { Column } from '../components/DataTable'
@@ -66,6 +66,13 @@ export default function Students() {
     else fetchData()
   }
 
+  const unlinkDevice = async (usn: string) => {
+    if (!confirm(`Unlink registered device for student ${usn}? They will be able to register a new device next time they mark attendance.`)) return
+    const { error } = await supabase.from('device_registry').delete().eq('usn', usn)
+    if (error) alert(error.message)
+    else fetchData()
+  }
+
   const filteredStudents = students.filter(s => 
     s.usn.toLowerCase().includes(searchQuery.toLowerCase()) || 
     s.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -87,12 +94,21 @@ export default function Students() {
       } 
     },
     { 
-      header: '', 
-      accessor: (s) => user?.role === 'admin' ? (
-        <button onClick={() => deleteStudent(s.usn)} className="text-slate-500 hover:text-red-400 transition-colors p-1 rounded hover:bg-red-500/10 float-right">
-          <Trash2 className="w-4 h-4" />
-        </button>
-      ) : null
+      header: 'Actions', 
+      accessor: (s) => (
+        <div className="flex items-center justify-end gap-2">
+          {devices.find(d => d.usn === s.usn) && (
+            <button onClick={() => unlinkDevice(s.usn)} title="Unlink Device" className="text-slate-500 hover:text-orange-400 transition-colors p-1 rounded hover:bg-orange-500/10">
+              <Unlink className="w-4 h-4" />
+            </button>
+          )}
+          {user?.role === 'admin' && (
+            <button onClick={() => deleteStudent(s.usn)} title="Delete Student" className="text-slate-500 hover:text-red-400 transition-colors p-1 rounded hover:bg-red-500/10">
+              <Trash2 className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+      )
     }
   ]
 

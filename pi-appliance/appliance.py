@@ -150,14 +150,9 @@ def state_connecting_wifi():
         time.sleep(1)
         return "SYNCING"
     else:
-        return "WIFI_FAILED"
-
-
-def state_wifi_failed():
-    """WiFi connection failed. Wait for retry."""
-    display("WiFi NOT Connected!", "[A] Retry")
-    wait_for_button("Press 'a' to retry", valid_keys=["a"])
-    return "CONNECTING_WIFI"
+        display("WiFi Failed!", "Working Offline")
+        time.sleep(2)
+        return "IDLE"
 
 
 def state_syncing():
@@ -185,9 +180,9 @@ def state_syncing():
         time.sleep(2)
         return "IDLE"
     else:
-        display("Sync Failed!", "No server")
+        display("Sync Failed!", "Working Offline")
         time.sleep(2)
-        return "WIFI_FAILED"
+        return "IDLE"
 
 
 def state_idle():
@@ -376,7 +371,6 @@ def state_post_sync():
 STATE_HANDLERS = {
     "BOOT": state_boot,
     "CONNECTING_WIFI": state_connecting_wifi,
-    "WIFI_FAILED": state_wifi_failed,
     "SYNCING": state_syncing,
     "IDLE": state_idle,
     "RFID_SCANNED": state_rfid_scanned,

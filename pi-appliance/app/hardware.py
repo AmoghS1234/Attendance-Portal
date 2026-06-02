@@ -162,14 +162,14 @@ def wait_for_rfid_or_button():
             # Check RFID
             if _reader:
                 try:
-                    id = _reader.read_id_no_block()
+                    id, text = _reader.read_no_block()
                     if id:
                         return {'type': 'rfid', 'value': str(id).strip()}
                 except Exception as e:
                     # Ignore normal read errors
                     pass
             
-            time.sleep(0.1)
+            time.sleep(0.01)
     else:
         # Simulation
         print("\n>>> [IDLE] Enter tag UID manually, or press 'a'/'b' for buttons:")

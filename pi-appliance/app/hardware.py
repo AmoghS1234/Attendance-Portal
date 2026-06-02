@@ -141,10 +141,14 @@ def wait_for_rfid_or_button():
         while True:
             # Check buttons
             if GPIO.input(BTN_A_PIN) == GPIO.LOW:
-                time.sleep(0.3)
+                time.sleep(0.05) # Debounce
+                while GPIO.input(BTN_A_PIN) == GPIO.LOW:
+                    time.sleep(0.05) # Wait for release
                 return {'type': 'button', 'value': 'a'}
             if GPIO.input(BTN_B_PIN) == GPIO.LOW:
-                time.sleep(0.3)
+                time.sleep(0.05) # Debounce
+                while GPIO.input(BTN_B_PIN) == GPIO.LOW:
+                    time.sleep(0.05) # Wait for release
                 return {'type': 'button', 'value': 'b'}
             
             # Check RFID
@@ -179,11 +183,15 @@ def wait_for_button(prompt, valid_keys=None):
         while True:
             if GPIO.input(BTN_A_PIN) == GPIO.LOW:
                 if valid_keys is None or 'a' in valid_keys:
-                    time.sleep(0.3)  # Debounce
+                    time.sleep(0.05)  # Debounce
+                    while GPIO.input(BTN_A_PIN) == GPIO.LOW:
+                        time.sleep(0.05) # Wait for release
                     return 'a'
             if GPIO.input(BTN_B_PIN) == GPIO.LOW:
                 if valid_keys is None or 'b' in valid_keys:
-                    time.sleep(0.3)  # Debounce
+                    time.sleep(0.05)  # Debounce
+                    while GPIO.input(BTN_B_PIN) == GPIO.LOW:
+                        time.sleep(0.05) # Wait for release
                     return 'b'
             time.sleep(0.05)
     else:
@@ -201,10 +209,14 @@ def check_button_pressed(timeout=1.0):
         start_time = time.time()
         while time.time() - start_time < timeout:
             if GPIO.input(BTN_A_PIN) == GPIO.LOW:
-                time.sleep(0.3)  # Debounce
+                time.sleep(0.05)  # Debounce
+                while GPIO.input(BTN_A_PIN) == GPIO.LOW:
+                    time.sleep(0.05) # Wait for release
                 return 'a'
             if GPIO.input(BTN_B_PIN) == GPIO.LOW:
-                time.sleep(0.3)  # Debounce
+                time.sleep(0.05)  # Debounce
+                while GPIO.input(BTN_B_PIN) == GPIO.LOW:
+                    time.sleep(0.05) # Wait for release
                 return 'b'
             time.sleep(0.05)
         return None

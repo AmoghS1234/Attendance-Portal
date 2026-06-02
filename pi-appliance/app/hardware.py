@@ -138,18 +138,26 @@ def wait_for_rfid():
 def wait_for_rfid_or_button():
     """Wait for either an RFID tag OR a button press. Returns dict {'type': 'rfid'|'button', 'value': str}"""
     if HAS_HARDWARE:
+        last_a = GPIO.input(BTN_A_PIN)
+        last_b = GPIO.input(BTN_B_PIN)
+        
         while True:
-            # Check buttons
-            if GPIO.input(BTN_A_PIN) == GPIO.LOW:
+            curr_a = GPIO.input(BTN_A_PIN)
+            curr_b = GPIO.input(BTN_B_PIN)
+            
+            # Detect falling edge (HIGH -> LOW)
+            if curr_a == GPIO.LOW and last_a == GPIO.HIGH:
                 time.sleep(0.05) # Debounce
-                while GPIO.input(BTN_A_PIN) == GPIO.LOW:
-                    time.sleep(0.05) # Wait for release
-                return {'type': 'button', 'value': 'a'}
-            if GPIO.input(BTN_B_PIN) == GPIO.LOW:
+                if GPIO.input(BTN_A_PIN) == GPIO.LOW:
+                    return {'type': 'button', 'value': 'a'}
+                    
+            if curr_b == GPIO.LOW and last_b == GPIO.HIGH:
                 time.sleep(0.05) # Debounce
-                while GPIO.input(BTN_B_PIN) == GPIO.LOW:
-                    time.sleep(0.05) # Wait for release
-                return {'type': 'button', 'value': 'b'}
+                if GPIO.input(BTN_B_PIN) == GPIO.LOW:
+                    return {'type': 'button', 'value': 'b'}
+                    
+            last_a = curr_a
+            last_b = curr_b
             
             # Check RFID
             if _reader:
@@ -179,20 +187,27 @@ def wait_for_rfid_or_button():
 def wait_for_button(prompt, valid_keys=None):
     """Block until BTN_A or BTN_B is pressed."""
     if HAS_HARDWARE:
-        # Wait until a button goes LOW (pressed, since pull-up)
+        last_a = GPIO.input(BTN_A_PIN)
+        last_b = GPIO.input(BTN_B_PIN)
+        
         while True:
-            if GPIO.input(BTN_A_PIN) == GPIO.LOW:
+            curr_a = GPIO.input(BTN_A_PIN)
+            curr_b = GPIO.input(BTN_B_PIN)
+            
+            if curr_a == GPIO.LOW and last_a == GPIO.HIGH:
                 if valid_keys is None or 'a' in valid_keys:
-                    time.sleep(0.05)  # Debounce
-                    while GPIO.input(BTN_A_PIN) == GPIO.LOW:
-                        time.sleep(0.05) # Wait for release
-                    return 'a'
-            if GPIO.input(BTN_B_PIN) == GPIO.LOW:
+                    time.sleep(0.05)
+                    if GPIO.input(BTN_A_PIN) == GPIO.LOW:
+                        return 'a'
+                        
+            if curr_b == GPIO.LOW and last_b == GPIO.HIGH:
                 if valid_keys is None or 'b' in valid_keys:
-                    time.sleep(0.05)  # Debounce
-                    while GPIO.input(BTN_B_PIN) == GPIO.LOW:
-                        time.sleep(0.05) # Wait for release
-                    return 'b'
+                    time.sleep(0.05)
+                    if GPIO.input(BTN_B_PIN) == GPIO.LOW:
+                        return 'b'
+                        
+            last_a = curr_a
+            last_b = curr_b
             time.sleep(0.05)
     else:
         # Simulation
@@ -206,18 +221,26 @@ def wait_for_button(prompt, valid_keys=None):
 def check_button_pressed(timeout=1.0):
     """Non-blocking button check during countdown. Returns 'a'/'b' or None."""
     if HAS_HARDWARE:
+        last_a = GPIO.input(BTN_A_PIN)
+        last_b = GPIO.input(BTN_B_PIN)
+        
         start_time = time.time()
         while time.time() - start_time < timeout:
-            if GPIO.input(BTN_A_PIN) == GPIO.LOW:
-                time.sleep(0.05)  # Debounce
-                while GPIO.input(BTN_A_PIN) == GPIO.LOW:
-                    time.sleep(0.05) # Wait for release
-                return 'a'
-            if GPIO.input(BTN_B_PIN) == GPIO.LOW:
-                time.sleep(0.05)  # Debounce
-                while GPIO.input(BTN_B_PIN) == GPIO.LOW:
-                    time.sleep(0.05) # Wait for release
-                return 'b'
+            curr_a = GPIO.input(BTN_A_PIN)
+            curr_b = GPIO.input(BTN_B_PIN)
+            
+            if curr_a == GPIO.LOW and last_a == GPIO.HIGH:
+                time.sleep(0.05)
+                if GPIO.input(BTN_A_PIN) == GPIO.LOW:
+                    return 'a'
+                    
+            if curr_b == GPIO.LOW and last_b == GPIO.HIGH:
+                time.sleep(0.05)
+                if GPIO.input(BTN_B_PIN) == GPIO.LOW:
+                    return 'b'
+                    
+            last_a = curr_a
+            last_b = curr_b
             time.sleep(0.05)
         return None
     else:

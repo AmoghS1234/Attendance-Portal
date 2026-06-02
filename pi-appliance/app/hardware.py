@@ -162,12 +162,11 @@ def wait_for_rfid_or_button():
             # Check RFID
             if _reader:
                 try:
-                    id, text = _reader.read_no_block()
+                    id = _reader.read_id_no_block()
                     if id:
                         return {'type': 'rfid', 'value': str(id).strip()}
                 except Exception as e:
-                    # Ignore normal read errors
-                    pass
+                    print(f"[RFID WARN] {e}")
             
             time.sleep(0.01)
     else:

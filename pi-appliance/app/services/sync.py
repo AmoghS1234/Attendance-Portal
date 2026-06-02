@@ -134,27 +134,37 @@ def push_attendance():
         # 1. Push New Device Registrations (if any were created offline)
         new_devices = db.execute("SELECT * FROM device_registry WHERE synced = 0").fetchall()
         for d in new_devices:
-            supabase.table("device_registry").upsert({
-                "usn": d['usn'],
-                "mac_address": d['mac_address'],
-                "registered_at": d['registered_at']
-            }).execute()
-            db.execute("UPDATE device_registry SET synced = 1 WHERE usn = ?", (d['usn'],))
+            try:
+                supabase.table("device_registry").upsert({
+                    "usn": d['usn'],
+                    "mac_address": d['mac_address'],
+                    "registered_at": d['registered_at']
+                }).execute()
+                db.execute("UPDATE device_registry SET synced = 1 WHERE usn = ?", (d['usn'],))
+            except Exception as e:
+                print(f"[SYNC] Error pushing device {d['usn']}: {e}")
+                if "foreign key constraint" in str(e).lower():
+                    db.execute("UPDATE device_registry SET synced = 1 WHERE usn = ?", (d['usn'],))
         
         # 2. Push Sessions
         new_sessions = db.execute("SELECT * FROM sessions WHERE synced = 0").fetchall()
         for s in new_sessions:
             if not s['subject_id']:
                 continue
-            supabase.table("sessions").upsert({
-                "id": s['id'],
-                "subject_id": s['subject_id'],
-                "started_at": s['started_at'],
-                "ended_at": s['ended_at'],
-                "is_active": bool(s['is_active'])
-            }).execute()
-            if not s['is_active']:
-                db.execute("UPDATE sessions SET synced = 1 WHERE id = ?", (s['id'],))
+            try:
+                supabase.table("sessions").upsert({
+                    "id": s['id'],
+                    "subject_id": s['subject_id'],
+                    "started_at": s['started_at'],
+                    "ended_at": s['ended_at'],
+                    "is_active": bool(s['is_active'])
+                }).execute()
+                if not s['is_active']:
+                    db.execute("UPDATE sessions SET synced = 1 WHERE id = ?", (s['id'],))
+            except Exception as e:
+                print(f"[SYNC] Error pushing session {s['id']}: {e}")
+                if "foreign key constraint" in str(e).lower():
+                    db.execute("UPDATE sessions SET synced = 1 WHERE id = ?", (s['id'],))
 
         # 3. Push Attendance
         new_attendance = db.execute("SELECT * FROM attendance WHERE synced = 0").fetchall()
@@ -163,15 +173,20 @@ def push_attendance():
             if not sess or not sess['subject_id']:
                 continue
                 
-            supabase.table("attendance").upsert({
-                "id": a['id'],
-                "session_id": a['session_id'],
-                "usn": a['usn'],
-                "mac_address": a['mac_address'],
-                "ip_address": a['ip_address'],
-                "submitted_at": a['submitted_at']
-            }).execute()
-            db.execute("UPDATE attendance SET synced = 1 WHERE id = ?", (a['id'],))
+            try:
+                supabase.table("attendance").upsert({
+                    "id": a['id'],
+                    "session_id": a['session_id'],
+                    "usn": a['usn'],
+                    "mac_address": a['mac_address'],
+                    "ip_address": a['ip_address'],
+                    "submitted_at": a['submitted_at']
+                }).execute()
+                db.execute("UPDATE attendance SET synced = 1 WHERE id = ?", (a['id'],))
+            except Exception as e:
+                print(f"[SYNC] Error pushing attendance {a['id']}: {e}")
+                if "foreign key constraint" in str(e).lower():
+                    db.execute("UPDATE attendance SET synced = 1 WHERE id = ?", (a['id'],))
 
         db.commit()
         print("[SYNC] Attendance pushed successfully.")

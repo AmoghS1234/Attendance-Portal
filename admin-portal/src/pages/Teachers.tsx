@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Plus, Trash2, Search, UserPlus } from 'lucide-react'
-import { supabase } from '../lib/supabase'
+import { supabase, signupClient } from '../lib/supabase'
 import DataTable from '../components/DataTable'
 import type { Column } from '../components/DataTable'
 import Modal from '../components/Modal'
@@ -35,7 +35,7 @@ export default function Teachers() {
     setModalError(null)
 
     // 1. Create auth user
-    const { data: authData, error: authErr } = await supabase.auth.signUp({
+    const { data: authData, error: authErr } = await signupClient.auth.signUp({
       email: newTeacher.email,
       password: newTeacher.password,
     })

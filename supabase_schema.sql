@@ -229,3 +229,6 @@ CREATE POLICY "Teachers update own attendance" ON attendance FOR UPDATE USING (
 CREATE POLICY "Teachers insert own attendance" ON attendance FOR INSERT WITH CHECK (
   session_id IN (SELECT id FROM sessions WHERE subject_id IN (SELECT id FROM subjects WHERE teacher_id = auth.uid()))
 );
+CREATE POLICY "Teachers delete own attendance" ON attendance FOR DELETE USING (
+  session_id IN (SELECT id FROM sessions WHERE subject_id IN (SELECT id FROM subjects WHERE teacher_id = auth.uid()))
+);

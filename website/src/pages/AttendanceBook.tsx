@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { BookOpen, Download, ChevronDown, Loader2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { exportAttendanceExcel } from '../lib/excel'
+import { useAuth } from '../contexts/AuthContext'
 
 interface SubjectOption {
   id: string
@@ -13,16 +14,18 @@ interface SubjectOption {
 
 interface AttendanceMatrix {
   students: { usn: string; name: string }[]
-  sessions: { id: string; date: string }[]
+  sessions: { id: string; date: string; fullDate: string }[]
   records: Record<string, Set<string>> // session_id -> Set<usn>
 }
 
 export default function AttendanceBook() {
+  const { user } = useAuth()
   const [subjects, setSubjects] = useState<SubjectOption[]>([])
   const [selectedSubject, setSelectedSubject] = useState<string>('')
   const [matrix, setMatrix] = useState<AttendanceMatrix | null>(null)
   const [loading, setLoading] = useState(true)
   const [matrixLoading, setMatrixLoading] = useState(false)
+  const [toggling, setToggling] = useState<string | null>(null) // "sessionId-usn" being toggled
 
   useEffect(() => {
     fetchSubjects()
@@ -52,14 +55,12 @@ export default function AttendanceBook() {
     const subject = subjects.find(s => s.id === selectedSubject)
     if (!subject) { setMatrixLoading(false); return }
 
-    // Fetch students in this subject's class
     const { data: studentsData } = await supabase
       .from('students')
       .select('usn, name')
       .eq('class_id', subject.class_id)
       .order('usn')
 
-    // Fetch completed sessions for this subject
     const { data: sessionsData } = await supabase
       .from('sessions')
       .select('id, started_at')
@@ -67,7 +68,6 @@ export default function AttendanceBook() {
       .eq('is_active', false)
       .order('started_at', { ascending: true })
 
-    // Fetch all attendance records for these sessions
     const sessionIds = sessionsData?.map(s => s.id) || []
     let attendanceData: any[] = []
     if (sessionIds.length > 0) {
@@ -79,7 +79,6 @@ export default function AttendanceBook() {
       if (data) attendanceData = data
     }
 
-    // Build lookup: session_id -> Set<usn>
     const records: Record<string, Set<string>> = {}
     attendanceData.forEach(a => {
       if (!records[a.session_id]) records[a.session_id] = new Set()
@@ -88,16 +87,73 @@ export default function AttendanceBook() {
 
     setMatrix({
       students: studentsData || [],
-      sessions: (sessionsData || []).map(s => ({
+      sessions: (sessionsData || []).map((s) => ({
         id: s.id,
         date: new Date(s.started_at).toLocaleDateString('en-IN', {
           day: 'numeric',
           month: 'short',
         }),
+        fullDate: new Date(s.started_at).toLocaleDateString('en-IN', {
+          weekday: 'short',
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+        }),
       })),
       records,
     })
     setMatrixLoading(false)
+  }
+
+  const toggleAttendance = async (sessionId: string, usn: string) => {
+    if (!matrix) return
+    const key = `${sessionId}-${usn}`
+    setToggling(key)
+
+    const isPresent = matrix.records[sessionId]?.has(usn)
+
+    if (isPresent) {
+      // Remove attendance
+      const { error } = await supabase
+        .from('attendance')
+        .delete()
+        .eq('session_id', sessionId)
+        .eq('usn', usn)
+
+      if (error) {
+        alert(error.message)
+      } else {
+        // Update local state
+        setMatrix(prev => {
+          if (!prev) return prev
+          const newRecords = { ...prev.records }
+          const newSet = new Set(newRecords[sessionId])
+          newSet.delete(usn)
+          newRecords[sessionId] = newSet
+          return { ...prev, records: newRecords }
+        })
+      }
+    } else {
+      // Add attendance
+      const { error } = await supabase
+        .from('attendance')
+        .insert({ session_id: sessionId, usn })
+
+      if (error) {
+        alert(error.message)
+      } else {
+        setMatrix(prev => {
+          if (!prev) return prev
+          const newRecords = { ...prev.records }
+          if (!newRecords[sessionId]) newRecords[sessionId] = new Set()
+          const newSet = new Set(newRecords[sessionId])
+          newSet.add(usn)
+          newRecords[sessionId] = newSet
+          return { ...prev, records: newRecords }
+        })
+      }
+    }
+    setToggling(null)
   }
 
   const handleExport = () => {
@@ -146,42 +202,53 @@ export default function AttendanceBook() {
 
   const subject = subjects.find(s => s.id === selectedSubject)
 
+  // Compute per-session totals for footer
+  const sessionTotals = matrix?.sessions.map(sess => {
+    return matrix.students.filter(st => matrix.records[sess.id]?.has(st.usn)).length
+  }) || []
+
+  const totalStudents = matrix?.students.length || 0
+
   return (
     <div className="space-y-6 page-enter">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-white tracking-tight flex items-center gap-2">
-            <BookOpen className="w-6 h-6 text-indigo-400" />
-            Attendance Book
-          </h1>
-          <p className="text-zinc-400 mt-1">View and export the attendance register</p>
-        </div>
-
-        <div className="flex items-center gap-3">
-          {/* Subject Selector */}
-          <div className="relative">
-            <select
-              value={selectedSubject}
-              onChange={(e) => setSelectedSubject(e.target.value)}
-              className="appearance-none pl-3 pr-8 py-2 bg-zinc-900 border border-zinc-800/50 backdrop-blur-md rounded-lg text-zinc-200 text-sm font-medium focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors min-w-[200px]"
-            >
-              {subjects.map(s => (
-                <option key={s.id} value={s.id}>
-                  {s.code} — {s.name} ({s.classes?.name})
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="w-4 h-4 text-zinc-500 absolute right-2.5 top-2.5 pointer-events-none" />
+      {/* Header */}
+      <div className="bg-gradient-to-r from-indigo-900/30 to-zinc-900 border border-indigo-500/10 p-6 rounded-2xl">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold text-white tracking-tight flex items-center gap-2">
+              <BookOpen className="w-6 h-6 text-indigo-400" />
+              Attendance Register
+            </h1>
+            <p className="text-indigo-200/60 mt-1 text-sm">
+              {subject ? `${subject.code} · ${subject.name} · ${subject.classes?.name}` : 'Select a subject'}
+              {matrix && matrix.sessions.length > 0 && ` · ${matrix.sessions.length} sessions · ${totalStudents} students`}
+            </p>
           </div>
 
-          {/* Export Button */}
-          <button
-            onClick={handleExport}
-            disabled={!matrix || matrix.sessions.length === 0}
-            className="flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-lg transition-colors shrink-0"
-          >
-            <Download className="w-4 h-4" /> Excel
-          </button>
+          <div className="flex items-center gap-3">
+            <div className="relative">
+              <select
+                value={selectedSubject}
+                onChange={(e) => setSelectedSubject(e.target.value)}
+                className="appearance-none pl-3 pr-8 py-2 bg-black/40 border border-zinc-700 rounded-lg text-zinc-200 text-sm font-medium focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors min-w-[200px]"
+              >
+                {subjects.map(s => (
+                  <option key={s.id} value={s.id}>
+                    {s.code} — {s.name} ({s.classes?.name})
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="w-4 h-4 text-zinc-500 absolute right-2.5 top-2.5 pointer-events-none" />
+            </div>
+
+            <button
+              onClick={handleExport}
+              disabled={!matrix || matrix.sessions.length === 0}
+              className="flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-lg transition-colors shrink-0"
+            >
+              <Download className="w-4 h-4" /> Export
+            </button>
+          </div>
         </div>
       </div>
 
@@ -199,22 +266,41 @@ export default function AttendanceBook() {
           </p>
         </div>
       ) : (
-        <div className="bg-zinc-900 border border-zinc-800/50 backdrop-blur-md rounded-2xl overflow-hidden flex flex-col">
-          <div className="max-h-[65vh] overflow-auto relative">
-            <table className="w-full text-sm">
-              <thead className="sticky top-0 z-30 bg-black">
-                <tr className="border-b border-zinc-800">
-                  <th className="text-left text-zinc-400 font-semibold px-4 py-3 bg-black sticky left-0 z-40 min-w-[80px]">#</th>
-                  <th className="text-left text-zinc-400 font-semibold px-4 py-3 bg-black sticky left-[80px] z-40 min-w-[100px]">USN</th>
-                  <th className="text-left text-zinc-400 font-semibold px-4 py-3 bg-black sticky left-[180px] z-40 min-w-[140px]">Name</th>
+        <div className="bg-zinc-900 border border-zinc-800/50 rounded-2xl overflow-hidden flex flex-col">
+          {/* Click hint */}
+          {user?.role !== 'admin' && (
+            <div className="px-4 py-2 bg-indigo-500/5 border-b border-zinc-800/50 text-xs text-indigo-300/60">
+              💡 Click on any cell to toggle attendance
+            </div>
+          )}
+          <div className="max-h-[70vh] overflow-auto relative">
+            <table className="w-full text-sm border-collapse">
+              <thead className="sticky top-0 z-30">
+                {/* Session number row */}
+                <tr className="border-b border-zinc-700">
+                  <th className="text-center text-zinc-500 font-mono text-[10px] px-4 py-1.5 bg-zinc-950 sticky left-0 z-40 min-w-[50px]"></th>
+                  <th className="text-left text-zinc-500 font-mono text-[10px] px-3 py-1.5 bg-zinc-950 sticky left-[50px] z-40 min-w-[110px]"></th>
+                  <th className="text-left text-zinc-500 font-mono text-[10px] px-3 py-1.5 bg-zinc-950 sticky left-[160px] z-40 min-w-[140px]"></th>
+                  {matrix.sessions.map((sess, i) => (
+                    <th key={sess.id} className="text-center text-zinc-600 font-mono text-[10px] px-1 py-1.5 bg-zinc-950" title={sess.fullDate}>
+                      S{i + 1}
+                    </th>
+                  ))}
+                  <th className="text-center text-zinc-500 font-mono text-[10px] px-2 py-1.5 bg-zinc-950" colSpan={3}></th>
+                </tr>
+                {/* Date headers */}
+                <tr className="border-b border-zinc-700">
+                  <th className="text-center text-zinc-400 font-semibold text-xs px-4 py-2.5 bg-zinc-950 sticky left-0 z-40 min-w-[50px]">#</th>
+                  <th className="text-left text-zinc-400 font-semibold text-xs px-3 py-2.5 bg-zinc-950 sticky left-[50px] z-40 min-w-[110px]">USN</th>
+                  <th className="text-left text-zinc-400 font-semibold text-xs px-3 py-2.5 bg-zinc-950 sticky left-[160px] z-40 min-w-[140px]">Student Name</th>
                   {matrix.sessions.map(sess => (
-                    <th key={sess.id} className="text-center text-zinc-500 font-medium px-2 py-3 whitespace-nowrap text-xs bg-black">
+                    <th key={sess.id} className="text-center text-zinc-500 font-medium px-1 py-2.5 whitespace-nowrap text-[11px] bg-zinc-950" title={sess.fullDate}>
                       {sess.date}
                     </th>
                   ))}
-                  <th className="text-center text-zinc-400 font-semibold px-3 py-3 whitespace-nowrap bg-black">P</th>
-                  <th className="text-center text-zinc-400 font-semibold px-3 py-3 whitespace-nowrap bg-black">T</th>
-                  <th className="text-center text-zinc-400 font-semibold px-3 py-3 whitespace-nowrap bg-black">%</th>
+                  <th className="text-center text-zinc-400 font-semibold text-xs px-2 py-2.5 whitespace-nowrap bg-zinc-950">P</th>
+                  <th className="text-center text-zinc-400 font-semibold text-xs px-2 py-2.5 whitespace-nowrap bg-zinc-950">T</th>
+                  <th className="text-center text-zinc-400 font-semibold text-xs px-2 py-2.5 whitespace-nowrap bg-zinc-950">%</th>
                 </tr>
               </thead>
               <tbody>
@@ -224,28 +310,39 @@ export default function AttendanceBook() {
                   ).length
                   const total = matrix.sessions.length
                   const pct = total > 0 ? (presentCount / total) * 100 : 0
+                  const rowBg = idx % 2 === 0 ? 'bg-zinc-900' : 'bg-zinc-900/60'
 
                   return (
-                    <tr key={student.usn} className="border-b border-zinc-800/50 hover:bg-zinc-800/30 transition-colors">
-                      <td className="px-4 py-2.5 text-zinc-500 bg-zinc-900 sticky left-0 z-20">{idx + 1}</td>
-                      <td className="px-4 py-2.5 font-mono text-indigo-300 text-xs bg-zinc-900 sticky left-[80px] z-20">{student.usn}</td>
-                      <td className="px-4 py-2.5 text-white font-medium bg-zinc-900 sticky left-[180px] z-20 truncate max-w-[160px]">{student.name}</td>
+                    <tr key={student.usn} className={`border-b border-zinc-800/30 hover:bg-zinc-800/40 transition-colors`}>
+                      <td className={`px-4 py-2 text-zinc-500 text-xs text-center ${rowBg} sticky left-0 z-20 border-r border-zinc-800/30`}>{idx + 1}</td>
+                      <td className={`px-3 py-2 font-mono text-indigo-300 text-xs ${rowBg} sticky left-[50px] z-20 border-r border-zinc-800/30`}>{student.usn}</td>
+                      <td className={`px-3 py-2 text-white font-medium text-xs ${rowBg} sticky left-[160px] z-20 border-r border-zinc-800/30 truncate max-w-[160px]`} title={student.name}>{student.name}</td>
                       {matrix.sessions.map(sess => {
                         const present = matrix.records[sess.id]?.has(student.usn)
+                        const cellKey = `${sess.id}-${student.usn}`
+                        const isToggling = toggling === cellKey
+
                         return (
-                          <td key={sess.id} className="text-center px-2 py-2.5">
-                            {present ? (
-                              <span className="text-emerald-400 font-bold">✓</span>
-                            ) : (
-                              <span className="text-red-400/60 font-bold">✗</span>
-                            )}
+                          <td key={sess.id} className="text-center px-0 py-0">
+                            <button
+                              onClick={() => toggleAttendance(sess.id, student.usn)}
+                              disabled={isToggling}
+                              className={`w-full py-2 px-1 transition-all text-sm font-bold hover:bg-zinc-700/40 disabled:opacity-50 ${
+                                present
+                                  ? 'text-emerald-400 hover:text-red-400'
+                                  : 'text-zinc-700 hover:text-emerald-400'
+                              }`}
+                              title={present ? `Mark ${student.usn} absent` : `Mark ${student.usn} present`}
+                            >
+                              {isToggling ? '·' : present ? 'P' : 'A'}
+                            </button>
                           </td>
                         )
                       })}
-                      <td className="text-center px-3 py-2.5 font-semibold text-white">{presentCount}</td>
-                      <td className="text-center px-3 py-2.5 text-zinc-400">{total}</td>
-                      <td className="text-center px-3 py-2.5">
-                        <span className={`inline-block px-2 py-0.5 rounded-md text-xs font-bold border ${getPercentageBg(pct)} ${getPercentageColor(pct)}`}>
+                      <td className="text-center px-2 py-2 font-bold text-white text-xs">{presentCount}</td>
+                      <td className="text-center px-2 py-2 text-zinc-500 text-xs">{total}</td>
+                      <td className="text-center px-2 py-2">
+                        <span className={`inline-block px-1.5 py-0.5 rounded text-[11px] font-bold border ${getPercentageBg(pct)} ${getPercentageColor(pct)}`}>
                           {Math.round(pct)}%
                         </span>
                       </td>
@@ -253,6 +350,37 @@ export default function AttendanceBook() {
                   )
                 })}
               </tbody>
+              {/* Summary footer */}
+              <tfoot className="sticky bottom-0 z-30">
+                <tr className="border-t-2 border-zinc-700 bg-zinc-950">
+                  <td className="px-4 py-2.5 text-xs font-bold text-zinc-400 bg-zinc-950 sticky left-0 z-40" colSpan={3}>
+                    Per-session total
+                  </td>
+                  {sessionTotals.map((count, i) => (
+                    <td key={i} className="text-center px-1 py-2.5 text-[11px] font-bold text-zinc-300 bg-zinc-950">
+                      {count}
+                    </td>
+                  ))}
+                  <td className="text-center px-2 py-2.5 text-xs font-bold text-indigo-400 bg-zinc-950">
+                    {matrix.students.reduce((sum, st) => sum + matrix.sessions.filter(s => matrix.records[s.id]?.has(st.usn)).length, 0)}
+                  </td>
+                  <td className="text-center px-2 py-2.5 text-xs text-zinc-500 bg-zinc-950">
+                    {totalStudents * matrix.sessions.length}
+                  </td>
+                  <td className="text-center px-2 py-2.5 bg-zinc-950">
+                    {(() => {
+                      const totalP = matrix.students.reduce((sum, st) => sum + matrix.sessions.filter(s => matrix.records[s.id]?.has(st.usn)).length, 0)
+                      const totalAll = totalStudents * matrix.sessions.length
+                      const avgPct = totalAll > 0 ? (totalP / totalAll) * 100 : 0
+                      return (
+                        <span className={`inline-block px-1.5 py-0.5 rounded text-[11px] font-bold border ${getPercentageBg(avgPct)} ${getPercentageColor(avgPct)}`}>
+                          {Math.round(avgPct)}%
+                        </span>
+                      )
+                    })()}
+                  </td>
+                </tr>
+              </tfoot>
             </table>
           </div>
         </div>

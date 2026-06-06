@@ -14,7 +14,7 @@ export default function Teachers() {
   const [showModal, setShowModal] = useState(false)
   const [modalLoading, setModalLoading] = useState(false)
   const [modalError, setModalError] = useState<string | null>(null)
-  const [newTeacher, setNewTeacher] = useState({ email: '', password: '', name: '', username: '', offline_pin: '' })
+  const [newTeacher, setNewTeacher] = useState({ email: '', password: '', name: '', username: '' })
 
   useEffect(() => {
     fetchTeachers()
@@ -46,13 +46,11 @@ export default function Teachers() {
       return
     }
 
-    // 2. Insert into public.users table
     const { error: insertErr } = await supabase.from('users').insert({
       id: authData.user.id,
       name: newTeacher.name,
       username: newTeacher.username,
-      role: 'teacher',
-      offline_pin: newTeacher.offline_pin || null,
+      role: 'teacher'
     })
 
     if (insertErr) {
@@ -62,7 +60,7 @@ export default function Teachers() {
     }
 
     setShowModal(false)
-    setNewTeacher({ email: '', password: '', name: '', username: '', offline_pin: '' })
+    setNewTeacher({ email: '', password: '', name: '', username: '' })
     setModalLoading(false)
     fetchTeachers()
   }
@@ -83,7 +81,6 @@ export default function Teachers() {
   const columns: Column<any>[] = [
     { header: 'Name', accessor: (t) => <span className="font-medium text-white">{t.name}</span> },
     { header: 'Username', accessor: (t) => <span className="font-mono text-indigo-300">{t.username}</span> },
-    { header: 'Offline PIN', accessor: (t) => <span className="font-mono text-zinc-400">{t.offline_pin || '—'}</span> },
     { header: 'Created', accessor: (t) => <span className="text-zinc-400">{new Date(t.created_at).toLocaleDateString()}</span> },
     { 
       header: '', 
@@ -149,10 +146,6 @@ export default function Teachers() {
           <div>
             <label className="block text-sm font-medium text-zinc-300 mb-1">Password</label>
             <input type="password" className="w-full px-3 py-2.5 bg-black border border-zinc-800 rounded-lg text-zinc-200 focus:ring-2 focus:ring-indigo-500" placeholder="••••••••" value={newTeacher.password} onChange={(e) => setNewTeacher({ ...newTeacher, password: e.target.value })} />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-zinc-300 mb-1">Offline PIN (4 digits)</label>
-            <input className="w-full px-3 py-2.5 bg-black border border-zinc-800 rounded-lg text-zinc-200 focus:ring-2 focus:ring-indigo-500" placeholder="1234" maxLength={4} value={newTeacher.offline_pin} onChange={(e) => setNewTeacher({ ...newTeacher, offline_pin: e.target.value.replace(/\D/g, '') })} />
           </div>
           <button onClick={createTeacher} disabled={modalLoading || !newTeacher.name || !newTeacher.email || !newTeacher.password}
             className="w-full py-2.5 bg-indigo-500 hover:bg-indigo-600 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold rounded-lg transition-colors mt-6">

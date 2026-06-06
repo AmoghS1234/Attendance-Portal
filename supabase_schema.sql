@@ -25,7 +25,6 @@ CREATE TABLE users (
     username TEXT UNIQUE NOT NULL,
     name TEXT NOT NULL,
     role user_role NOT NULL,
-    offline_pin TEXT,
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 

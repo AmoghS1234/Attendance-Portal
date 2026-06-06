@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Calendar, CheckCircle, XCircle, Award, BookOpen, Clock, Loader2 } from 'lucide-react'
+import { Calendar, CheckCircle, XCircle, BookOpen, Clock, Loader2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../contexts/AuthContext'
 import Modal from '../components/Modal'
@@ -98,64 +98,16 @@ export default function StudentDashboard() {
     )
   }
 
-  const totalPossible = stats.reduce((acc, curr) => acc + curr.total_sessions, 0)
-  const totalAttended = stats.reduce((acc, curr) => acc + curr.sessions_present, 0)
-  const overallPercentage = totalPossible > 0 ? (totalAttended / totalPossible) * 100 : 0
-
   return (
     <>
       <div className="space-y-8 animate-in fade-in duration-500">
-      {/* Welcome & Overall Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="md:col-span-2 bg-gradient-to-br from-indigo-900/50 to-zinc-900 border border-indigo-500/20 rounded-3xl p-8 relative overflow-hidden">
-          <div className="absolute -top-24 -right-24 w-48 h-48 bg-indigo-500/20 rounded-full blur-3xl" />
-          <div className="relative z-10">
-            <h1 className="text-3xl font-bold text-white tracking-tight">
-              Welcome back, {user?.name?.split(' ')[0]}
-            </h1>
-            <p className="text-indigo-200 mt-2 text-lg">
-              Here is your attendance overview for the semester.
-            </p>
-            
-            <div className="mt-8 flex gap-8">
-              <div>
-                <p className="text-zinc-400 text-sm font-medium mb-1">Total Classes</p>
-                <div className="flex items-baseline gap-2">
-                  <span className="text-3xl font-bold text-white">{totalAttended}</span>
-                  <span className="text-zinc-500">/ {totalPossible}</span>
-                </div>
-              </div>
-              <div>
-                <p className="text-zinc-400 text-sm font-medium mb-1">Overall Status</p>
-                <div className="flex items-center gap-2">
-                  {overallPercentage >= 75 ? (
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-sm font-semibold">
-                      <CheckCircle className="w-4 h-4" /> On Track
-                    </span>
-                  ) : overallPercentage >= 60 ? (
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20 text-sm font-semibold">
-                      Needs Attention
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-500/10 text-red-400 border border-red-500/20 text-sm font-semibold">
-                      <XCircle className="w-4 h-4" /> Critical
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-zinc-900 border border-zinc-800/50 backdrop-blur-md rounded-3xl p-8 flex flex-col items-center justify-center text-center relative overflow-hidden">
-          <div className="absolute top-0 w-full h-1 bg-gradient-to-r from-transparent via-indigo-500 to-transparent opacity-50" />
-          <Award className={`w-12 h-12 mb-4 ${getPercentageColor(overallPercentage)}`} />
-          <p className="text-zinc-400 text-sm font-medium">Overall Attendance</p>
-          <p className={`text-5xl font-bold mt-2 ${getPercentageColor(overallPercentage)}`}>
-            {Math.round(overallPercentage)}%
-          </p>
-          <p className="text-xs text-zinc-500 mt-3">Target: 75%</p>
-        </div>
+      <div className="mb-8">
+        <h1 className="text-3xl font-bold text-white tracking-tight">
+          Welcome back, {user?.name?.split(' ')[0]}
+        </h1>
+        <p className="text-zinc-400 mt-2 text-lg">
+          Here is your subject breakdown and recent class activity.
+        </p>
       </div>
 
       {/* Per-Subject Grid */}

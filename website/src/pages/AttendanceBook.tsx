@@ -199,22 +199,22 @@ export default function AttendanceBook() {
           </p>
         </div>
       ) : (
-        <div className="bg-zinc-900 border border-zinc-800/50 backdrop-blur-md rounded-2xl overflow-hidden">
-          <div className="overflow-x-auto">
+        <div className="bg-zinc-900 border border-zinc-800/50 backdrop-blur-md rounded-2xl overflow-hidden flex flex-col">
+          <div className="max-h-[65vh] overflow-auto relative">
             <table className="w-full text-sm">
-              <thead>
+              <thead className="sticky top-0 z-30 bg-black">
                 <tr className="border-b border-zinc-800">
-                  <th className="text-left text-zinc-400 font-semibold px-4 py-3 bg-black/50 sticky left-0 z-10 min-w-[80px]">#</th>
-                  <th className="text-left text-zinc-400 font-semibold px-4 py-3 bg-black/50 sticky left-[80px] z-10 min-w-[100px]">USN</th>
-                  <th className="text-left text-zinc-400 font-semibold px-4 py-3 bg-black/50 sticky left-[180px] z-10 min-w-[140px]">Name</th>
+                  <th className="text-left text-zinc-400 font-semibold px-4 py-3 bg-black sticky left-0 z-40 min-w-[80px]">#</th>
+                  <th className="text-left text-zinc-400 font-semibold px-4 py-3 bg-black sticky left-[80px] z-40 min-w-[100px]">USN</th>
+                  <th className="text-left text-zinc-400 font-semibold px-4 py-3 bg-black sticky left-[180px] z-40 min-w-[140px]">Name</th>
                   {matrix.sessions.map(sess => (
-                    <th key={sess.id} className="text-center text-zinc-500 font-medium px-2 py-3 whitespace-nowrap text-xs">
+                    <th key={sess.id} className="text-center text-zinc-500 font-medium px-2 py-3 whitespace-nowrap text-xs bg-black">
                       {sess.date}
                     </th>
                   ))}
-                  <th className="text-center text-zinc-400 font-semibold px-3 py-3 whitespace-nowrap">P</th>
-                  <th className="text-center text-zinc-400 font-semibold px-3 py-3 whitespace-nowrap">T</th>
-                  <th className="text-center text-zinc-400 font-semibold px-3 py-3 whitespace-nowrap">%</th>
+                  <th className="text-center text-zinc-400 font-semibold px-3 py-3 whitespace-nowrap bg-black">P</th>
+                  <th className="text-center text-zinc-400 font-semibold px-3 py-3 whitespace-nowrap bg-black">T</th>
+                  <th className="text-center text-zinc-400 font-semibold px-3 py-3 whitespace-nowrap bg-black">%</th>
                 </tr>
               </thead>
               <tbody>
@@ -227,9 +227,9 @@ export default function AttendanceBook() {
 
                   return (
                     <tr key={student.usn} className="border-b border-zinc-800/50 hover:bg-zinc-800/30 transition-colors">
-                      <td className="px-4 py-2.5 text-zinc-500 bg-black/30 sticky left-0 z-10">{idx + 1}</td>
-                      <td className="px-4 py-2.5 font-mono text-indigo-300 text-xs bg-black/30 sticky left-[80px] z-10">{student.usn}</td>
-                      <td className="px-4 py-2.5 text-white font-medium bg-black/30 sticky left-[180px] z-10 truncate max-w-[160px]">{student.name}</td>
+                      <td className="px-4 py-2.5 text-zinc-500 bg-zinc-900 sticky left-0 z-20">{idx + 1}</td>
+                      <td className="px-4 py-2.5 font-mono text-indigo-300 text-xs bg-zinc-900 sticky left-[80px] z-20">{student.usn}</td>
+                      <td className="px-4 py-2.5 text-white font-medium bg-zinc-900 sticky left-[180px] z-20 truncate max-w-[160px]">{student.name}</td>
                       {matrix.sessions.map(sess => {
                         const present = matrix.records[sess.id]?.has(student.usn)
                         return (

@@ -43,14 +43,18 @@ export default function Dashboard() {
         sessions: sess.count || 0
       })
     } else if (user.role === 'teacher') {
-      const [sub, sess] = await Promise.all([
+      const [sub, sess, stud, dev] = await Promise.all([
         supabase.from('subjects').select('id', { count: 'exact', head: true }).eq('teacher_id', user.id),
-        supabase.from('sessions').select('id', { count: 'exact', head: true }) // RLS limits this to teacher's sessions
+        supabase.from('sessions').select('id', { count: 'exact', head: true }), // RLS limits this to teacher's sessions
+        supabase.from('students').select('usn', { count: 'exact', head: true }),
+        supabase.from('device_registry').select('usn', { count: 'exact', head: true })
       ])
       setStats({
         ...stats,
         subjects: sub.count || 0,
-        sessions: sess.count || 0
+        sessions: sess.count || 0,
+        students: stud.count || 0,
+        devices: dev.count || 0
       })
     }
     setLoading(false)
@@ -67,30 +71,28 @@ export default function Dashboard() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         {user?.role === 'admin' && (
-          <>
-            <StatCard 
-              icon={Users} 
-              label="Total Teachers" 
-              value={stats.teachers} 
-              bgClass="bg-indigo-500/20" 
-              colorClass="text-indigo-400" 
-            />
-            <StatCard 
-              icon={GraduationCap} 
-              label="Total Students" 
-              value={stats.students} 
-              bgClass="bg-emerald-500/20" 
-              colorClass="text-emerald-400" 
-            />
-            <StatCard 
-              icon={Smartphone} 
-              label="Registered Devices" 
-              value={stats.devices} 
-              bgClass="bg-amber-500/20" 
-              colorClass="text-amber-400" 
-            />
-          </>
+          <StatCard 
+            icon={Users} 
+            label="Total Teachers" 
+            value={stats.teachers} 
+            bgClass="bg-indigo-500/20" 
+            colorClass="text-indigo-400" 
+          />
         )}
+        <StatCard 
+          icon={GraduationCap} 
+          label={user?.role === 'admin' ? "Total Students" : "My Students"} 
+          value={stats.students} 
+          bgClass="bg-emerald-500/20" 
+          colorClass="text-emerald-400" 
+        />
+        <StatCard 
+          icon={Smartphone} 
+          label={user?.role === 'admin' ? "Registered Devices" : "My Students' Devices"} 
+          value={stats.devices} 
+          bgClass="bg-amber-500/20" 
+          colorClass="text-amber-400" 
+        />
         <StatCard 
           icon={Layers} 
           label={user?.role === 'admin' ? "Total Subjects" : "My Subjects"}

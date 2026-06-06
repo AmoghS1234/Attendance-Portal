@@ -26,7 +26,7 @@ export default function DataTable<T>({ data, columns, emptyMessage = 'No records
     <div>
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm text-zinc-300 whitespace-nowrap">
-          <thead className="bg-zinc-900/80 text-xs uppercase text-zinc-400 font-semibold border-b border-zinc-700">
+          <thead className="bg-white/5 text-xs uppercase text-zinc-400 font-semibold border-b border-white/10 backdrop-blur-md">
             <tr>
               {columns.map((col, i) => (
                 <th key={i} className={`px-6 py-4 ${col.className || ''}`}>
@@ -37,7 +37,7 @@ export default function DataTable<T>({ data, columns, emptyMessage = 'No records
           </thead>
           <tbody>
             {data.map((item) => (
-              <tr key={keyExtractor(item)} className="border-b border-zinc-800/50 hover:bg-zinc-800/30 transition-colors">
+              <tr key={keyExtractor(item)} className="border-b border-white/5 hover:bg-white/5 transition-colors">
                 {columns.map((col, i) => (
                   <td key={i} className={`px-6 py-4 ${col.className || ''}`}>
                     {col.accessor(item)}
@@ -48,7 +48,7 @@ export default function DataTable<T>({ data, columns, emptyMessage = 'No records
           </tbody>
         </table>
       </div>
-      <div className="px-6 py-3 border-t border-zinc-800/50 text-xs text-zinc-500">
+      <div className="px-6 py-3 border-t border-white/5 text-xs text-zinc-500 bg-white/5 backdrop-blur-md">
         {data.length} {data.length === 1 ? 'record' : 'records'}
       </div>
     </div>

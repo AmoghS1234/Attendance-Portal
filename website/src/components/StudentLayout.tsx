@@ -17,9 +17,9 @@ export default function StudentLayout() {
   }
 
   return (
-    <div className="min-h-screen bg-black flex flex-col">
+    <div className="min-h-dvh flex flex-col relative">
       {/* Top Navigation */}
-      <header className="bg-zinc-900 border-b border-zinc-800/50 backdrop-blur-md border-zinc-800 sticky top-0 z-20">
+      <header className="bg-black/40 border-b border-white/5 backdrop-blur-xl sticky top-0 z-20">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-lg bg-indigo-500 flex items-center justify-center">

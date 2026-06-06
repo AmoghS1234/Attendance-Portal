@@ -41,10 +41,10 @@ export default function Layout() {
   if (!user) return <div className="min-h-screen bg-black flex items-center justify-center"><div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-indigo-500"></div></div>
 
   return (
-    <div className="min-h-screen bg-black flex flex-col md:flex-row">
+    <div className="min-h-dvh flex flex-col md:flex-row relative">
       
       {/* Mobile Header */}
-      <div className="md:hidden flex items-center justify-between p-4 bg-zinc-900 border-b border-zinc-800/50 backdrop-blur-md border-zinc-800 sticky top-0 z-30">
+      <div className="md:hidden flex items-center justify-between p-4 bg-black/40 backdrop-blur-xl border-b border-white/5 sticky top-0 z-30">
         <div className="flex items-center gap-2">
           <div className="w-8 h-8 rounded-lg bg-indigo-500 flex items-center justify-center">
             <Activity className="w-5 h-5 text-white" />
@@ -58,7 +58,8 @@ export default function Layout() {
 
       {/* Sidebar */}
       <aside className={`
-        fixed inset-y-0 left-0 z-20 w-64 bg-zinc-900 border-r border-zinc-800/50 backdrop-blur-md border-zinc-800 transform transition-transform duration-200 ease-in-out md:translate-x-0 md:sticky md:top-0 md:h-screen flex flex-col
+        fixed inset-y-0 left-0 z-50 w-64 bg-black/40 border-r border-white/5 backdrop-blur-2xl transform transition-transform duration-300 ease-in-out md:translate-x-0 md:sticky md:top-0 h-dvh flex flex-col shadow-2xl shadow-black/50
+
         ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'}
       `}>
         <div className="p-6 hidden md:flex items-center gap-3">
@@ -76,20 +77,20 @@ export default function Layout() {
                 key={link.path}
                 to={link.path}
                 onClick={() => setIsMobileMenuOpen(false)}
-                className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+                className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-300 ${
                   isActive 
-                    ? 'bg-indigo-500/10 text-indigo-400' 
-                    : 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200'
+                    ? 'bg-gradient-to-r from-violet-500/20 to-fuchsia-500/10 text-fuchsia-400 border border-fuchsia-500/20 shadow-[0_0_15px_rgba(217,70,239,0.1)]' 
+                    : 'text-zinc-400 hover:bg-white/5 hover:text-zinc-200'
                 }`}
               >
-                <link.icon className={`w-5 h-5 ${isActive ? 'text-indigo-400' : 'text-zinc-500'}`} />
+                <link.icon className={`w-5 h-5 transition-colors ${isActive ? 'text-fuchsia-400' : 'text-zinc-500'}`} />
                 {link.label}
               </Link>
             )
           })}
         </nav>
 
-        <div className="p-4 border-t border-zinc-800">
+        <div className="p-4 border-t border-white/5 mt-auto">
           <div className="flex items-center justify-between mb-4 px-2">
             <div>
               <p className="text-sm font-medium text-white truncate max-w-[120px]">{user.name}</p>
@@ -115,7 +116,7 @@ export default function Layout() {
       )}
 
       {/* Main Content */}
-      <main className="flex-1 flex flex-col min-w-0 h-screen overflow-y-auto">
+      <main className="flex-1 flex flex-col min-w-0 h-dvh overflow-y-auto">
         <div className="flex-1 p-4 sm:p-8 max-w-7xl mx-auto w-full">
           <Outlet />
         </div>

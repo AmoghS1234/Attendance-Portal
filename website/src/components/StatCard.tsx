@@ -17,14 +17,14 @@ export default function StatCard({ icon: Icon, label, value, colorClass, bgClass
   return (
     <div
       onClick={onClick}
-      className={`p-6 rounded-2xl border transition-all duration-200 ${onClick ? 'cursor-pointer hover:scale-[1.02] hover:shadow-lg' : ''} ${
+      className={`relative overflow-hidden p-6 rounded-2xl border backdrop-blur-xl transition-all duration-300 ${onClick ? 'cursor-pointer hover:-translate-y-1 hover:shadow-2xl hover:border-white/20 group' : ''} ${
         active
-          ? 'bg-indigo-500/10 border-indigo-500/50 shadow-[0_0_20px_-5px_rgba(99,102,241,0.3)]'
-          : 'bg-zinc-900 border border-zinc-800/50 backdrop-blur-md/50 border-zinc-800 hover:border-zinc-700'
+          ? 'bg-gradient-to-br from-violet-500/10 to-fuchsia-500/10 border-fuchsia-500/50 shadow-[0_0_30px_-5px_rgba(217,70,239,0.2)]'
+          : 'bg-white/5 border-white/5 shadow-xl hover:shadow-fuchsia-500/10'
       }`}
     >
-      <div className="flex items-center gap-4">
-        <div className={`p-3 rounded-xl ${active ? 'bg-indigo-500/20 text-indigo-400' : `${bgClass} ${colorClass}`}`}>
+      <div className="flex items-center gap-4 relative z-10">
+        <div className={`p-3 rounded-xl transition-colors ${active ? 'bg-gradient-to-br from-violet-500/20 to-fuchsia-500/20 text-fuchsia-400' : `${bgClass} ${colorClass}`}`}>
           <Icon className="w-6 h-6" />
         </div>
         <div className="flex-1 min-w-0">

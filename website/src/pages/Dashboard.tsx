@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Users, Clock, Layers, Smartphone, AlertCircle, GraduationCap, BookOpen, Tag } from 'lucide-react'
+import { Users, Clock, Layers, Smartphone, AlertCircle, GraduationCap, BookOpen, Tag, Plus, Loader2 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import StatCard from '../components/StatCard'
+import Modal from '../components/Modal'
 import { useAuth } from '../contexts/AuthContext'
 
 export default function Dashboard() {
@@ -19,6 +20,13 @@ export default function Dashboard() {
     devices: 0,
     sessions: 0
   })
+
+  // Manual Session State
+  const [isModalOpen, setIsModalOpen] = useState(false)
+  const [subjects, setSubjects] = useState<any[]>([])
+  const [selectedSubjectId, setSelectedSubjectId] = useState('')
+  const [modalLoading, setModalLoading] = useState(false)
+  const [modalError, setModalError] = useState<string | null>(null)
 
   useEffect(() => {
     fetchData()
@@ -44,8 +52,32 @@ export default function Dashboard() {
         devices: d.count || 0,
         sessions: sess.count || 0
       })
+    } else if (user.role === 'teacher') {
+      const { data: subData } = await supabase.from('subjects').select('id, name, classes(name)').eq('teacher_id', user.id)
+      if (subData) {
+        setSubjects(subData)
+        if (subData.length > 0) setSelectedSubjectId(subData[0].id)
+      }
     }
     setLoading(false)
+  }
+
+  const startSession = async () => {
+    setModalLoading(true)
+    setModalError(null)
+
+    const { error } = await supabase.from('sessions').insert({
+      subject_id: selectedSubjectId,
+      is_active: true
+    })
+
+    if (error) {
+      setModalError(error.message)
+      setModalLoading(false)
+    } else {
+      setIsModalOpen(false)
+      navigate('/attendance-book')
+    }
   }
 
   if (loading) return null
@@ -101,6 +133,14 @@ export default function Dashboard() {
         {user?.role === 'teacher' && (
           <>
             <StatCard 
+              icon={Plus} 
+              label="Quick Action" 
+              value="New Manual Session" 
+              bgClass="bg-gradient-to-r from-violet-500/20 to-fuchsia-500/20" 
+              colorClass="text-fuchsia-400 border-fuchsia-500/50" 
+              onClick={() => setIsModalOpen(true)}
+            />
+            <StatCard 
               icon={BookOpen} 
               label="View records" 
               value="Attendance Book" 
@@ -145,6 +185,51 @@ export default function Dashboard() {
           The Attendance Portal backend is fully operational. All data is automatically synchronized with connected Raspberry Pi appliances.
         </p>
       </div>
+
+      {/* Start Session Modal */}
+      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="Start New Manual Session">
+        <div className="space-y-4">
+          {modalError && (
+            <div className="bg-red-500/10 border border-red-500/20 text-red-400 p-3 rounded-lg text-sm">
+              {modalError}
+            </div>
+          )}
+          
+          <div>
+            <label className="block text-sm font-medium text-zinc-300 mb-1.5">
+              Select Subject
+            </label>
+            <select
+              value={selectedSubjectId}
+              onChange={(e) => setSelectedSubjectId(e.target.value)}
+              className="block w-full px-3 py-2.5 bg-black/50 border border-white/10 backdrop-blur-xl rounded-lg text-white focus:ring-2 focus:ring-fuchsia-500 focus:border-fuchsia-500 sm:text-sm"
+            >
+              {subjects.map(sub => (
+                <option key={sub.id} value={sub.id}>
+                  {sub.name} ({sub.classes?.name})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="pt-4 flex gap-3">
+            <button
+              onClick={() => setIsModalOpen(false)}
+              className="flex-1 px-4 py-2 bg-white/5 hover:bg-white/10 text-white text-sm font-medium rounded-lg transition-colors border border-white/5"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={startSession}
+              disabled={modalLoading || !selectedSubjectId}
+              className="flex-1 px-4 py-2 bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:from-violet-500 hover:to-fuchsia-500 text-white text-sm font-medium rounded-lg transition-all flex justify-center items-center gap-2 disabled:opacity-50"
+            >
+              {modalLoading && <Loader2 className="w-4 h-4 animate-spin" />}
+              Start Now
+            </button>
+          </div>
+        </div>
+      </Modal>
     </div>
   )
 }

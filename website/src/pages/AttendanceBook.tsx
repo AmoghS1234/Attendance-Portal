@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { BookOpen, Download, ChevronDown, Loader2, Pencil, PencilOff } from 'lucide-react'
+import { BookOpen, Download, ChevronDown, Loader2, Pencil, PencilOff, Trash2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { exportAttendanceExcel } from '../lib/excel'
 import { useAuth } from '../contexts/AuthContext'
@@ -163,6 +163,20 @@ export default function AttendanceBook() {
     setToggling(null)
   }
 
+  const deleteSession = async (sessionId: string) => {
+    if (!window.confirm("Are you sure you want to permanently delete this session? All attendance records for this session will be lost.")) {
+      return
+    }
+
+    const { error } = await supabase.from('sessions').delete().eq('id', sessionId)
+    if (error) {
+      alert("Failed to delete session: " + error.message)
+    } else {
+      // Re-fetch matrix to reflect deletion
+      fetchMatrix()
+    }
+  }
+
   const handleExport = () => {
     if (!matrix || !selectedSubject) return
     const subject = subjects.find(s => s.id === selectedSubject)
@@ -237,7 +251,7 @@ export default function AttendanceBook() {
               <select
                 value={selectedSubject}
                 onChange={(e) => setSelectedSubject(e.target.value)}
-                className="appearance-none pl-3 pr-8 py-2 bg-black/40 border border-zinc-700 rounded-lg text-zinc-200 text-sm font-medium focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors min-w-[200px]"
+                className="appearance-none pl-3 pr-8 py-2 bg-white/5 border border-white/10 backdrop-blur-xl rounded-lg text-white text-sm font-medium focus:ring-2 focus:ring-fuchsia-500 focus:border-fuchsia-500 transition-colors min-w-[200px]"
               >
                 {subjects.map(s => (
                   <option key={s.id} value={s.id}>
@@ -245,15 +259,15 @@ export default function AttendanceBook() {
                   </option>
                 ))}
               </select>
-              <ChevronDown className="w-4 h-4 text-zinc-500 absolute right-2.5 top-2.5 pointer-events-none" />
+              <ChevronDown className="w-4 h-4 text-zinc-400 absolute right-2.5 top-2.5 pointer-events-none" />
             </div>
 
             <button
               onClick={() => setEditMode(!editMode)}
-              className={`flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-lg transition-colors shrink-0 border ${
+              className={`flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-lg transition-all duration-300 shrink-0 border ${
                 editMode 
-                  ? 'bg-indigo-500/10 text-indigo-400 border-indigo-500/30 hover:bg-indigo-500/20' 
-                  : 'bg-zinc-800 text-zinc-300 border-zinc-700 hover:bg-zinc-700'
+                  ? 'bg-gradient-to-r from-violet-500/20 to-fuchsia-500/20 text-fuchsia-400 border-fuchsia-500/30 shadow-[0_0_15px_rgba(217,70,239,0.15)] hover:from-violet-500/30 hover:to-fuchsia-500/30' 
+                  : 'bg-white/5 text-zinc-300 border-white/10 hover:bg-white/10'
               }`}
             >
               {editMode ? <PencilOff className="w-4 h-4" /> : <Pencil className="w-4 h-4" />}
@@ -276,50 +290,56 @@ export default function AttendanceBook() {
           <Loader2 className="w-8 h-8 animate-spin text-indigo-500" />
         </div>
       ) : !matrix || matrix.sessions.length === 0 ? (
-        <div className="bg-zinc-900 border border-zinc-800/50 backdrop-blur-md rounded-2xl p-12 text-center">
-          <BookOpen className="w-12 h-12 text-zinc-700 mx-auto mb-4" />
-          <p className="text-zinc-400 text-lg font-medium">No sessions recorded yet</p>
+        <div className="bg-black/40 border border-white/5 backdrop-blur-2xl rounded-2xl p-12 text-center shadow-2xl">
+          <BookOpen className="w-12 h-12 text-zinc-600 mx-auto mb-4" />
+          <p className="text-zinc-300 text-lg font-medium">No sessions recorded yet</p>
           <p className="text-zinc-500 text-sm mt-1">
             {subject ? `${subject.code} — ${subject.name}` : 'Select a subject to begin'}
           </p>
         </div>
       ) : (
-        <div className="bg-zinc-900 border border-zinc-800/50 rounded-2xl overflow-hidden flex flex-col">
+        <div className="bg-black/40 border border-white/5 backdrop-blur-2xl rounded-2xl overflow-hidden flex flex-col shadow-2xl">
           {/* Click hint */}
           {user?.role !== 'admin' && editMode && (
-            <div className="px-4 py-2 bg-indigo-500/10 border-b border-indigo-500/20 text-xs text-indigo-300 font-medium flex items-center justify-center gap-2">
+            <div className="px-4 py-2 bg-gradient-to-r from-violet-500/10 to-fuchsia-500/10 border-b border-fuchsia-500/20 text-xs text-fuchsia-300 font-medium flex items-center justify-center gap-2">
               <Pencil className="w-3.5 h-3.5" />
-              Edit Mode Active: Click any cell to toggle attendance
+              Edit Mode Active: Click any cell to toggle attendance. Click the trash icon to delete a session.
             </div>
           )}
           <div className="max-h-[70vh] overflow-auto relative">
             <table className="w-full text-sm border-collapse">
               <thead className="sticky top-0 z-30">
                 {/* Session number row */}
-                <tr className="border-b border-zinc-700">
-                  <th className="text-center text-zinc-500 font-mono text-[10px] px-4 py-1.5 bg-zinc-950 sticky left-0 z-40 min-w-[50px]"></th>
-                  <th className="text-left text-zinc-500 font-mono text-[10px] px-3 py-1.5 bg-zinc-950 sticky left-[50px] z-40 min-w-[110px]"></th>
-                  <th className="text-left text-zinc-500 font-mono text-[10px] px-3 py-1.5 bg-zinc-950 sticky left-[160px] z-40 min-w-[140px]"></th>
+                <tr className="border-b border-white/5">
+                  <th className="text-center text-zinc-500 font-mono text-[10px] px-4 py-1.5 bg-black/60 backdrop-blur-xl sticky left-0 z-40 min-w-[50px]"></th>
+                  <th className="text-left text-zinc-500 font-mono text-[10px] px-3 py-1.5 bg-black/60 backdrop-blur-xl sticky left-[50px] z-40 min-w-[110px]"></th>
+                  <th className="text-left text-zinc-500 font-mono text-[10px] px-3 py-1.5 bg-black/60 backdrop-blur-xl sticky left-[160px] z-40 min-w-[140px]"></th>
                   {matrix.sessions.map((sess, i) => (
-                    <th key={sess.id} className="text-center text-zinc-600 font-mono text-[10px] px-1 py-1.5 bg-zinc-950" title={sess.fullDate}>
-                      S{i + 1}
+                    <th key={sess.id} className="text-center text-zinc-500 font-mono text-[10px] px-1 py-1.5 bg-black/60 backdrop-blur-xl" title={sess.fullDate}>
+                      {editMode ? (
+                        <button onClick={() => deleteSession(sess.id)} className="text-red-400 hover:text-red-300 p-0.5 rounded hover:bg-red-500/20 transition-colors mx-auto block" title="Delete this session">
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      ) : (
+                        `S${i + 1}`
+                      )}
                     </th>
                   ))}
-                  <th className="text-center text-zinc-500 font-mono text-[10px] px-2 py-1.5 bg-zinc-950" colSpan={3}></th>
+                  <th className="text-center text-zinc-500 font-mono text-[10px] px-2 py-1.5 bg-black/60 backdrop-blur-xl" colSpan={3}></th>
                 </tr>
                 {/* Date headers */}
-                <tr className="border-b border-zinc-700">
-                  <th className="text-center text-zinc-400 font-semibold text-xs px-4 py-2.5 bg-zinc-950 sticky left-0 z-40 min-w-[50px]">#</th>
-                  <th className="text-left text-zinc-400 font-semibold text-xs px-3 py-2.5 bg-zinc-950 sticky left-[50px] z-40 min-w-[110px]">USN</th>
-                  <th className="text-left text-zinc-400 font-semibold text-xs px-3 py-2.5 bg-zinc-950 sticky left-[160px] z-40 min-w-[140px]">Student Name</th>
+                <tr className="border-b border-white/10">
+                  <th className="text-center text-zinc-300 font-semibold text-xs px-4 py-2.5 bg-black/60 backdrop-blur-xl sticky left-0 z-40 min-w-[50px]">#</th>
+                  <th className="text-left text-zinc-300 font-semibold text-xs px-3 py-2.5 bg-black/60 backdrop-blur-xl sticky left-[50px] z-40 min-w-[110px]">USN</th>
+                  <th className="text-left text-zinc-300 font-semibold text-xs px-3 py-2.5 bg-black/60 backdrop-blur-xl sticky left-[160px] z-40 min-w-[140px]">Student Name</th>
                   {matrix.sessions.map(sess => (
-                    <th key={sess.id} className="text-center text-zinc-500 font-medium px-1 py-2.5 whitespace-nowrap text-[11px] bg-zinc-950" title={sess.fullDate}>
+                    <th key={sess.id} className="text-center text-zinc-400 font-medium px-1 py-2.5 whitespace-nowrap text-[11px] bg-black/60 backdrop-blur-xl" title={sess.fullDate}>
                       {sess.date}
                     </th>
                   ))}
-                  <th className="text-center text-zinc-400 font-semibold text-xs px-2 py-2.5 whitespace-nowrap bg-zinc-950">P</th>
-                  <th className="text-center text-zinc-400 font-semibold text-xs px-2 py-2.5 whitespace-nowrap bg-zinc-950">T</th>
-                  <th className="text-center text-zinc-400 font-semibold text-xs px-2 py-2.5 whitespace-nowrap bg-zinc-950">%</th>
+                  <th className="text-center text-zinc-300 font-semibold text-xs px-2 py-2.5 whitespace-nowrap bg-black/60 backdrop-blur-xl">P</th>
+                  <th className="text-center text-zinc-300 font-semibold text-xs px-2 py-2.5 whitespace-nowrap bg-black/60 backdrop-blur-xl">T</th>
+                  <th className="text-center text-zinc-300 font-semibold text-xs px-2 py-2.5 whitespace-nowrap bg-black/60 backdrop-blur-xl">%</th>
                 </tr>
               </thead>
               <tbody>
@@ -329,13 +349,13 @@ export default function AttendanceBook() {
                   ).length
                   const total = matrix.sessions.length
                   const pct = total > 0 ? (presentCount / total) * 100 : 0
-                  const rowBg = idx % 2 === 0 ? 'bg-zinc-900' : 'bg-zinc-900/60'
+                  const rowBg = idx % 2 === 0 ? 'bg-transparent' : 'bg-white/[0.02]'
 
                   return (
-                    <tr key={student.usn} className={`border-b border-zinc-800/30 hover:bg-zinc-800/40 transition-colors`}>
-                      <td className={`px-4 py-2 text-zinc-500 text-xs text-center ${rowBg} sticky left-0 z-20 border-r border-zinc-800/30`}>{idx + 1}</td>
-                      <td className={`px-3 py-2 font-mono text-indigo-300 text-xs ${rowBg} sticky left-[50px] z-20 border-r border-zinc-800/30`}>{student.usn}</td>
-                      <td className={`px-3 py-2 text-white font-medium text-xs ${rowBg} sticky left-[160px] z-20 border-r border-zinc-800/30 truncate max-w-[160px]`} title={student.name}>{student.name}</td>
+                    <tr key={student.usn} className={`border-b border-white/5 hover:bg-white/5 transition-colors`}>
+                      <td className={`px-4 py-2 text-zinc-500 text-xs text-center ${rowBg} sticky left-0 z-20 border-r border-white/5 backdrop-blur-md`}>{idx + 1}</td>
+                      <td className={`px-3 py-2 font-mono text-fuchsia-300 text-xs ${rowBg} sticky left-[50px] z-20 border-r border-white/5 backdrop-blur-md`}>{student.usn}</td>
+                      <td className={`px-3 py-2 text-zinc-200 font-medium text-xs ${rowBg} sticky left-[160px] z-20 border-r border-white/5 backdrop-blur-md truncate max-w-[160px]`} title={student.name}>{student.name}</td>
                       {matrix.sessions.map(sess => {
                         const present = matrix.records[sess.id]?.has(student.usn)
                         const cellKey = `${sess.id}-${student.usn}`
@@ -374,22 +394,22 @@ export default function AttendanceBook() {
               </tbody>
               {/* Summary footer */}
               <tfoot className="sticky bottom-0 z-30">
-                <tr className="border-t-2 border-zinc-700 bg-zinc-950">
-                  <td className="px-4 py-2.5 text-xs font-bold text-zinc-400 bg-zinc-950 sticky left-0 z-40" colSpan={3}>
+                <tr className="border-t border-white/10 bg-black/80 backdrop-blur-xl">
+                  <td className="px-4 py-2.5 text-xs font-bold text-zinc-400 sticky left-0 z-40 bg-black/80 backdrop-blur-xl" colSpan={3}>
                     Per-session total
                   </td>
                   {sessionTotals.map((count, i) => (
-                    <td key={i} className="text-center px-1 py-2.5 text-[11px] font-bold text-zinc-300 bg-zinc-950">
+                    <td key={i} className="text-center px-1 py-2.5 text-[11px] font-bold text-zinc-300 bg-black/80 backdrop-blur-xl">
                       {count}
                     </td>
                   ))}
-                  <td className="text-center px-2 py-2.5 text-xs font-bold text-indigo-400 bg-zinc-950">
+                  <td className="text-center px-2 py-2.5 text-xs font-bold text-fuchsia-400 bg-black/80 backdrop-blur-xl">
                     {matrix.students.reduce((sum, st) => sum + matrix.sessions.filter(s => matrix.records[s.id]?.has(st.usn)).length, 0)}
                   </td>
-                  <td className="text-center px-2 py-2.5 text-xs text-zinc-500 bg-zinc-950">
+                  <td className="text-center px-2 py-2.5 text-xs text-zinc-500 bg-black/80 backdrop-blur-xl">
                     {totalStudents * matrix.sessions.length}
                   </td>
-                  <td className="text-center px-2 py-2.5 bg-zinc-950">
+                  <td className="text-center px-2 py-2.5 bg-black/80 backdrop-blur-xl">
                     {(() => {
                       const totalP = matrix.students.reduce((sum, st) => sum + matrix.sessions.filter(s => matrix.records[s.id]?.has(st.usn)).length, 0)
                       const totalAll = totalStudents * matrix.sessions.length

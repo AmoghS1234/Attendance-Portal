@@ -29,5 +29,5 @@ A unified web platform serving Administrators, Teachers, and Students.
 ## Database Setup
 All migrations have been consolidated into a single master schema file.
 1. Create a Supabase project.
-2. Execute `db-migrations/supabase_schema.sql` in your Supabase SQL Editor to initialize all tables, custom types, RLS policies, and server-side RPC functions.
+2. Execute `supabase_schema.sql` in your Supabase SQL Editor to initialize all tables, custom types, RLS policies, and server-side RPC functions.
 3. Configure your `.env` variables in both the `website/` and `pi-appliance/` directories using your Supabase URL and keys.

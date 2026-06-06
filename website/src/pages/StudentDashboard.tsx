@@ -100,7 +100,7 @@ export default function StudentDashboard() {
 
   return (
     <>
-      <div className="space-y-8 animate-in fade-in duration-500">
+      <div className="space-y-8 page-enter">
       <div className="mb-8">
         <h1 className="text-3xl font-bold text-white tracking-tight">
           Welcome back, {user?.name?.split(' ')[0]}

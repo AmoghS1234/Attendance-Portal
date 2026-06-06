@@ -60,7 +60,7 @@ export default function Login() {
       </div>
 
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md relative z-10">
-        <div className="bg-zinc-900 border border-zinc-800/50 backdrop-blur-md/80 backdrop-blur-xl py-8 px-4 shadow-2xl border border-zinc-800 sm:rounded-2xl sm:px-10">
+        <div className="bg-zinc-900 border border-zinc-800 backdrop-blur-xl py-8 px-4 shadow-2xl sm:rounded-2xl sm:px-10">
           
           {/* Tab Switcher */}
           <div className="flex rounded-xl bg-black p-1 mb-6 border border-zinc-800">

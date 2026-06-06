@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Plus, Trash2, Search, Tag, ChevronDown } from 'lucide-react'
+import { Plus, Trash2, Search, Tag, ChevronDown, Loader2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../contexts/AuthContext'
 import DataTable from '../components/DataTable'
@@ -81,10 +81,14 @@ export default function RfidTags() {
     }
   ]
 
-  if (loading) return null
+  if (loading) return (
+    <div className="flex justify-center py-20">
+      <Loader2 className="w-8 h-8 animate-spin text-indigo-500" />
+    </div>
+  )
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 page-enter">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-white tracking-tight">RFID Tags</h1>

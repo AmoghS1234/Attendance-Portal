@@ -51,7 +51,7 @@ export default function Dashboard() {
   if (loading) return null
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500">
+    <div className="space-y-6 page-enter">
       <div className="bg-gradient-to-r from-indigo-900/40 to-zinc-900 border border-indigo-500/10 p-6 rounded-2xl">
         <h1 className="text-2xl font-bold text-white tracking-tight">Dashboard</h1>
         <p className="text-indigo-200 mt-1">Welcome back, {user?.name}</p>

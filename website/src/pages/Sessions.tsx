@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Search, CheckCircle, ChevronRight, X } from 'lucide-react'
+import { Search, CheckCircle, ChevronRight, X, Loader2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import DataTable from '../components/DataTable'
 import type { Column } from '../components/DataTable'
@@ -99,10 +99,14 @@ export default function Sessions() {
     { header: 'Time', accessor: (a) => <span className="text-zinc-400">{new Date(a.submitted_at).toLocaleTimeString()}</span> },
   ]
 
-  if (loading) return null
+  if (loading) return (
+    <div className="flex justify-center py-20">
+      <Loader2 className="w-8 h-8 animate-spin text-indigo-500" />
+    </div>
+  )
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 page-enter">
       <div>
         <h1 className="text-2xl font-bold text-white tracking-tight">Sessions</h1>
         <p className="text-zinc-400 mt-1">View class attendance history and rosters</p>

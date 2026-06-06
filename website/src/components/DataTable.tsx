@@ -23,29 +23,34 @@ export default function DataTable<T>({ data, columns, emptyMessage = 'No records
   }
 
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-left text-sm text-zinc-300 whitespace-nowrap">
-        <thead className="bg-zinc-900 border border-zinc-800/50 backdrop-blur-md/50 text-xs uppercase text-zinc-400 font-semibold border-b border-zinc-700">
-          <tr>
-            {columns.map((col, i) => (
-              <th key={i} className={`px-6 py-4 ${col.className || ''}`}>
-                {col.header}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {data.map((item) => (
-            <tr key={keyExtractor(item)} className="border-b border-zinc-800/50 hover:bg-zinc-800/30 transition-colors">
+    <div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-sm text-zinc-300 whitespace-nowrap">
+          <thead className="bg-zinc-900/80 text-xs uppercase text-zinc-400 font-semibold border-b border-zinc-700">
+            <tr>
               {columns.map((col, i) => (
-                <td key={i} className={`px-6 py-4 ${col.className || ''}`}>
-                  {col.accessor(item)}
-                </td>
+                <th key={i} className={`px-6 py-4 ${col.className || ''}`}>
+                  {col.header}
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {data.map((item) => (
+              <tr key={keyExtractor(item)} className="border-b border-zinc-800/50 hover:bg-zinc-800/30 transition-colors">
+                {columns.map((col, i) => (
+                  <td key={i} className={`px-6 py-4 ${col.className || ''}`}>
+                    {col.accessor(item)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="px-6 py-3 border-t border-zinc-800/50 text-xs text-zinc-500">
+        {data.length} {data.length === 1 ? 'record' : 'records'}
+      </div>
     </div>
   )
 }

@@ -156,6 +156,21 @@ LANGUAGE sql SECURITY DEFINER AS $$
   LIMIT max_results;
 $$;
 
+CREATE OR REPLACE FUNCTION get_student_subject_details(student_usn TEXT, subject_uuid UUID)
+RETURNS TABLE(
+  session_id UUID,
+  session_date TIMESTAMPTZ,
+  was_present BOOLEAN
+)
+LANGUAGE sql SECURITY DEFINER AS $$
+  SELECT 
+    sess.id as session_id,
+    sess.started_at as session_date,
+    EXISTS(SELECT 1 FROM attendance a WHERE a.session_id = sess.id AND a.usn = student_usn) as was_present
+  FROM sessions sess
+  WHERE sess.subject_id = subject_uuid AND sess.is_active = false
+  ORDER BY sess.started_at DESC;
+$$;
 
 -- 4. Row Level Security (RLS)
 ALTER TABLE users ENABLE ROW LEVEL SECURITY;

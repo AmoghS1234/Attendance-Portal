@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Calendar, CheckCircle, XCircle, Award, BookOpen, Clock, Loader2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../contexts/AuthContext'
+import Modal from '../components/Modal'
 
 interface SubjectStats {
   subject_id: string
@@ -20,11 +21,21 @@ interface RecentActivity {
   was_present: boolean
 }
 
+interface SubjectDetail {
+  session_id: string
+  session_date: string
+  was_present: boolean
+}
+
 export default function StudentDashboard() {
   const { user } = useAuth()
   const [stats, setStats] = useState<SubjectStats[]>([])
   const [activity, setActivity] = useState<RecentActivity[]>([])
   const [loading, setLoading] = useState(true)
+
+  const [selectedSubject, setSelectedSubject] = useState<SubjectStats | null>(null)
+  const [subjectDetails, setSubjectDetails] = useState<SubjectDetail[]>([])
+  const [detailsLoading, setDetailsLoading] = useState(false)
 
   useEffect(() => {
     if (user?.id) fetchData()
@@ -54,6 +65,19 @@ export default function StudentDashboard() {
     setLoading(false)
   }
 
+  const handleSubjectClick = async (subject: SubjectStats) => {
+    setSelectedSubject(subject)
+    setDetailsLoading(true)
+    
+    const { data } = await supabase.rpc('get_student_subject_details', {
+      student_usn: user!.id,
+      subject_uuid: subject.subject_id
+    })
+    
+    if (data) setSubjectDetails(data)
+    setDetailsLoading(false)
+  }
+
   const getPercentageColor = (pct: number) => {
     if (pct >= 75) return 'text-emerald-400'
     if (pct >= 60) return 'text-amber-400'
@@ -79,7 +103,8 @@ export default function StudentDashboard() {
   const overallPercentage = totalPossible > 0 ? (totalAttended / totalPossible) * 100 : 0
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-500">
+    <>
+      <div className="space-y-8 animate-in fade-in duration-500">
       {/* Welcome & Overall Stats */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <div className="md:col-span-2 bg-gradient-to-br from-indigo-900/50 to-zinc-900 border border-indigo-500/20 rounded-3xl p-8 relative overflow-hidden">
@@ -148,7 +173,11 @@ export default function StudentDashboard() {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {stats.map((stat) => (
-              <div key={stat.subject_id} className="bg-zinc-900 border border-zinc-800/50 backdrop-blur-md rounded-2xl p-6 hover:border-zinc-700 transition-colors">
+              <div 
+                key={stat.subject_id} 
+                onClick={() => handleSubjectClick(stat)}
+                className="bg-zinc-900 border border-zinc-800/50 backdrop-blur-md rounded-2xl p-6 hover:border-zinc-700 transition-colors cursor-pointer group"
+              >
                 <div className="flex justify-between items-start mb-4">
                   <div>
                     <span className="text-xs font-bold tracking-wider text-indigo-400 uppercase bg-indigo-500/10 px-2 py-1 rounded border border-indigo-500/20">
@@ -225,5 +254,75 @@ export default function StudentDashboard() {
         )}
       </div>
     </div>
+      
+      <Modal
+        isOpen={!!selectedSubject}
+        onClose={() => setSelectedSubject(null)}
+        title={
+          <div className="flex items-center gap-2">
+            <BookOpen className="w-5 h-5 text-indigo-400" /> 
+            {selectedSubject?.subject_name}
+          </div>
+        }
+      >
+        <div className="space-y-4">
+          <div className="flex justify-between items-center mb-6 bg-zinc-900 border border-zinc-800 rounded-lg p-4">
+            <div>
+              <p className="text-sm text-zinc-400">Total Classes</p>
+              <p className="text-xl font-bold text-white">{selectedSubject?.total_sessions}</p>
+            </div>
+            <div>
+              <p className="text-sm text-zinc-400">Attended</p>
+              <p className="text-xl font-bold text-white">{selectedSubject?.sessions_present}</p>
+            </div>
+            <div className="text-right">
+              <p className="text-sm text-zinc-400">Attendance</p>
+              <p className={`text-xl font-bold ${getPercentageColor(selectedSubject?.percentage || 0)}`}>
+                {Math.round(selectedSubject?.percentage || 0)}%
+              </p>
+            </div>
+          </div>
+
+          <h3 className="text-sm font-semibold text-zinc-400 uppercase tracking-wider mb-2">Class History</h3>
+          
+          {detailsLoading ? (
+            <div className="flex justify-center py-8">
+              <Loader2 className="w-6 h-6 animate-spin text-indigo-500" />
+            </div>
+          ) : subjectDetails.length === 0 ? (
+            <p className="text-center text-zinc-500 py-8">No classes recorded yet.</p>
+          ) : (
+            <div className="max-h-[40vh] overflow-y-auto pr-2 space-y-2">
+              {subjectDetails.map((detail) => (
+                <div key={detail.session_id} className="flex items-center justify-between p-3 bg-black border border-zinc-800 rounded-lg">
+                  <div className="flex items-center gap-3">
+                    <Calendar className="w-4 h-4 text-zinc-500" />
+                    <div>
+                      <p className="text-white text-sm font-medium">
+                        {new Date(detail.session_date).toLocaleDateString('en-IN', { weekday: 'short', month: 'short', day: 'numeric' })}
+                      </p>
+                      <p className="text-zinc-500 text-xs mt-0.5">
+                        {new Date(detail.session_date).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
+                      </p>
+                    </div>
+                  </div>
+                  <div>
+                    {detail.was_present ? (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-500/10 text-emerald-400 text-xs font-semibold border border-emerald-500/20">
+                        <CheckCircle className="w-3 h-3" /> Present
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-red-500/10 text-red-400 text-xs font-semibold border border-red-500/20">
+                        <XCircle className="w-3 h-3" /> Absent
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </Modal>
+    </>
   )
 }

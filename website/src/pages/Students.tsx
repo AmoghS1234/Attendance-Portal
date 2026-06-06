@@ -88,7 +88,10 @@ export default function Students() {
       accessor: (s) => {
         const device = devices.find(d => d.usn === s.usn)
         if (device) {
-          return <span className="font-mono text-xs text-emerald-400 bg-emerald-500/10 px-2 py-1 rounded border border-emerald-500/20">{device.mac_address}</span>
+          if (user?.role === 'admin') {
+            return <span className="font-mono text-xs text-emerald-400 bg-emerald-500/10 px-2 py-1 rounded border border-emerald-500/20">{device.mac_address}</span>
+          }
+          return <span className="text-xs text-emerald-400 font-medium bg-emerald-500/10 px-2 py-1 rounded border border-emerald-500/20">Registered</span>
         }
         return <span className="text-xs text-zinc-500 font-medium bg-zinc-800 px-2 py-1 rounded border border-zinc-700">Not Registered</span>
       } 
@@ -97,7 +100,7 @@ export default function Students() {
       header: 'Actions', 
       accessor: (s) => (
         <div className="flex items-center justify-end gap-2">
-          {devices.find(d => d.usn === s.usn) && (
+          {user?.role === 'admin' && devices.find(d => d.usn === s.usn) && (
             <button onClick={() => unlinkDevice(s.usn)} title="Unlink Device" className="text-zinc-500 hover:text-orange-400 transition-colors p-1 rounded hover:bg-orange-500/10">
               <Unlink className="w-4 h-4" />
             </button>

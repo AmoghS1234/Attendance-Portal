@@ -71,13 +71,22 @@ export default function Dashboard() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         {user?.role === 'admin' && (
-          <StatCard 
-            icon={Users} 
-            label="Total Teachers" 
-            value={stats.teachers} 
-            bgClass="bg-indigo-500/20" 
-            colorClass="text-indigo-400" 
-          />
+          <>
+            <StatCard 
+              icon={Users} 
+              label="Total Teachers" 
+              value={stats.teachers} 
+              bgClass="bg-indigo-500/20" 
+              colorClass="text-indigo-400" 
+            />
+            <StatCard 
+              icon={Smartphone} 
+              label="Registered Devices" 
+              value={stats.devices} 
+              bgClass="bg-amber-500/20" 
+              colorClass="text-amber-400" 
+            />
+          </>
         )}
         <StatCard 
           icon={GraduationCap} 
@@ -85,13 +94,6 @@ export default function Dashboard() {
           value={stats.students} 
           bgClass="bg-emerald-500/20" 
           colorClass="text-emerald-400" 
-        />
-        <StatCard 
-          icon={Smartphone} 
-          label={user?.role === 'admin' ? "Registered Devices" : "My Students' Devices"} 
-          value={stats.devices} 
-          bgClass="bg-amber-500/20" 
-          colorClass="text-amber-400" 
         />
         <StatCard 
           icon={Layers} 

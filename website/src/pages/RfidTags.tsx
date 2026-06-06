@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
 import { Plus, Trash2, Search, Tag, ChevronDown } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { useAuth } from '../contexts/AuthContext'
 import DataTable from '../components/DataTable'
 import type { Column } from '../components/DataTable'
 import Modal from '../components/Modal'
 
 export default function RfidTags() {
+  const { user } = useAuth()
   const [loading, setLoading] = useState(true)
   const [tags, setTags] = useState<any[]>([])
   const [subjects, setSubjects] = useState<any[]>([])
@@ -70,9 +72,11 @@ export default function RfidTags() {
     { 
       header: '', 
       accessor: (t) => (
-        <button onClick={() => deleteTag(t.tag_id)} className="text-zinc-500 hover:text-red-400 transition-colors p-1 rounded hover:bg-red-500/10 float-right">
-          <Trash2 className="w-4 h-4" />
-        </button>
+        user?.role === 'admin' ? (
+          <button onClick={() => deleteTag(t.tag_id)} className="text-zinc-500 hover:text-red-400 transition-colors p-1 rounded hover:bg-red-500/10 float-right">
+            <Trash2 className="w-4 h-4" />
+          </button>
+        ) : null
       ) 
     }
   ]

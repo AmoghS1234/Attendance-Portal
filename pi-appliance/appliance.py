@@ -53,10 +53,11 @@ def toggle_network(state, ssid=None):
 
 
 def is_wifi_connected():
-    """Check if we have an active WiFi connection with working DNS."""
-    for _ in range(20):
+    """Check if we have an active WiFi connection."""
+    for _ in range(10):
+        # Ping by IP first (no DNS needed), then verify DNS works
         result = subprocess.run(
-            ["ping", "-c", "1", "-W", "3", "google.com"],
+            ["ping", "-c", "1", "-W", "2", "1.1.1.1"],
             capture_output=True
         )
         if result.returncode == 0:
@@ -143,7 +144,7 @@ def state_connecting_wifi():
     # Only reset the network if we're NOT already connected
     display("Connecting WiFi", "Resetting network")
     toggle_network("internet")
-    time.sleep(2)  # Let NetworkManager settle
+    time.sleep(5)  # Let NetworkManager settle after toggle script
     
     if is_wifi_connected():
         display("WiFi Connected!", "Online")

@@ -62,12 +62,56 @@ elif [ "$STATE" == "internet" ]; then
     # 2. Remove captive portal rules
     nft delete table inet captive_portal 2>/dev/null || true
     
-    # 3. Restore NetworkManager
-    ip addr flush dev "$IFACE" 2>/dev/null || true
-    systemctl start NetworkManager
+    # 3. Unblock WiFi radio (some Pi models soft-block after hotspot mode)
+    rfkill unblock wifi 2>/dev/null || true
     
-    echo "Internet restored. Waiting 10s for connection to settle..."
-    sleep 10
+    # 4. Clean up interface and restart NetworkManager
+    ip addr flush dev "$IFACE" 2>/dev/null || true
+    systemctl restart NetworkManager
+    sleep 3
+    
+    # 5. Force a WiFi scan so NetworkManager finds the hotspot faster
+    nmcli device wifi rescan 2>/dev/null || true
+    sleep 2
+    
+    # 6. Wait for connectivity (up to 30 seconds)
+    echo "Waiting for WiFi connection..."
+    CONNECTED=0
+    for i in $(seq 1 30); do
+        STATE_CHECK=$(nmcli -t -f STATE general 2>/dev/null || echo "unknown")
+        if echo "$STATE_CHECK" | grep -qi "connected"; then
+            # Double-check with a ping
+            if ping -c 1 -W 2 1.1.1.1 >/dev/null 2>&1; then
+                CONNECTED=1
+                echo "WiFi connected after ${i}s"
+                break
+            fi
+        fi
+        sleep 1
+    done
+    
+    # 7. If still not connected, retry once
+    if [ "$CONNECTED" -eq 0 ]; then
+        echo "First attempt failed. Restarting NetworkManager and retrying..."
+        systemctl restart NetworkManager
+        sleep 3
+        nmcli device wifi rescan 2>/dev/null || true
+        
+        for i in $(seq 1 20); do
+            if ping -c 1 -W 2 1.1.1.1 >/dev/null 2>&1; then
+                CONNECTED=1
+                echo "WiFi connected on retry after ${i}s"
+                break
+            fi
+            sleep 1
+        done
+    fi
+    
+    if [ "$CONNECTED" -eq 1 ]; then
+        echo "Internet restored successfully."
+    else
+        echo "WARNING: Could not establish WiFi connection."
+    fi
 else
     echo "Invalid state: $STATE. Use 'hotspot' or 'internet'."
     exit 1

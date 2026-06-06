@@ -54,6 +54,8 @@ export default function Teachers() {
     })
 
     if (insertErr) {
+      // Fallback: cleanup the orphaned auth user
+      await supabase.rpc('cleanup_orphaned_auth_user', { target_uid: authData.user.id })
       setModalError(insertErr.message)
       setModalLoading(false)
       return

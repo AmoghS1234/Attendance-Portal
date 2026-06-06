@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Search, CheckCircle, ChevronRight, X, Loader2 } from 'lucide-react'
+import { Search, CheckCircle, ChevronRight, X, Loader2, Plus, StopCircle } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import DataTable from '../components/DataTable'
+import Modal from '../components/Modal'
 import type { Column } from '../components/DataTable'
 
 export default function Sessions() {
@@ -13,6 +14,13 @@ export default function Sessions() {
   const [selectedSession, setSelectedSession] = useState<any>(null)
   const [attendance, setAttendance] = useState<any[]>([])
   const [loadingAttendance, setLoadingAttendance] = useState(false)
+  
+  // New session state
+  const [isModalOpen, setIsModalOpen] = useState(false)
+  const [subjects, setSubjects] = useState<any[]>([])
+  const [selectedSubjectId, setSelectedSubjectId] = useState('')
+  const [modalLoading, setModalLoading] = useState(false)
+  const [modalError, setModalError] = useState<string | null>(null)
 
   useEffect(() => {
     fetchSessions()
@@ -25,17 +33,27 @@ export default function Sessions() {
     const { data: profile } = await supabase.from('users').select('role, id').eq('id', authUser.id).single()
 
     let query = supabase.from('sessions').select('*, subjects(name, classes(name)), attendance(count)').order('started_at', { ascending: false })
+    let subjectQuery = supabase.from('subjects').select('id, name, classes(name)')
     
     // RLS handles this, but we can explicitly filter just in case
     if (profile?.role === 'teacher') {
       query = query.eq('subjects.teacher_id', profile.id)
+      subjectQuery = subjectQuery.eq('teacher_id', profile.id)
     }
 
-    const { data } = await query
+    const [{ data }, { data: subData }] = await Promise.all([
+      query,
+      subjectQuery
+    ])
+
     if (data) {
       // Due to the way Supabase handles relations, subjects might be null if not matched
       const validSessions = profile?.role === 'teacher' ? data.filter(d => d.subjects) : data
       setSessions(validSessions)
+    }
+    if (subData) {
+      setSubjects(subData)
+      if (subData.length > 0) setSelectedSubjectId(subData[0].id)
     }
     setLoading(false)
   }
@@ -53,6 +71,34 @@ export default function Sessions() {
     setLoadingAttendance(false)
   }
 
+  const startSession = async () => {
+    setModalLoading(true)
+    setModalError(null)
+
+    const { error } = await supabase.from('sessions').insert({
+      subject_id: selectedSubjectId,
+      is_active: true
+    })
+
+    if (error) {
+      setModalError(error.message)
+    } else {
+      setIsModalOpen(false)
+      fetchSessions()
+    }
+    setModalLoading(false)
+  }
+
+  const endSession = async (sessionId: string) => {
+    if (!confirm('Are you sure you want to end this session?')) return
+    const { error } = await supabase.from('sessions').update({ is_active: false, ended_at: new Date().toISOString() }).eq('id', sessionId)
+    if (error) {
+      alert("Failed to end session: " + error.message)
+    } else {
+      fetchSessions()
+    }
+  }
+
   const filteredSessions = sessions.filter(s => 
     s.subjects?.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
     s.subjects?.classes?.name?.toLowerCase().includes(searchQuery.toLowerCase())
@@ -66,9 +112,14 @@ export default function Sessions() {
     { 
       header: 'Status', 
       accessor: (s) => s.is_active ? (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-400 text-xs font-medium border border-amber-500/20">
-          <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span> In Progress
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-400 text-xs font-medium border border-amber-500/20">
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span> In Progress
+          </span>
+          <button onClick={() => endSession(s.id)} className="text-red-400 hover:text-red-300 p-1 rounded-md hover:bg-red-400/10 transition-colors" title="End Session">
+            <StopCircle className="w-4 h-4" />
+          </button>
+        </div>
       ) : (
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400 text-xs font-medium border border-emerald-500/20">
           <CheckCircle className="w-3.5 h-3.5" /> Completed
@@ -107,9 +158,17 @@ export default function Sessions() {
 
   return (
     <div className="space-y-6 page-enter">
-      <div>
-        <h1 className="text-2xl font-bold text-white tracking-tight">Sessions</h1>
-        <p className="text-zinc-400 mt-1">View class attendance history and rosters</p>
+      <div className="flex justify-between items-end">
+        <div>
+          <h1 className="text-2xl font-bold text-white tracking-tight">Sessions</h1>
+          <p className="text-zinc-400 mt-1">View class attendance history and rosters</p>
+        </div>
+        <button
+          onClick={() => setIsModalOpen(true)}
+          className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-lg transition-colors"
+        >
+          <Plus className="w-4 h-4" /> Start Session
+        </button>
       </div>
 
       <div className="flex flex-col lg:flex-row gap-6">
@@ -158,6 +217,51 @@ export default function Sessions() {
         )}
 
       </div>
+
+      {/* Start Session Modal */}
+      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="Start New Session">
+        <div className="space-y-4">
+          {modalError && (
+            <div className="bg-red-500/10 border border-red-500/20 text-red-400 p-3 rounded-lg text-sm">
+              {modalError}
+            </div>
+          )}
+          
+          <div>
+            <label className="block text-sm font-medium text-zinc-300 mb-1.5">
+              Select Subject
+            </label>
+            <select
+              value={selectedSubjectId}
+              onChange={(e) => setSelectedSubjectId(e.target.value)}
+              className="block w-full px-3 py-2.5 bg-black border border-zinc-800 rounded-lg text-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+            >
+              {subjects.map(sub => (
+                <option key={sub.id} value={sub.id}>
+                  {sub.name} ({sub.classes?.name})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="pt-4 flex gap-3">
+            <button
+              onClick={() => setIsModalOpen(false)}
+              className="flex-1 px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-white text-sm font-medium rounded-lg transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={startSession}
+              disabled={modalLoading || !selectedSubjectId}
+              className="flex-1 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-lg transition-colors flex justify-center items-center gap-2 disabled:opacity-50"
+            >
+              {modalLoading && <Loader2 className="w-4 h-4 animate-spin" />}
+              Start Now
+            </button>
+          </div>
+        </div>
+      </Modal>
     </div>
   )
 }

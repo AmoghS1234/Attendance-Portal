@@ -78,13 +78,15 @@ export default function StudentDashboard() {
     setDetailsLoading(false)
   }
 
-  const getPercentageColor = (pct: number) => {
+  const getPercentageColor = (pct: number, total: number) => {
+    if (total === 0) return 'text-zinc-500'
     if (pct >= 75) return 'text-emerald-400'
     if (pct >= 60) return 'text-amber-400'
     return 'text-red-400'
   }
 
-  const getPercentageBg = (pct: number) => {
+  const getPercentageBg = (pct: number, total: number) => {
+    if (total === 0) return 'bg-zinc-700'
     if (pct >= 75) return 'bg-emerald-500'
     if (pct >= 60) return 'bg-amber-500'
     return 'bg-red-500'
@@ -139,15 +141,15 @@ export default function StudentDashboard() {
                       {stat.subject_name}
                     </h3>
                   </div>
-                  <span className={`text-xl font-bold ${getPercentageColor(stat.percentage)}`}>
-                    {Math.round(stat.percentage)}%
+                  <span className={`text-xl font-bold ${getPercentageColor(stat.percentage, stat.total_sessions)}`}>
+                    {stat.total_sessions === 0 ? 'N/A' : `${Math.round(stat.percentage)}%`}
                   </span>
                 </div>
                 
                 <div className="w-full bg-zinc-800 h-2 rounded-full overflow-hidden mb-3">
                   <div 
-                    className={`h-full rounded-full ${getPercentageBg(stat.percentage)} transition-all duration-1000 ease-out`}
-                    style={{ width: `${Math.max(5, stat.percentage)}%` }}
+                    className={`h-full rounded-full ${getPercentageBg(stat.percentage, stat.total_sessions)} transition-all duration-1000 ease-out`}
+                    style={{ width: `${stat.total_sessions === 0 ? 0 : Math.max(5, stat.percentage)}%` }}
                   />
                 </div>
                 
@@ -229,8 +231,8 @@ export default function StudentDashboard() {
             </div>
             <div className="text-right">
               <p className="text-sm text-zinc-400">Attendance</p>
-              <p className={`text-xl font-bold ${getPercentageColor(selectedSubject?.percentage || 0)}`}>
-                {Math.round(selectedSubject?.percentage || 0)}%
+              <p className={`text-xl font-bold ${getPercentageColor(selectedSubject?.percentage || 0, selectedSubject?.total_sessions || 0)}`}>
+                {selectedSubject?.total_sessions === 0 ? 'N/A' : `${Math.round(selectedSubject?.percentage || 0)}%`}
               </p>
             </div>
           </div>

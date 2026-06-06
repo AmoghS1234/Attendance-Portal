@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { BookOpen, Download, ChevronDown, Loader2 } from 'lucide-react'
+import { BookOpen, Download, ChevronDown, Loader2, Pencil, PencilOff } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { exportAttendanceExcel } from '../lib/excel'
 import { useAuth } from '../contexts/AuthContext'
@@ -25,6 +25,7 @@ export default function AttendanceBook() {
   const [matrix, setMatrix] = useState<AttendanceMatrix | null>(null)
   const [loading, setLoading] = useState(true)
   const [matrixLoading, setMatrixLoading] = useState(false)
+  const [editMode, setEditMode] = useState(false)
   const [toggling, setToggling] = useState<string | null>(null) // "sessionId-usn" being toggled
 
   useEffect(() => {
@@ -114,14 +115,17 @@ export default function AttendanceBook() {
 
     if (isPresent) {
       // Remove attendance
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('attendance')
         .delete()
         .eq('session_id', sessionId)
         .eq('usn', usn)
+        .select()
 
       if (error) {
         alert(error.message)
+      } else if (!data || data.length === 0) {
+        alert("Action blocked: Could not update the database.\n\nPlease run the updated RLS policy in Supabase SQL editor.")
       } else {
         // Update local state
         setMatrix(prev => {
@@ -135,12 +139,15 @@ export default function AttendanceBook() {
       }
     } else {
       // Add attendance
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('attendance')
         .insert({ session_id: sessionId, usn })
+        .select()
 
       if (error) {
         alert(error.message)
+      } else if (!data || data.length === 0) {
+        alert("Action blocked: Could not update the database.\n\nPlease run the updated RLS policy in Supabase SQL editor.")
       } else {
         setMatrix(prev => {
           if (!prev) return prev
@@ -242,6 +249,17 @@ export default function AttendanceBook() {
             </div>
 
             <button
+              onClick={() => setEditMode(!editMode)}
+              className={`flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-lg transition-colors shrink-0 border ${
+                editMode 
+                  ? 'bg-indigo-500/10 text-indigo-400 border-indigo-500/30 hover:bg-indigo-500/20' 
+                  : 'bg-zinc-800 text-zinc-300 border-zinc-700 hover:bg-zinc-700'
+              }`}
+            >
+              {editMode ? <PencilOff className="w-4 h-4" /> : <Pencil className="w-4 h-4" />}
+              {editMode ? 'Exit Edit Mode' : 'Edit Mode'}
+            </button>
+            <button
               onClick={handleExport}
               disabled={!matrix || matrix.sessions.length === 0}
               className="flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-lg transition-colors shrink-0"
@@ -268,9 +286,10 @@ export default function AttendanceBook() {
       ) : (
         <div className="bg-zinc-900 border border-zinc-800/50 rounded-2xl overflow-hidden flex flex-col">
           {/* Click hint */}
-          {user?.role !== 'admin' && (
-            <div className="px-4 py-2 bg-indigo-500/5 border-b border-zinc-800/50 text-xs text-indigo-300/60">
-              💡 Click on any cell to toggle attendance
+          {user?.role !== 'admin' && editMode && (
+            <div className="px-4 py-2 bg-indigo-500/10 border-b border-indigo-500/20 text-xs text-indigo-300 font-medium flex items-center justify-center gap-2">
+              <Pencil className="w-3.5 h-3.5" />
+              Edit Mode Active: Click any cell to toggle attendance
             </div>
           )}
           <div className="max-h-[70vh] overflow-auto relative">
@@ -326,13 +345,16 @@ export default function AttendanceBook() {
                           <td key={sess.id} className="text-center px-0 py-0">
                             <button
                               onClick={() => toggleAttendance(sess.id, student.usn)}
-                              disabled={isToggling}
-                              className={`w-full py-2 px-1 transition-all text-sm font-bold hover:bg-zinc-700/40 disabled:opacity-50 ${
-                                present
-                                  ? 'text-emerald-400 hover:text-red-400'
-                                  : 'text-zinc-700 hover:text-emerald-400'
+                              disabled={!editMode || isToggling}
+                              className={`w-full py-2 px-1 transition-all text-sm font-bold disabled:opacity-80 ${
+                                !editMode 
+                                  ? (present ? 'text-emerald-400/80 cursor-default' : 'text-zinc-600 cursor-default')
+                                  : (present
+                                      ? 'text-emerald-400 hover:bg-zinc-700/40 hover:text-red-400 cursor-pointer'
+                                      : 'text-zinc-700 hover:bg-zinc-700/40 hover:text-emerald-400 cursor-pointer'
+                                    )
                               }`}
-                              title={present ? `Mark ${student.usn} absent` : `Mark ${student.usn} present`}
+                              title={!editMode ? undefined : (present ? `Mark ${student.usn} absent` : `Mark ${student.usn} present`)}
                             >
                               {isToggling ? '·' : present ? 'P' : 'A'}
                             </button>

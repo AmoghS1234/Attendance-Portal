@@ -88,13 +88,15 @@ export default function Dashboard() {
             />
           </>
         )}
-        <StatCard 
-          icon={GraduationCap} 
-          label={user?.role === 'admin' ? "Total Students" : "My Students"} 
-          value={stats.students} 
-          bgClass="bg-emerald-500/20" 
-          colorClass="text-emerald-400" 
-        />
+        {user?.role === 'admin' && (
+          <StatCard 
+            icon={GraduationCap} 
+            label="Total Students" 
+            value={stats.students} 
+            bgClass="bg-emerald-500/20" 
+            colorClass="text-emerald-400" 
+          />
+        )}
         <StatCard 
           icon={Layers} 
           label={user?.role === 'admin' ? "Total Subjects" : "My Subjects"}

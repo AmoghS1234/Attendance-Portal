@@ -32,7 +32,6 @@ export default function Layout() {
     { path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { path: '/attendance-book', label: 'Attendance Book', icon: BookOpen },
     { path: '/subjects', label: 'My Subjects', icon: BookOpen },
-    { path: '/students', label: 'My Students', icon: GraduationCap },
     { path: '/rfid', label: 'RFID Tags', icon: Tag },
     { path: '/sessions', label: 'My Sessions', icon: Clock },
   ]

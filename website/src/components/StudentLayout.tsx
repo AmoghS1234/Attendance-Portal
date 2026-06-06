@@ -1,6 +1,7 @@
 import { Outlet, useNavigate } from 'react-router-dom'
 import { Activity, LogOut } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
+import { ThemeToggle } from './ThemeToggle'
 
 export default function StudentLayout() {
   const { user, logout } = useAuth()
@@ -17,24 +18,25 @@ export default function StudentLayout() {
   }
 
   return (
-    <div className="min-h-dvh flex flex-col relative">
+    <div className="min-h-dvh bg-background flex flex-col relative">
       {/* Top Navigation */}
-      <header className="bg-black/40 border-b border-white/5 backdrop-blur-xl sticky top-0 z-20">
+      <header className="bg-card/80 border-b border-border backdrop-blur-xl sticky top-0 z-20">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-indigo-500 flex items-center justify-center">
-              <Activity className="w-5 h-5 text-white" />
+            <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center">
+              <Activity className="w-5 h-5 text-primary-foreground" />
             </div>
-            <span className="font-bold text-white tracking-tight">Attendance Portal</span>
+            <span className="font-bold text-foreground tracking-tight">Attendance Portal</span>
           </div>
           <div className="flex items-center gap-4">
             <div className="text-right hidden sm:block">
-              <p className="text-sm font-medium text-white">{user.name}</p>
-              <p className="text-xs text-zinc-500">{user.id} · {user.class_name || 'Unassigned'}</p>
+              <p className="text-sm font-medium text-foreground">{user.name}</p>
+              <p className="text-xs text-muted-foreground">{user.id} · {user.class_name || 'Unassigned'}</p>
             </div>
+            <ThemeToggle />
             <button
               onClick={handleLogout}
-              className="p-2 text-zinc-400 hover:text-red-400 hover:bg-red-400/10 rounded-lg transition-colors"
+              className="p-2 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-lg transition-colors"
               title="Logout"
             >
               <LogOut className="w-5 h-5" />

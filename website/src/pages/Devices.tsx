@@ -62,13 +62,13 @@ export default function Devices() {
 
   const columns: Column<any>[] = [
     { header: 'USN', accessor: (d) => <span className="font-mono text-indigo-300 font-medium">{d.usn}</span> },
-    { header: 'Student Name', accessor: (d) => <span className="text-white">{d.students?.name || '—'}</span> },
-    { header: 'MAC Address', accessor: (d) => <span className="font-mono text-zinc-400">{d.mac_address}</span> },
-    { header: 'Registered', accessor: (d) => <span className="text-zinc-400">{new Date(d.registered_at).toLocaleDateString()}</span> },
+    { header: 'Student Name', accessor: (d) => <span className="text-foreground">{d.students?.name || '—'}</span> },
+    { header: 'MAC Address', accessor: (d) => <span className="font-mono text-muted-foreground">{d.mac_address}</span> },
+    { header: 'Registered', accessor: (d) => <span className="text-muted-foreground">{new Date(d.registered_at).toLocaleDateString()}</span> },
     { 
       header: '', 
       accessor: (d) => (
-        <button onClick={() => deleteDevice(d.usn)} className="text-zinc-500 hover:text-red-400 transition-colors p-1 rounded hover:bg-red-500/10 float-right">
+        <button onClick={() => deleteDevice(d.usn)} className="text-muted-foreground hover:text-red-400 transition-colors p-1 rounded hover:bg-red-500/10 float-right">
           <Trash2 className="w-4 h-4" />
         </button>
       ) 
@@ -85,55 +85,55 @@ export default function Devices() {
     <div className="space-y-6 page-enter">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-white tracking-tight">Devices</h1>
-          <p className="text-zinc-400 mt-1">Manage MAC address bindings for anti-proxy enforcement</p>
+          <h1 className="text-2xl font-bold text-foreground tracking-tight">Devices</h1>
+          <p className="text-muted-foreground mt-1">Manage MAC address bindings for anti-proxy enforcement</p>
         </div>
         <button
           onClick={() => { setShowModal(true); setModalError(null); }}
-          className="flex items-center gap-2 px-4 py-2 bg-indigo-500 hover:bg-indigo-600 text-white text-sm font-semibold rounded-lg transition-colors shrink-0"
+          className="flex items-center gap-2 px-4 py-2 bg-indigo-500 hover:bg-indigo-600 text-foreground text-sm font-semibold rounded-lg transition-colors shrink-0"
         >
           <Plus className="w-4 h-4" /> Register Device
         </button>
       </div>
 
       <div className="relative max-w-md">
-        <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+        <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
         <input
           type="text"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="Search devices..."
-          className="w-full pl-9 pr-3 py-2 bg-zinc-900 border border-zinc-800/50 backdrop-blur-md rounded-lg text-zinc-200 placeholder-zinc-500 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
+          className="w-full pl-9 pr-3 py-2 bg-card border border-border backdrop-blur-md rounded-lg text-foreground placeholder-zinc-500 text-sm focus:ring-2 focus:ring-primary focus:border-primary transition-colors"
         />
       </div>
 
-      <div className="bg-zinc-900 border border-zinc-800/50 backdrop-blur-md rounded-2xl overflow-hidden">
+      <div className="bg-card border border-border backdrop-blur-md rounded-2xl overflow-hidden">
         <DataTable data={filteredDevices} columns={columns} keyExtractor={(d) => d.usn} emptyMessage="No devices registered" />
       </div>
 
       <Modal
         isOpen={showModal}
         onClose={() => setShowModal(false)}
-        title={<div className="flex items-center gap-2"><Smartphone className="w-5 h-5 text-indigo-400" /> Register Device</div>}
+        title={<div className="flex items-center gap-2"><Smartphone className="w-5 h-5 text-primary" /> Register Device</div>}
         error={modalError}
       >
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-zinc-300 mb-1">Student USN</label>
+            <label className="block text-sm font-medium text-muted-foreground mb-1">Student USN</label>
             <div className="relative">
-              <select className="w-full px-3 py-2.5 bg-black border border-zinc-800 rounded-lg text-zinc-200 focus:ring-2 focus:ring-indigo-500 appearance-none pr-8" value={newDevice.usn} onChange={(e) => setNewDevice({ ...newDevice, usn: e.target.value })}>
+              <select className="w-full px-3 py-2.5 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary appearance-none pr-8" value={newDevice.usn} onChange={(e) => setNewDevice({ ...newDevice, usn: e.target.value })}>
                 <option value="">— Select Student —</option>
                 {students.map((s) => <option key={s.usn} value={s.usn}>{s.usn} — {s.name}</option>)}
               </select>
-              <ChevronDown className="w-4 h-4 text-zinc-500 absolute right-3 top-3 pointer-events-none" />
+              <ChevronDown className="w-4 h-4 text-muted-foreground absolute right-3 top-3 pointer-events-none" />
             </div>
           </div>
           <div>
-            <label className="block text-sm font-medium text-zinc-300 mb-1">MAC Address</label>
-            <input className="w-full px-3 py-2.5 bg-black border border-zinc-800 rounded-lg text-zinc-200 focus:ring-2 focus:ring-indigo-500 font-mono lowercase" placeholder="aa:bb:cc:dd:ee:ff" value={newDevice.mac_address} onChange={(e) => setNewDevice({ ...newDevice, mac_address: e.target.value })} />
+            <label className="block text-sm font-medium text-muted-foreground mb-1">MAC Address</label>
+            <input className="w-full px-3 py-2.5 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary font-mono lowercase" placeholder="aa:bb:cc:dd:ee:ff" value={newDevice.mac_address} onChange={(e) => setNewDevice({ ...newDevice, mac_address: e.target.value })} />
           </div>
           <button onClick={registerDevice} disabled={modalLoading || !newDevice.usn || !newDevice.mac_address}
-            className="w-full py-2.5 bg-indigo-500 hover:bg-indigo-600 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold rounded-lg transition-colors mt-6">
+            className="w-full py-2.5 bg-indigo-500 hover:bg-indigo-600 disabled:opacity-50 disabled:cursor-not-allowed text-foreground font-semibold rounded-lg transition-colors mt-6">
             {modalLoading ? 'Registering...' : 'Register Device'}
           </button>
         </div>

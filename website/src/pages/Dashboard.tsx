@@ -84,9 +84,9 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6 page-enter">
-      <div className="bg-gradient-to-r from-indigo-900/40 to-zinc-900 border border-indigo-500/10 p-6 rounded-2xl">
-        <h1 className="text-2xl font-bold text-white tracking-tight">Dashboard</h1>
-        <p className="text-indigo-200 mt-1">Welcome back, {user?.name}</p>
+      <div className="bg-card border border-border p-6 rounded-2xl shadow-sm">
+        <h1 className="text-2xl font-bold text-foreground tracking-tight">Dashboard</h1>
+        <p className="text-muted-foreground mt-1">Welcome back, {user?.name}</p>
       </div>
 
       <div className={`grid grid-cols-1 md:grid-cols-2 ${user?.role === 'admin' ? 'lg:grid-cols-3' : 'lg:grid-cols-2'} gap-4`}>
@@ -96,36 +96,36 @@ export default function Dashboard() {
               icon={Users} 
               label="Total Teachers" 
               value={stats.teachers} 
-              bgClass="bg-indigo-500/20" 
-              colorClass="text-indigo-400" 
+              bgClass="bg-primary/10" 
+              colorClass="text-primary" 
             />
             <StatCard 
               icon={Smartphone} 
               label="Registered Devices" 
               value={stats.devices} 
-              bgClass="bg-amber-500/20" 
-              colorClass="text-amber-400" 
+              bgClass="bg-amber-500/10" 
+              colorClass="text-amber-500" 
             />
             <StatCard 
               icon={GraduationCap} 
               label="Total Students" 
               value={stats.students} 
-              bgClass="bg-emerald-500/20" 
-              colorClass="text-emerald-400" 
+              bgClass="bg-emerald-500/10" 
+              colorClass="text-emerald-500" 
             />
             <StatCard 
               icon={Layers} 
               label="Total Subjects"
               value={stats.subjects} 
-              bgClass="bg-blue-500/20" 
-              colorClass="text-blue-400" 
+              bgClass="bg-blue-500/10" 
+              colorClass="text-blue-500" 
             />
             <StatCard 
               icon={Clock} 
               label="Total Sessions" 
               value={stats.sessions} 
-              bgClass="bg-purple-500/20" 
-              colorClass="text-purple-400" 
+              bgClass="bg-purple-500/10" 
+              colorClass="text-purple-500" 
             />
           </>
         )}
@@ -136,52 +136,52 @@ export default function Dashboard() {
               icon={Plus} 
               label="Quick Action" 
               value="New Manual Session" 
-              bgClass="bg-gradient-to-r from-violet-500/20 to-fuchsia-500/20" 
-              colorClass="text-fuchsia-400 border-fuchsia-500/50" 
+              bgClass="bg-primary/10" 
+              colorClass="text-primary border-primary/20" 
               onClick={() => setIsModalOpen(true)}
             />
             <StatCard 
               icon={BookOpen} 
               label="View records" 
               value="Attendance Book" 
-              bgClass="bg-blue-500/20" 
-              colorClass="text-blue-400" 
+              bgClass="bg-blue-500/10" 
+              colorClass="text-blue-500" 
               onClick={() => navigate('/attendance-book')}
             />
             <StatCard 
               icon={Layers} 
               label="Manage" 
               value="My Subjects" 
-              bgClass="bg-indigo-500/20" 
-              colorClass="text-indigo-400" 
+              bgClass="bg-primary/10" 
+              colorClass="text-primary" 
               onClick={() => navigate('/subjects')}
             />
             <StatCard 
               icon={Tag} 
               label="View" 
               value="RFID Tags" 
-              bgClass="bg-amber-500/20" 
-              colorClass="text-amber-400" 
+              bgClass="bg-amber-500/10" 
+              colorClass="text-amber-500" 
               onClick={() => navigate('/rfid')}
             />
             <StatCard 
               icon={Clock} 
               label="Manage" 
               value="My Sessions" 
-              bgClass="bg-purple-500/20" 
-              colorClass="text-purple-400" 
+              bgClass="bg-purple-500/10" 
+              colorClass="text-purple-500" 
               onClick={() => navigate('/sessions')}
             />
           </>
         )}
       </div>
 
-      <div className="bg-zinc-900 border border-zinc-800/50 backdrop-blur-md p-6 rounded-2xl hover:border-zinc-700 transition-colors">
-        <h2 className="text-lg font-bold text-white mb-2 flex items-center gap-2">
-          <AlertCircle className="w-5 h-5 text-indigo-400" />
+      <div className="bg-card border border-border p-6 rounded-2xl shadow-sm hover:border-primary/50 transition-colors">
+        <h2 className="text-lg font-bold text-foreground mb-2 flex items-center gap-2">
+          <AlertCircle className="w-5 h-5 text-primary" />
           System Status
         </h2>
-        <p className="text-zinc-400 text-sm">
+        <p className="text-muted-foreground text-sm">
           The Attendance Portal backend is fully operational. All data is automatically synchronized with connected Raspberry Pi appliances.
         </p>
       </div>
@@ -196,13 +196,13 @@ export default function Dashboard() {
           )}
           
           <div>
-            <label className="block text-sm font-medium text-zinc-300 mb-1.5">
+            <label className="block text-sm font-medium text-foreground mb-1.5">
               Select Subject
             </label>
             <select
               value={selectedSubjectId}
               onChange={(e) => setSelectedSubjectId(e.target.value)}
-              className="block w-full px-3 py-2.5 bg-black/50 border border-white/10 backdrop-blur-xl rounded-lg text-white focus:ring-2 focus:ring-fuchsia-500 focus:border-fuchsia-500 sm:text-sm"
+              className="block w-full px-3 py-2.5 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary focus:border-primary sm:text-sm"
             >
               {subjects.map(sub => (
                 <option key={sub.id} value={sub.id}>
@@ -215,14 +215,14 @@ export default function Dashboard() {
           <div className="pt-4 flex gap-3">
             <button
               onClick={() => setIsModalOpen(false)}
-              className="flex-1 px-4 py-2 bg-white/5 hover:bg-white/10 text-white text-sm font-medium rounded-lg transition-colors border border-white/5"
+              className="flex-1 px-4 py-2 bg-secondary hover:bg-secondary/80 text-secondary-foreground text-sm font-medium rounded-lg transition-colors border border-border"
             >
               Cancel
             </button>
             <button
               onClick={startSession}
               disabled={modalLoading || !selectedSubjectId}
-              className="flex-1 px-4 py-2 bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:from-violet-500 hover:to-fuchsia-500 text-white text-sm font-medium rounded-lg transition-all flex justify-center items-center gap-2 disabled:opacity-50"
+              className="flex-1 px-4 py-2 bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-medium rounded-lg transition-all flex justify-center items-center gap-2 disabled:opacity-50 shadow-sm"
             >
               {modalLoading && <Loader2 className="w-4 h-4 animate-spin" />}
               Start Now

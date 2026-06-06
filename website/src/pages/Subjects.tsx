@@ -74,14 +74,14 @@ export default function Subjects() {
   )
 
   const columns: Column<any>[] = [
-    { header: 'Subject Code', accessor: (s) => <span className="font-semibold text-indigo-400">{s.code}</span> },
-    { header: 'Subject Name', accessor: (s) => <span className="font-medium text-white">{s.name}</span> },
+    { header: 'Subject Code', accessor: (s) => <span className="font-semibold text-primary">{s.code}</span> },
+    { header: 'Subject Name', accessor: (s) => <span className="font-medium text-foreground">{s.name}</span> },
     { header: 'Class', accessor: (s) => s.classes?.name || '—' },
     { header: 'Teacher', accessor: (s) => s.users?.name || '—' },
     { 
       header: '', 
       accessor: (s) => user?.role === 'admin' ? (
-        <button onClick={() => deleteSubject(s.id)} className="text-zinc-500 hover:text-red-400 transition-colors p-1 rounded hover:bg-red-500/10 float-right">
+        <button onClick={() => deleteSubject(s.id)} className="text-muted-foreground hover:text-red-400 transition-colors p-1 rounded hover:bg-red-500/10 float-right">
           <Trash2 className="w-4 h-4" />
         </button>
       ) : null
@@ -98,13 +98,13 @@ export default function Subjects() {
     <div className="space-y-6 page-enter">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-white tracking-tight">Subjects</h1>
-          <p className="text-zinc-400 mt-1">Manage subjects and assign them to teachers and classes</p>
+          <h1 className="text-2xl font-bold text-foreground tracking-tight">Subjects</h1>
+          <p className="text-muted-foreground mt-1">Manage subjects and assign them to teachers and classes</p>
         </div>
         {user?.role === 'admin' && (
           <button
             onClick={() => { setShowModal(true); setModalError(null); }}
-            className="flex items-center gap-2 px-4 py-2 bg-indigo-500 hover:bg-indigo-600 text-white text-sm font-semibold rounded-lg transition-colors shrink-0"
+            className="flex items-center gap-2 px-4 py-2 bg-indigo-500 hover:bg-indigo-600 text-foreground text-sm font-semibold rounded-lg transition-colors shrink-0"
           >
             <Plus className="w-4 h-4" /> Add Subject
           </button>
@@ -112,57 +112,57 @@ export default function Subjects() {
       </div>
 
       <div className="relative max-w-md">
-        <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+        <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
         <input
           type="text"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="Search subjects..."
-          className="w-full pl-9 pr-3 py-2 bg-zinc-900 border border-zinc-800/50 backdrop-blur-md rounded-lg text-zinc-200 placeholder-zinc-500 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
+          className="w-full pl-9 pr-3 py-2 bg-card border border-border backdrop-blur-md rounded-lg text-foreground placeholder-zinc-500 text-sm focus:ring-2 focus:ring-primary focus:border-primary transition-colors"
         />
       </div>
 
-      <div className="bg-zinc-900 border border-zinc-800/50 backdrop-blur-md rounded-2xl overflow-hidden">
+      <div className="bg-card border border-border backdrop-blur-md rounded-2xl overflow-hidden">
         <DataTable data={filteredSubjects} columns={columns} keyExtractor={(s) => s.id} emptyMessage="No subjects found" />
       </div>
 
       <Modal
         isOpen={showModal}
         onClose={() => setShowModal(false)}
-        title={<div className="flex items-center gap-2"><BookOpen className="w-5 h-5 text-indigo-400" /> Create Subject</div>}
+        title={<div className="flex items-center gap-2"><BookOpen className="w-5 h-5 text-primary" /> Create Subject</div>}
         error={modalError}
       >
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-zinc-300 mb-1">Subject Code</label>
-            <input className="w-full px-3 py-2.5 bg-black border border-zinc-800 rounded-lg text-zinc-200 focus:ring-2 focus:ring-indigo-500 uppercase" placeholder="CS101" maxLength={8} value={newSubject.code} onChange={(e) => setNewSubject({ ...newSubject, code: e.target.value.toUpperCase() })} />
+            <label className="block text-sm font-medium text-muted-foreground mb-1">Subject Code</label>
+            <input className="w-full px-3 py-2.5 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary uppercase" placeholder="CS101" maxLength={8} value={newSubject.code} onChange={(e) => setNewSubject({ ...newSubject, code: e.target.value.toUpperCase() })} />
           </div>
           <div>
-            <label className="block text-sm font-medium text-zinc-300 mb-1">Subject Name</label>
-            <input className="w-full px-3 py-2.5 bg-black border border-zinc-800 rounded-lg text-zinc-200 focus:ring-2 focus:ring-indigo-500" placeholder="Operating Systems" value={newSubject.name} onChange={(e) => setNewSubject({ ...newSubject, name: e.target.value })} />
+            <label className="block text-sm font-medium text-muted-foreground mb-1">Subject Name</label>
+            <input className="w-full px-3 py-2.5 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary" placeholder="Operating Systems" value={newSubject.name} onChange={(e) => setNewSubject({ ...newSubject, name: e.target.value })} />
           </div>
           <div>
-            <label className="block text-sm font-medium text-zinc-300 mb-1">Assign Class</label>
+            <label className="block text-sm font-medium text-muted-foreground mb-1">Assign Class</label>
             <div className="relative">
-              <select className="w-full px-3 py-2.5 bg-black border border-zinc-800 rounded-lg text-zinc-200 focus:ring-2 focus:ring-indigo-500 appearance-none pr-8" value={newSubject.class_id} onChange={(e) => setNewSubject({ ...newSubject, class_id: e.target.value })}>
+              <select className="w-full px-3 py-2.5 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary appearance-none pr-8" value={newSubject.class_id} onChange={(e) => setNewSubject({ ...newSubject, class_id: e.target.value })}>
                 <option value="">— Select Class —</option>
                 {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
-              <ChevronDown className="w-4 h-4 text-zinc-500 absolute right-3 top-3 pointer-events-none" />
+              <ChevronDown className="w-4 h-4 text-muted-foreground absolute right-3 top-3 pointer-events-none" />
             </div>
           </div>
           <div>
-            <label className="block text-sm font-medium text-zinc-300 mb-1">Assign Teacher</label>
+            <label className="block text-sm font-medium text-muted-foreground mb-1">Assign Teacher</label>
             <div className="relative">
-              <select className="w-full px-3 py-2.5 bg-black border border-zinc-800 rounded-lg text-zinc-200 focus:ring-2 focus:ring-indigo-500 appearance-none pr-8" value={newSubject.teacher_id} onChange={(e) => setNewSubject({ ...newSubject, teacher_id: e.target.value })}>
+              <select className="w-full px-3 py-2.5 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary appearance-none pr-8" value={newSubject.teacher_id} onChange={(e) => setNewSubject({ ...newSubject, teacher_id: e.target.value })}>
                 <option value="">— Select Teacher —</option>
                 {teachers.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
               </select>
-              <ChevronDown className="w-4 h-4 text-zinc-500 absolute right-3 top-3 pointer-events-none" />
+              <ChevronDown className="w-4 h-4 text-muted-foreground absolute right-3 top-3 pointer-events-none" />
             </div>
           </div>
           <button onClick={createSubject} disabled={modalLoading || !newSubject.name || !newSubject.code || !newSubject.class_id || !newSubject.teacher_id}
-            className="w-full py-2.5 bg-indigo-500 hover:bg-indigo-600 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold rounded-lg transition-colors mt-6">
+            className="w-full py-2.5 bg-indigo-500 hover:bg-indigo-600 disabled:opacity-50 disabled:cursor-not-allowed text-foreground font-semibold rounded-lg transition-colors mt-6">
             {modalLoading ? 'Creating...' : 'Create Subject'}
           </button>
         </div>

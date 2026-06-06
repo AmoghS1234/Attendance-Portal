@@ -16,7 +16,7 @@ interface DataTableProps<T> {
 export default function DataTable<T>({ data, columns, emptyMessage = 'No records found', keyExtractor }: DataTableProps<T>) {
   if (data.length === 0) {
     return (
-      <div className="p-12 text-center text-zinc-400">
+      <div className="p-12 text-center text-muted-foreground">
         <p className="text-sm">{emptyMessage}</p>
       </div>
     )
@@ -25,8 +25,8 @@ export default function DataTable<T>({ data, columns, emptyMessage = 'No records
   return (
     <div>
       <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm text-zinc-300 whitespace-nowrap">
-          <thead className="bg-white/5 text-xs uppercase text-zinc-400 font-semibold border-b border-white/10 backdrop-blur-md">
+        <table className="w-full text-left text-sm text-foreground whitespace-nowrap bg-card border border-border rounded-xl overflow-hidden shadow-sm">
+          <thead className="bg-secondary/50 text-xs uppercase text-muted-foreground font-semibold border-b border-border backdrop-blur-md">
             <tr>
               {columns.map((col, i) => (
                 <th key={i} className={`px-6 py-4 ${col.className || ''}`}>
@@ -37,7 +37,7 @@ export default function DataTable<T>({ data, columns, emptyMessage = 'No records
           </thead>
           <tbody>
             {data.map((item) => (
-              <tr key={keyExtractor(item)} className="border-b border-white/5 hover:bg-white/5 transition-colors">
+              <tr key={keyExtractor(item)} className="border-b border-border hover:bg-muted/50 transition-colors">
                 {columns.map((col, i) => (
                   <td key={i} className={`px-6 py-4 ${col.className || ''}`}>
                     {col.accessor(item)}
@@ -48,7 +48,7 @@ export default function DataTable<T>({ data, columns, emptyMessage = 'No records
           </tbody>
         </table>
       </div>
-      <div className="px-6 py-3 border-t border-white/5 text-xs text-zinc-500 bg-white/5 backdrop-blur-md">
+      <div className="px-6 py-3 border border-t-0 border-border rounded-b-xl text-xs text-muted-foreground bg-secondary/20 backdrop-blur-md">
         {data.length} {data.length === 1 ? 'record' : 'records'}
       </div>
     </div>

@@ -79,14 +79,14 @@ export default function StudentDashboard() {
   }
 
   const getPercentageColor = (pct: number, total: number) => {
-    if (total === 0) return 'text-zinc-500'
+    if (total === 0) return 'text-muted-foreground'
     if (pct >= 75) return 'text-emerald-400'
     if (pct >= 60) return 'text-amber-400'
     return 'text-red-400'
   }
 
   const getPercentageBg = (pct: number, total: number) => {
-    if (total === 0) return 'bg-zinc-700'
+    if (total === 0) return 'bg-muted'
     if (pct >= 75) return 'bg-emerald-500'
     if (pct >= 60) return 'bg-amber-500'
     return 'bg-red-500'
@@ -104,25 +104,25 @@ export default function StudentDashboard() {
     <>
       <div className="space-y-8 page-enter">
       <div className="mb-8">
-        <h1 className="text-3xl font-bold text-white tracking-tight">
+        <h1 className="text-3xl font-bold text-foreground tracking-tight">
           Welcome back, {user?.name?.split(' ')[0]}
         </h1>
-        <p className="text-zinc-400 mt-2 text-lg">
+        <p className="text-muted-foreground mt-2 text-lg">
           Here is your subject breakdown and recent class activity.
         </p>
       </div>
 
       {/* Per-Subject Grid */}
       <div>
-        <h2 className="text-xl font-bold text-white mb-6 flex items-center gap-2">
-          <BookOpen className="w-5 h-5 text-indigo-400" />
+        <h2 className="text-xl font-bold text-foreground mb-6 flex items-center gap-2">
+          <BookOpen className="w-5 h-5 text-primary" />
           Subject Breakdown
         </h2>
         
         {stats.length === 0 ? (
-          <div className="bg-zinc-900 border border-zinc-800/50 backdrop-blur-md rounded-2xl p-12 text-center">
-            <BookOpen className="w-10 h-10 text-zinc-700 mx-auto mb-4" />
-            <p className="text-zinc-400 font-medium">No subjects assigned yet.</p>
+          <div className="bg-card border border-border backdrop-blur-md rounded-2xl p-12 text-center shadow-sm">
+            <BookOpen className="w-10 h-10 text-muted-foreground mx-auto mb-4" />
+            <p className="text-muted-foreground font-medium">No subjects assigned yet.</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -130,14 +130,14 @@ export default function StudentDashboard() {
               <div 
                 key={stat.subject_id} 
                 onClick={() => handleSubjectClick(stat)}
-                className="bg-zinc-900 border border-zinc-800/50 backdrop-blur-md rounded-2xl p-6 hover:border-zinc-700 transition-colors cursor-pointer group"
+                className="bg-card border border-border backdrop-blur-md rounded-2xl p-6 hover:border-primary/50 transition-colors cursor-pointer group shadow-sm"
               >
                 <div className="flex justify-between items-start mb-4">
                   <div>
-                    <span className="text-xs font-bold tracking-wider text-indigo-400 uppercase bg-indigo-500/10 px-2 py-1 rounded border border-indigo-500/20">
+                    <span className="text-xs font-bold tracking-wider text-primary uppercase bg-primary/10 px-2 py-1 rounded border border-primary/20">
                       {stat.subject_code}
                     </span>
-                    <h3 className="text-white font-semibold mt-3 line-clamp-1" title={stat.subject_name}>
+                    <h3 className="text-foreground font-semibold mt-3 line-clamp-1" title={stat.subject_name}>
                       {stat.subject_name}
                     </h3>
                   </div>
@@ -146,14 +146,14 @@ export default function StudentDashboard() {
                   </span>
                 </div>
                 
-                <div className="w-full bg-zinc-800 h-2 rounded-full overflow-hidden mb-3">
+                <div className="w-full bg-secondary h-2 rounded-full overflow-hidden mb-3">
                   <div 
                     className={`h-full rounded-full ${getPercentageBg(stat.percentage, stat.total_sessions)} transition-all duration-1000 ease-out`}
                     style={{ width: `${stat.total_sessions === 0 ? 0 : Math.max(5, stat.percentage)}%` }}
                   />
                 </div>
                 
-                <div className="flex justify-between items-center text-sm text-zinc-400">
+                <div className="flex justify-between items-center text-sm text-muted-foreground">
                   <span>{stat.sessions_present} attended</span>
                   <span>{stat.total_sessions} total</span>
                 </div>
@@ -165,29 +165,29 @@ export default function StudentDashboard() {
 
       {/* Recent Activity */}
       <div>
-        <h2 className="text-xl font-bold text-white mb-6 flex items-center gap-2">
-          <Clock className="w-5 h-5 text-indigo-400" />
+        <h2 className="text-xl font-bold text-foreground mb-6 flex items-center gap-2">
+          <Clock className="w-5 h-5 text-primary" />
           Recent Classes
         </h2>
         
         {activity.length === 0 ? (
-          <div className="bg-zinc-900 border border-zinc-800/50 backdrop-blur-md rounded-2xl p-8 text-center">
-            <p className="text-zinc-400">No recent classes recorded.</p>
+          <div className="bg-card border border-border backdrop-blur-md rounded-2xl p-8 text-center shadow-sm">
+            <p className="text-muted-foreground">No recent classes recorded.</p>
           </div>
         ) : (
-          <div className="bg-zinc-900 border border-zinc-800/50 backdrop-blur-md rounded-2xl overflow-hidden">
-            <div className="divide-y divide-zinc-800/50">
+          <div className="bg-card border border-border backdrop-blur-md rounded-2xl overflow-hidden shadow-sm">
+            <div className="divide-y divide-border">
               {activity.map((act) => (
-                <div key={act.session_id} className="p-4 sm:px-6 flex items-center justify-between hover:bg-zinc-800/30 transition-colors">
+                <div key={act.session_id} className="p-4 sm:px-6 flex items-center justify-between hover:bg-muted/50 transition-colors">
                   <div className="flex items-center gap-4">
                     <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${act.was_present ? 'bg-emerald-500/10 text-emerald-400' : 'bg-red-500/10 text-red-400'}`}>
                       {act.was_present ? <CheckCircle className="w-5 h-5" /> : <XCircle className="w-5 h-5" />}
                     </div>
                     <div>
-                      <p className="text-white font-medium">{act.subject_name}</p>
+                      <p className="text-foreground font-medium">{act.subject_name}</p>
                       <div className="flex items-center gap-2 mt-0.5">
-                        <span className="text-xs font-mono text-indigo-300">{act.subject_code}</span>
-                        <span className="text-zinc-500 text-xs flex items-center gap-1">
+                        <span className="text-xs font-mono text-primary">{act.subject_code}</span>
+                        <span className="text-muted-foreground text-xs flex items-center gap-1">
                           <Calendar className="w-3 h-3" />
                           {new Date(act.session_date).toLocaleDateString('en-IN', { weekday: 'short', month: 'short', day: 'numeric' })}
                         </span>
@@ -214,48 +214,48 @@ export default function StudentDashboard() {
         onClose={() => setSelectedSubject(null)}
         title={
           <div className="flex items-center gap-2">
-            <BookOpen className="w-5 h-5 text-indigo-400" /> 
+            <BookOpen className="w-5 h-5 text-primary" /> 
             {selectedSubject?.subject_name}
           </div>
         }
       >
         <div className="space-y-4">
-          <div className="flex justify-between items-center mb-6 bg-zinc-900 border border-zinc-800 rounded-lg p-4">
+          <div className="flex justify-between items-center mb-6 bg-secondary/50 border border-border rounded-lg p-4">
             <div>
-              <p className="text-sm text-zinc-400">Total Classes</p>
-              <p className="text-xl font-bold text-white">{selectedSubject?.total_sessions}</p>
+              <p className="text-sm text-muted-foreground">Total Classes</p>
+              <p className="text-xl font-bold text-foreground">{selectedSubject?.total_sessions}</p>
             </div>
             <div>
-              <p className="text-sm text-zinc-400">Attended</p>
-              <p className="text-xl font-bold text-white">{selectedSubject?.sessions_present}</p>
+              <p className="text-sm text-muted-foreground">Attended</p>
+              <p className="text-xl font-bold text-foreground">{selectedSubject?.sessions_present}</p>
             </div>
             <div className="text-right">
-              <p className="text-sm text-zinc-400">Attendance</p>
+              <p className="text-sm text-muted-foreground">Attendance</p>
               <p className={`text-xl font-bold ${getPercentageColor(selectedSubject?.percentage || 0, selectedSubject?.total_sessions || 0)}`}>
                 {selectedSubject?.total_sessions === 0 ? 'N/A' : `${Math.round(selectedSubject?.percentage || 0)}%`}
               </p>
             </div>
           </div>
 
-          <h3 className="text-sm font-semibold text-zinc-400 uppercase tracking-wider mb-2">Class History</h3>
+          <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-2">Class History</h3>
           
           {detailsLoading ? (
             <div className="flex justify-center py-8">
-              <Loader2 className="w-6 h-6 animate-spin text-indigo-500" />
+              <Loader2 className="w-6 h-6 animate-spin text-primary" />
             </div>
           ) : subjectDetails.length === 0 ? (
-            <p className="text-center text-zinc-500 py-8">No classes recorded yet.</p>
+            <p className="text-center text-muted-foreground py-8">No classes recorded yet.</p>
           ) : (
             <div className="max-h-[40vh] overflow-y-auto pr-2 space-y-2">
               {subjectDetails.map((detail) => (
-                <div key={detail.session_id} className="flex items-center justify-between p-3 bg-black border border-zinc-800 rounded-lg">
+                <div key={detail.session_id} className="flex items-center justify-between p-3 bg-card border border-border rounded-lg shadow-sm">
                   <div className="flex items-center gap-3">
-                    <Calendar className="w-4 h-4 text-zinc-500" />
+                    <Calendar className="w-4 h-4 text-muted-foreground" />
                     <div>
-                      <p className="text-white text-sm font-medium">
+                      <p className="text-foreground text-sm font-medium">
                         {new Date(detail.session_date).toLocaleDateString('en-IN', { weekday: 'short', month: 'short', day: 'numeric' })}
                       </p>
-                      <p className="text-zinc-500 text-xs mt-0.5">
+                      <p className="text-muted-foreground text-xs mt-0.5">
                         {new Date(detail.session_date).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
                       </p>
                     </div>

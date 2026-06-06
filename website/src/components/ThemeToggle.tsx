@@ -1,0 +1,20 @@
+import { Moon, Sun } from "lucide-react"
+import { useTheme } from "../contexts/ThemeContext"
+
+export function ThemeToggle() {
+  const { theme, setTheme } = useTheme()
+
+  return (
+    <button
+      onClick={() => setTheme(theme === "light" ? "dark" : "light")}
+      className="p-2 text-muted-foreground hover:bg-muted hover:text-foreground rounded-lg transition-colors"
+      title="Toggle theme"
+    >
+      {theme === "light" ? (
+        <Moon className="h-5 w-5" />
+      ) : (
+        <Sun className="h-5 w-5" />
+      )}
+    </button>
+  )
+}

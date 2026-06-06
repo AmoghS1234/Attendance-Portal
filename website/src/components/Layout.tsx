@@ -5,6 +5,7 @@ import {
   Tag, LogOut, Menu, X, LayoutDashboard, Clock, BookOpen 
 } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
+import { ThemeToggle } from './ThemeToggle'
 
 export default function Layout() {
   const { user, logout } = useAuth()
@@ -38,35 +39,41 @@ export default function Layout() {
 
   const links = user?.role === 'admin' ? adminLinks : teacherLinks
 
-  if (!user) return <div className="min-h-screen bg-black flex items-center justify-center"><div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-indigo-500"></div></div>
+  if (!user) return <div className="min-h-dvh flex items-center justify-center"><div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary"></div></div>
 
   return (
     <div className="min-h-dvh flex flex-col md:flex-row relative">
       
       {/* Mobile Header */}
-      <div className="md:hidden flex items-center justify-between p-4 bg-black/40 backdrop-blur-xl border-b border-white/5 sticky top-0 z-30">
+      <div className="md:hidden flex items-center justify-between p-4 bg-card/80 backdrop-blur-xl border-b border-border sticky top-0 z-30">
         <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-indigo-500 flex items-center justify-center">
-            <Activity className="w-5 h-5 text-white" />
+          <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center">
+            <Activity className="w-5 h-5 text-primary-foreground" />
           </div>
-          <span className="font-bold text-white">Attendance Portal</span>
+          <span className="font-bold text-foreground">Attendance Portal</span>
         </div>
-        <button onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} className="text-zinc-400 p-2">
-          {isMobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-        </button>
+        <div className="flex items-center gap-2">
+          <ThemeToggle />
+          <button onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} className="text-muted-foreground p-2 hover:bg-muted rounded-lg transition-colors">
+            {isMobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+          </button>
+        </div>
       </div>
 
       {/* Sidebar */}
       <aside className={`
-        fixed inset-y-0 left-0 z-50 w-64 bg-black/40 border-r border-white/5 backdrop-blur-2xl transform transition-transform duration-300 ease-in-out md:translate-x-0 md:sticky md:top-0 h-dvh flex flex-col shadow-2xl shadow-black/50
+        fixed inset-y-0 left-0 z-50 w-64 bg-card/80 border-r border-border backdrop-blur-2xl transform transition-transform duration-300 ease-in-out md:translate-x-0 md:sticky md:top-0 h-dvh flex flex-col shadow-2xl
 
         ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'}
       `}>
-        <div className="p-6 hidden md:flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-indigo-500 flex items-center justify-center shrink-0">
-            <Activity className="w-5 h-5 text-white" />
+        <div className="p-6 hidden md:flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center shrink-0">
+              <Activity className="w-5 h-5 text-primary-foreground" />
+            </div>
+            <span className="font-bold text-lg text-foreground tracking-tight">Portal</span>
           </div>
-          <span className="font-bold text-lg text-white tracking-tight">Attendance Portal</span>
+          <ThemeToggle />
         </div>
 
         <nav className="flex-1 px-4 space-y-1 overflow-y-auto mt-6 md:mt-0">
@@ -77,28 +84,28 @@ export default function Layout() {
                 key={link.path}
                 to={link.path}
                 onClick={() => setIsMobileMenuOpen(false)}
-                className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-300 ${
+                className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 ${
                   isActive 
-                    ? 'bg-gradient-to-r from-violet-500/20 to-fuchsia-500/10 text-fuchsia-400 border border-fuchsia-500/20 shadow-[0_0_15px_rgba(217,70,239,0.1)]' 
-                    : 'text-zinc-400 hover:bg-white/5 hover:text-zinc-200'
+                    ? 'bg-primary text-primary-foreground shadow-sm hover:bg-primary/90' 
+                    : 'text-muted-foreground hover:bg-muted hover:text-foreground'
                 }`}
               >
-                <link.icon className={`w-5 h-5 transition-colors ${isActive ? 'text-fuchsia-400' : 'text-zinc-500'}`} />
+                <link.icon className={`w-5 h-5 transition-colors ${isActive ? 'text-primary-foreground' : 'text-muted-foreground'}`} />
                 {link.label}
               </Link>
             )
           })}
         </nav>
 
-        <div className="p-4 border-t border-white/5 mt-auto">
-          <div className="flex items-center justify-between mb-4 px-2">
+        <div className="p-4 border-t border-border mt-auto">
+          <div className="flex items-center justify-between px-2">
             <div>
-              <p className="text-sm font-medium text-white truncate max-w-[120px]">{user.name}</p>
-              <p className="text-xs text-zinc-500 capitalize">{user.role}</p>
+              <p className="text-sm font-medium text-foreground truncate max-w-[120px]">{user.name}</p>
+              <p className="text-xs text-muted-foreground capitalize">{user.role}</p>
             </div>
             <button 
               onClick={handleLogout}
-              className="p-2 text-zinc-400 hover:text-red-400 hover:bg-red-400/10 rounded-lg transition-colors"
+              className="p-2 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-lg transition-colors"
               title="Logout"
             >
               <LogOut className="w-5 h-5" />
@@ -110,7 +117,7 @@ export default function Layout() {
       {/* Main Content Overlay for Mobile */}
       {isMobileMenuOpen && (
         <div 
-          className="fixed inset-0 bg-black/50 z-10 md:hidden backdrop-blur-sm"
+          className="fixed inset-0 bg-background/80 z-40 md:hidden backdrop-blur-sm"
           onClick={() => setIsMobileMenuOpen(false)}
         />
       )}

@@ -105,10 +105,10 @@ export default function Sessions() {
   )
 
   const sessionColumns: Column<any>[] = [
-    { header: 'Subject', accessor: (s) => <span className="font-medium text-white">{s.subjects?.name || 'Unknown'}</span> },
-    { header: 'Class', accessor: (s) => <span className="text-zinc-300">{s.subjects?.classes?.name || '—'}</span> },
-    { header: 'Date', accessor: (s) => <span className="text-zinc-300">{new Date(s.started_at).toLocaleDateString()}</span> },
-    { header: 'Time', accessor: (s) => <span className="text-zinc-400">{new Date(s.started_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span> },
+    { header: 'Subject', accessor: (s) => <span className="font-medium text-foreground">{s.subjects?.name || 'Unknown'}</span> },
+    { header: 'Class', accessor: (s) => <span className="text-muted-foreground">{s.subjects?.classes?.name || '—'}</span> },
+    { header: 'Date', accessor: (s) => <span className="text-muted-foreground">{new Date(s.started_at).toLocaleDateString()}</span> },
+    { header: 'Time', accessor: (s) => <span className="text-muted-foreground">{new Date(s.started_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span> },
     { 
       header: 'Status', 
       accessor: (s) => s.is_active ? (
@@ -129,7 +129,7 @@ export default function Sessions() {
     { 
       header: 'Students', 
       accessor: (s) => (
-        <span className="px-2 py-1 rounded bg-zinc-800 text-zinc-300 text-xs font-medium border border-zinc-700">
+        <span className="px-2 py-1 rounded bg-secondary text-muted-foreground text-xs font-medium border border-border">
           {s.attendance[0]?.count || 0}
         </span>
       ) 
@@ -137,7 +137,7 @@ export default function Sessions() {
     { 
       header: '', 
       accessor: (s) => (
-        <button onClick={() => viewRoster(s)} className="flex items-center gap-1 text-indigo-400 hover:text-indigo-300 text-sm font-medium transition-colors float-right">
+        <button onClick={() => viewRoster(s)} className="flex items-center gap-1 text-primary hover:text-indigo-300 text-sm font-medium transition-colors float-right">
           Roster <ChevronRight className="w-4 h-4" />
         </button>
       ) 
@@ -146,8 +146,8 @@ export default function Sessions() {
 
   const rosterColumns: Column<any>[] = [
     { header: 'USN', accessor: (a) => <span className="font-mono text-indigo-300">{a.usn}</span> },
-    { header: 'Name', accessor: (a) => <span className="text-white">{a.students?.name || '—'}</span> },
-    { header: 'Time', accessor: (a) => <span className="text-zinc-400">{new Date(a.submitted_at).toLocaleTimeString()}</span> },
+    { header: 'Name', accessor: (a) => <span className="text-foreground">{a.students?.name || '—'}</span> },
+    { header: 'Time', accessor: (a) => <span className="text-muted-foreground">{new Date(a.submitted_at).toLocaleTimeString()}</span> },
   ]
 
   if (loading) return (
@@ -160,12 +160,12 @@ export default function Sessions() {
     <div className="space-y-6 page-enter">
       <div className="flex justify-between items-end">
         <div>
-          <h1 className="text-2xl font-bold text-white tracking-tight">Sessions</h1>
-          <p className="text-zinc-400 mt-1">View class attendance history and rosters</p>
+          <h1 className="text-2xl font-bold text-foreground tracking-tight">Sessions</h1>
+          <p className="text-muted-foreground mt-1">View class attendance history and rosters</p>
         </div>
         <button
           onClick={() => setIsModalOpen(true)}
-          className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-lg transition-colors"
+          className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-foreground text-sm font-semibold rounded-lg transition-colors"
         >
           <Plus className="w-4 h-4" /> Start Session
         </button>
@@ -176,30 +176,30 @@ export default function Sessions() {
         {/* Left Side: Sessions List */}
         <div className={`flex-1 space-y-4 ${selectedSession ? 'hidden lg:block lg:w-[60%]' : 'w-full'}`}>
           <div className="relative">
-            <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search subjects or classes..."
-              className="w-full pl-9 pr-3 py-2 bg-zinc-900 border border-zinc-800/50 backdrop-blur-md rounded-lg text-zinc-200 placeholder-zinc-500 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
+              className="w-full pl-9 pr-3 py-2 bg-card border border-border backdrop-blur-md rounded-lg text-foreground placeholder-zinc-500 text-sm focus:ring-2 focus:ring-primary focus:border-primary transition-colors"
             />
           </div>
 
-          <div className="bg-zinc-900 border border-zinc-800/50 backdrop-blur-md rounded-2xl overflow-hidden">
+          <div className="bg-card border border-border backdrop-blur-md rounded-2xl overflow-hidden">
             <DataTable data={filteredSessions} columns={sessionColumns} keyExtractor={(s) => s.id} emptyMessage="No sessions recorded yet" />
           </div>
         </div>
 
         {/* Right Side: Selected Roster */}
         {selectedSession && (
-          <div className="flex-1 lg:w-[40%] bg-zinc-900 border border-zinc-800/50 backdrop-blur-md rounded-2xl flex flex-col max-h-[calc(100vh-12rem)] sticky top-6">
+          <div className="flex-1 lg:w-[40%] bg-card border border-border backdrop-blur-md rounded-2xl flex flex-col max-h-[calc(100vh-12rem)] sticky top-6">
             <div className="p-6 border-b border-zinc-800 flex items-center justify-between">
               <div>
-                <h2 className="text-lg font-bold text-white">{selectedSession.subjects?.name}</h2>
-                <p className="text-sm text-zinc-400">{selectedSession.subjects?.classes?.name} — {new Date(selectedSession.started_at).toLocaleString()}</p>
+                <h2 className="text-lg font-bold text-foreground">{selectedSession.subjects?.name}</h2>
+                <p className="text-sm text-muted-foreground">{selectedSession.subjects?.classes?.name} — {new Date(selectedSession.started_at).toLocaleString()}</p>
               </div>
-              <button onClick={() => setSelectedSession(null)} className="p-2 text-zinc-500 hover:text-white bg-zinc-800 rounded-lg transition-colors">
+              <button onClick={() => setSelectedSession(null)} className="p-2 text-muted-foreground hover:text-foreground bg-secondary rounded-lg transition-colors">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -228,13 +228,13 @@ export default function Sessions() {
           )}
           
           <div>
-            <label className="block text-sm font-medium text-zinc-300 mb-1.5">
+            <label className="block text-sm font-medium text-muted-foreground mb-1.5">
               Select Subject
             </label>
             <select
               value={selectedSubjectId}
               onChange={(e) => setSelectedSubjectId(e.target.value)}
-              className="block w-full px-3 py-2.5 bg-black border border-zinc-800 rounded-lg text-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+              className="block w-full px-3 py-2.5 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary focus:border-primary sm:text-sm"
             >
               {subjects.map(sub => (
                 <option key={sub.id} value={sub.id}>
@@ -247,14 +247,14 @@ export default function Sessions() {
           <div className="pt-4 flex gap-3">
             <button
               onClick={() => setIsModalOpen(false)}
-              className="flex-1 px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-white text-sm font-medium rounded-lg transition-colors"
+              className="flex-1 px-4 py-2 bg-secondary hover:bg-muted text-foreground text-sm font-medium rounded-lg transition-colors"
             >
               Cancel
             </button>
             <button
               onClick={startSession}
               disabled={modalLoading || !selectedSubjectId}
-              className="flex-1 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-lg transition-colors flex justify-center items-center gap-2 disabled:opacity-50"
+              className="flex-1 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-foreground text-sm font-medium rounded-lg transition-colors flex justify-center items-center gap-2 disabled:opacity-50"
             >
               {modalLoading && <Loader2 className="w-4 h-4 animate-spin" />}
               Start Now

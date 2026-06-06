@@ -81,7 +81,7 @@ export default function Students() {
 
   const columns: Column<any>[] = [
     { header: 'USN', accessor: (s) => <span className="font-mono text-indigo-300 font-medium">{s.usn}</span> },
-    { header: 'Name', accessor: (s) => <span className="text-white">{s.name}</span> },
+    { header: 'Name', accessor: (s) => <span className="text-foreground">{s.name}</span> },
     { header: 'Class', accessor: (s) => s.classes?.name || <span className="text-amber-400 text-xs font-medium bg-amber-400/10 px-2 py-1 rounded">Unassigned</span> },
     { 
       header: 'Device Status', 
@@ -93,7 +93,7 @@ export default function Students() {
           }
           return <span className="text-xs text-emerald-400 font-medium bg-emerald-500/10 px-2 py-1 rounded border border-emerald-500/20">Registered</span>
         }
-        return <span className="text-xs text-zinc-500 font-medium bg-zinc-800 px-2 py-1 rounded border border-zinc-700">Not Registered</span>
+        return <span className="text-xs text-muted-foreground font-medium bg-secondary px-2 py-1 rounded border border-border">Not Registered</span>
       } 
     },
     { 
@@ -101,12 +101,12 @@ export default function Students() {
       accessor: (s) => (
         <div className="flex items-center justify-end gap-2">
           {user?.role === 'admin' && devices.find(d => d.usn === s.usn) && (
-            <button onClick={() => unlinkDevice(s.usn)} title="Unlink Device" className="text-zinc-500 hover:text-orange-400 transition-colors p-1 rounded hover:bg-orange-500/10">
+            <button onClick={() => unlinkDevice(s.usn)} title="Unlink Device" className="text-muted-foreground hover:text-orange-400 transition-colors p-1 rounded hover:bg-orange-500/10">
               <Unlink className="w-4 h-4" />
             </button>
           )}
           {user?.role === 'admin' && (
-            <button onClick={() => deleteStudent(s.usn)} title="Delete Student" className="text-zinc-500 hover:text-red-400 transition-colors p-1 rounded hover:bg-red-500/10">
+            <button onClick={() => deleteStudent(s.usn)} title="Delete Student" className="text-muted-foreground hover:text-red-400 transition-colors p-1 rounded hover:bg-red-500/10">
               <Trash2 className="w-4 h-4" />
             </button>
           )}
@@ -125,13 +125,13 @@ export default function Students() {
     <div className="space-y-6 page-enter">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-white tracking-tight">Students</h1>
-          <p className="text-zinc-400 mt-1">Manage student roster and class assignments</p>
+          <h1 className="text-2xl font-bold text-foreground tracking-tight">Students</h1>
+          <p className="text-muted-foreground mt-1">Manage student roster and class assignments</p>
         </div>
         {user?.role === 'admin' && (
           <button
             onClick={() => { setShowModal(true); setModalError(null); }}
-            className="flex items-center gap-2 px-4 py-2 bg-indigo-500 hover:bg-indigo-600 text-white text-sm font-semibold rounded-lg transition-colors shrink-0"
+            className="flex items-center gap-2 px-4 py-2 bg-indigo-500 hover:bg-indigo-600 text-foreground text-sm font-semibold rounded-lg transition-colors shrink-0"
           >
             <Plus className="w-4 h-4" /> Add Student
           </button>
@@ -139,47 +139,47 @@ export default function Students() {
       </div>
 
       <div className="relative max-w-md">
-        <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+        <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
         <input
           type="text"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="Search students..."
-          className="w-full pl-9 pr-3 py-2 bg-zinc-900 border border-zinc-800/50 backdrop-blur-md rounded-lg text-zinc-200 placeholder-zinc-500 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
+          className="w-full pl-9 pr-3 py-2 bg-card border border-border backdrop-blur-md rounded-lg text-foreground placeholder-zinc-500 text-sm focus:ring-2 focus:ring-primary focus:border-primary transition-colors"
         />
       </div>
 
-      <div className="bg-zinc-900 border border-zinc-800/50 backdrop-blur-md rounded-2xl overflow-hidden">
+      <div className="bg-card border border-border backdrop-blur-md rounded-2xl overflow-hidden">
         <DataTable data={filteredStudents} columns={columns} keyExtractor={(s) => s.usn} emptyMessage="No students found" />
       </div>
 
       <Modal
         isOpen={showModal}
         onClose={() => setShowModal(false)}
-        title={<div className="flex items-center gap-2"><GraduationCap className="w-5 h-5 text-indigo-400" /> Add Student</div>}
+        title={<div className="flex items-center gap-2"><GraduationCap className="w-5 h-5 text-primary" /> Add Student</div>}
         error={modalError}
       >
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-zinc-300 mb-1">USN</label>
-            <input className="w-full px-3 py-2.5 bg-black border border-zinc-800 rounded-lg text-zinc-200 focus:ring-2 focus:ring-indigo-500 font-mono uppercase" placeholder="1RV22CS001" value={newStudent.usn} onChange={(e) => setNewStudent({ ...newStudent, usn: e.target.value })} />
+            <label className="block text-sm font-medium text-muted-foreground mb-1">USN</label>
+            <input className="w-full px-3 py-2.5 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary font-mono uppercase" placeholder="1RV22CS001" value={newStudent.usn} onChange={(e) => setNewStudent({ ...newStudent, usn: e.target.value })} />
           </div>
           <div>
-            <label className="block text-sm font-medium text-zinc-300 mb-1">Full Name</label>
-            <input className="w-full px-3 py-2.5 bg-black border border-zinc-800 rounded-lg text-zinc-200 focus:ring-2 focus:ring-indigo-500" placeholder="John Doe" value={newStudent.name} onChange={(e) => setNewStudent({ ...newStudent, name: e.target.value })} />
+            <label className="block text-sm font-medium text-muted-foreground mb-1">Full Name</label>
+            <input className="w-full px-3 py-2.5 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary" placeholder="John Doe" value={newStudent.name} onChange={(e) => setNewStudent({ ...newStudent, name: e.target.value })} />
           </div>
           <div>
-            <label className="block text-sm font-medium text-zinc-300 mb-1">Assign to Class</label>
+            <label className="block text-sm font-medium text-muted-foreground mb-1">Assign to Class</label>
             <div className="relative">
-              <select className="w-full px-3 py-2.5 bg-black border border-zinc-800 rounded-lg text-zinc-200 focus:ring-2 focus:ring-indigo-500 appearance-none pr-8" value={newStudent.class_id} onChange={(e) => setNewStudent({ ...newStudent, class_id: e.target.value })}>
+              <select className="w-full px-3 py-2.5 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary appearance-none pr-8" value={newStudent.class_id} onChange={(e) => setNewStudent({ ...newStudent, class_id: e.target.value })}>
                 <option value="">— No Class —</option>
                 {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
-              <ChevronDown className="w-4 h-4 text-zinc-500 absolute right-3 top-3 pointer-events-none" />
+              <ChevronDown className="w-4 h-4 text-muted-foreground absolute right-3 top-3 pointer-events-none" />
             </div>
           </div>
           <button onClick={createStudent} disabled={modalLoading || !newStudent.usn || !newStudent.name}
-            className="w-full py-2.5 bg-indigo-500 hover:bg-indigo-600 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold rounded-lg transition-colors mt-6">
+            className="w-full py-2.5 bg-indigo-500 hover:bg-indigo-600 disabled:opacity-50 disabled:cursor-not-allowed text-foreground font-semibold rounded-lg transition-colors mt-6">
             {modalLoading ? 'Adding...' : 'Add Student'}
           </button>
         </div>

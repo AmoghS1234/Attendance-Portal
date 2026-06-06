@@ -81,7 +81,7 @@ export default function Subjects() {
     { 
       header: '', 
       accessor: (s) => user?.role === 'admin' ? (
-        <button onClick={() => deleteSubject(s.id)} className="text-slate-500 hover:text-red-400 transition-colors p-1 rounded hover:bg-red-500/10 float-right">
+        <button onClick={() => deleteSubject(s.id)} className="text-zinc-500 hover:text-red-400 transition-colors p-1 rounded hover:bg-red-500/10 float-right">
           <Trash2 className="w-4 h-4" />
         </button>
       ) : null
@@ -95,7 +95,7 @@ export default function Subjects() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-white tracking-tight">Subjects</h1>
-          <p className="text-slate-400 mt-1">Manage subjects and assign them to teachers and classes</p>
+          <p className="text-zinc-400 mt-1">Manage subjects and assign them to teachers and classes</p>
         </div>
         {user?.role === 'admin' && (
           <button
@@ -108,17 +108,17 @@ export default function Subjects() {
       </div>
 
       <div className="relative max-w-md">
-        <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+        <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
         <input
           type="text"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="Search subjects..."
-          className="w-full pl-9 pr-3 py-2 bg-slate-900 border border-slate-800 rounded-lg text-slate-200 placeholder-slate-500 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
+          className="w-full pl-9 pr-3 py-2 bg-zinc-900 border border-zinc-800/50 backdrop-blur-md rounded-lg text-zinc-200 placeholder-zinc-500 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
         />
       </div>
 
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+      <div className="bg-zinc-900 border border-zinc-800/50 backdrop-blur-md rounded-2xl overflow-hidden">
         <DataTable data={filteredSubjects} columns={columns} keyExtractor={(s) => s.id} emptyMessage="No subjects found" />
       </div>
 
@@ -130,31 +130,31 @@ export default function Subjects() {
       >
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-slate-300 mb-1">Subject Code</label>
-            <input className="w-full px-3 py-2.5 bg-slate-950 border border-slate-800 rounded-lg text-slate-200 focus:ring-2 focus:ring-indigo-500 uppercase" placeholder="CS101" maxLength={8} value={newSubject.code} onChange={(e) => setNewSubject({ ...newSubject, code: e.target.value.toUpperCase() })} />
+            <label className="block text-sm font-medium text-zinc-300 mb-1">Subject Code</label>
+            <input className="w-full px-3 py-2.5 bg-black border border-zinc-800 rounded-lg text-zinc-200 focus:ring-2 focus:ring-indigo-500 uppercase" placeholder="CS101" maxLength={8} value={newSubject.code} onChange={(e) => setNewSubject({ ...newSubject, code: e.target.value.toUpperCase() })} />
           </div>
           <div>
-            <label className="block text-sm font-medium text-slate-300 mb-1">Subject Name</label>
-            <input className="w-full px-3 py-2.5 bg-slate-950 border border-slate-800 rounded-lg text-slate-200 focus:ring-2 focus:ring-indigo-500" placeholder="Operating Systems" value={newSubject.name} onChange={(e) => setNewSubject({ ...newSubject, name: e.target.value })} />
+            <label className="block text-sm font-medium text-zinc-300 mb-1">Subject Name</label>
+            <input className="w-full px-3 py-2.5 bg-black border border-zinc-800 rounded-lg text-zinc-200 focus:ring-2 focus:ring-indigo-500" placeholder="Operating Systems" value={newSubject.name} onChange={(e) => setNewSubject({ ...newSubject, name: e.target.value })} />
           </div>
           <div>
-            <label className="block text-sm font-medium text-slate-300 mb-1">Assign Class</label>
+            <label className="block text-sm font-medium text-zinc-300 mb-1">Assign Class</label>
             <div className="relative">
-              <select className="w-full px-3 py-2.5 bg-slate-950 border border-slate-800 rounded-lg text-slate-200 focus:ring-2 focus:ring-indigo-500 appearance-none pr-8" value={newSubject.class_id} onChange={(e) => setNewSubject({ ...newSubject, class_id: e.target.value })}>
+              <select className="w-full px-3 py-2.5 bg-black border border-zinc-800 rounded-lg text-zinc-200 focus:ring-2 focus:ring-indigo-500 appearance-none pr-8" value={newSubject.class_id} onChange={(e) => setNewSubject({ ...newSubject, class_id: e.target.value })}>
                 <option value="">— Select Class —</option>
                 {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
-              <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-3 pointer-events-none" />
+              <ChevronDown className="w-4 h-4 text-zinc-500 absolute right-3 top-3 pointer-events-none" />
             </div>
           </div>
           <div>
-            <label className="block text-sm font-medium text-slate-300 mb-1">Assign Teacher</label>
+            <label className="block text-sm font-medium text-zinc-300 mb-1">Assign Teacher</label>
             <div className="relative">
-              <select className="w-full px-3 py-2.5 bg-slate-950 border border-slate-800 rounded-lg text-slate-200 focus:ring-2 focus:ring-indigo-500 appearance-none pr-8" value={newSubject.teacher_id} onChange={(e) => setNewSubject({ ...newSubject, teacher_id: e.target.value })}>
+              <select className="w-full px-3 py-2.5 bg-black border border-zinc-800 rounded-lg text-zinc-200 focus:ring-2 focus:ring-indigo-500 appearance-none pr-8" value={newSubject.teacher_id} onChange={(e) => setNewSubject({ ...newSubject, teacher_id: e.target.value })}>
                 <option value="">— Select Teacher —</option>
                 {teachers.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
               </select>
-              <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-3 pointer-events-none" />
+              <ChevronDown className="w-4 h-4 text-zinc-500 absolute right-3 top-3 pointer-events-none" />
             </div>
           </div>
           <button onClick={createSubject} disabled={modalLoading || !newSubject.name || !newSubject.code || !newSubject.class_id || !newSubject.teacher_id}

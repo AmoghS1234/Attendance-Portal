@@ -40,7 +40,7 @@ export default function Login() {
   }
 
   return (
-    <div className="min-h-screen bg-[#020617] flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8 text-slate-100 relative overflow-hidden">
+    <div className="min-h-screen bg-[#020617] flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8 text-zinc-100 relative overflow-hidden">
       {/* Background decoration */}
       <div className="absolute top-[-20%] left-[-10%] w-[50%] h-[50%] bg-indigo-500/10 blur-[120px] rounded-full pointer-events-none" />
       <div className="absolute bottom-[-20%] right-[-10%] w-[50%] h-[50%] bg-purple-500/10 blur-[120px] rounded-full pointer-events-none" />
@@ -54,22 +54,22 @@ export default function Login() {
         <h2 className="mt-6 text-center text-3xl font-bold tracking-tight text-white">
           Attendance Portal
         </h2>
-        <p className="mt-2 text-center text-sm text-slate-400">
+        <p className="mt-2 text-center text-sm text-zinc-400">
           Sign in to view and manage attendance
         </p>
       </div>
 
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md relative z-10">
-        <div className="bg-slate-900/80 backdrop-blur-xl py-8 px-4 shadow-2xl border border-slate-800 sm:rounded-2xl sm:px-10">
+        <div className="bg-zinc-900 border border-zinc-800/50 backdrop-blur-md/80 backdrop-blur-xl py-8 px-4 shadow-2xl border border-zinc-800 sm:rounded-2xl sm:px-10">
           
           {/* Tab Switcher */}
-          <div className="flex rounded-xl bg-slate-950 p-1 mb-6 border border-slate-800">
+          <div className="flex rounded-xl bg-black p-1 mb-6 border border-zinc-800">
             <button
               onClick={() => { setTab('staff'); setError(null) }}
               className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-semibold transition-all ${
                 tab === 'staff'
                   ? 'bg-indigo-500 text-white shadow-lg shadow-indigo-500/20'
-                  : 'text-slate-400 hover:text-slate-200'
+                  : 'text-zinc-400 hover:text-zinc-200'
               }`}
             >
               <UserCog className="w-4 h-4" /> Staff
@@ -79,7 +79,7 @@ export default function Login() {
               className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-semibold transition-all ${
                 tab === 'student'
                   ? 'bg-indigo-500 text-white shadow-lg shadow-indigo-500/20'
-                  : 'text-slate-400 hover:text-slate-200'
+                  : 'text-zinc-400 hover:text-zinc-200'
               }`}
             >
               <GraduationCap className="w-4 h-4" /> Student
@@ -95,38 +95,38 @@ export default function Login() {
           {tab === 'staff' ? (
             <form className="space-y-5" onSubmit={handleStaffLogin}>
               <div>
-                <label className="block text-sm font-medium text-slate-300 mb-1.5">
+                <label className="block text-sm font-medium text-zinc-300 mb-1.5">
                   Email address
                 </label>
                 <div className="relative rounded-lg shadow-sm">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <Mail className="h-5 w-5 text-slate-500" />
+                    <Mail className="h-5 w-5 text-zinc-500" />
                   </div>
                   <input
                     type="email"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="block w-full pl-10 pr-3 py-2.5 bg-slate-950 border border-slate-800 rounded-lg text-slate-200 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm transition-colors"
+                    className="block w-full pl-10 pr-3 py-2.5 bg-black border border-zinc-800 rounded-lg text-zinc-200 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm transition-colors"
                     placeholder="teacher@college.edu"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-slate-300 mb-1.5">
+                <label className="block text-sm font-medium text-zinc-300 mb-1.5">
                   Password
                 </label>
                 <div className="relative rounded-lg shadow-sm">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <Lock className="h-5 w-5 text-slate-500" />
+                    <Lock className="h-5 w-5 text-zinc-500" />
                   </div>
                   <input
                     type="password"
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="block w-full pl-10 pr-3 py-2.5 bg-slate-950 border border-slate-800 rounded-lg text-slate-200 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm transition-colors"
+                    className="block w-full pl-10 pr-3 py-2.5 bg-black border border-zinc-800 rounded-lg text-zinc-200 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm transition-colors"
                     placeholder="••••••••"
                   />
                 </div>
@@ -143,24 +143,24 @@ export default function Login() {
           ) : (
             <form className="space-y-5" onSubmit={handleStudentLogin}>
               <div>
-                <label className="block text-sm font-medium text-slate-300 mb-1.5">
+                <label className="block text-sm font-medium text-zinc-300 mb-1.5">
                   University Seat Number (USN)
                 </label>
                 <div className="relative rounded-lg shadow-sm">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <GraduationCap className="h-5 w-5 text-slate-500" />
+                    <GraduationCap className="h-5 w-5 text-zinc-500" />
                   </div>
                   <input
                     type="text"
                     required
                     value={usn}
                     onChange={(e) => setUsn(e.target.value.toUpperCase())}
-                    className="block w-full pl-10 pr-3 py-2.5 bg-slate-950 border border-slate-800 rounded-lg text-slate-200 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm transition-colors font-mono uppercase"
+                    className="block w-full pl-10 pr-3 py-2.5 bg-black border border-zinc-800 rounded-lg text-zinc-200 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm transition-colors font-mono uppercase"
                     placeholder="1RV22CS001"
                     maxLength={15}
                   />
                 </div>
-                <p className="mt-2 text-xs text-slate-500">Enter your USN as printed on your ID card</p>
+                <p className="mt-2 text-xs text-zinc-500">Enter your USN as printed on your ID card</p>
               </div>
 
               <button

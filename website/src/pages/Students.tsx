@@ -90,7 +90,7 @@ export default function Students() {
         if (device) {
           return <span className="font-mono text-xs text-emerald-400 bg-emerald-500/10 px-2 py-1 rounded border border-emerald-500/20">{device.mac_address}</span>
         }
-        return <span className="text-xs text-slate-500 font-medium bg-slate-800 px-2 py-1 rounded border border-slate-700">Not Registered</span>
+        return <span className="text-xs text-zinc-500 font-medium bg-zinc-800 px-2 py-1 rounded border border-zinc-700">Not Registered</span>
       } 
     },
     { 
@@ -98,12 +98,12 @@ export default function Students() {
       accessor: (s) => (
         <div className="flex items-center justify-end gap-2">
           {devices.find(d => d.usn === s.usn) && (
-            <button onClick={() => unlinkDevice(s.usn)} title="Unlink Device" className="text-slate-500 hover:text-orange-400 transition-colors p-1 rounded hover:bg-orange-500/10">
+            <button onClick={() => unlinkDevice(s.usn)} title="Unlink Device" className="text-zinc-500 hover:text-orange-400 transition-colors p-1 rounded hover:bg-orange-500/10">
               <Unlink className="w-4 h-4" />
             </button>
           )}
           {user?.role === 'admin' && (
-            <button onClick={() => deleteStudent(s.usn)} title="Delete Student" className="text-slate-500 hover:text-red-400 transition-colors p-1 rounded hover:bg-red-500/10">
+            <button onClick={() => deleteStudent(s.usn)} title="Delete Student" className="text-zinc-500 hover:text-red-400 transition-colors p-1 rounded hover:bg-red-500/10">
               <Trash2 className="w-4 h-4" />
             </button>
           )}
@@ -119,7 +119,7 @@ export default function Students() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-white tracking-tight">Students</h1>
-          <p className="text-slate-400 mt-1">Manage student roster and class assignments</p>
+          <p className="text-zinc-400 mt-1">Manage student roster and class assignments</p>
         </div>
         {user?.role === 'admin' && (
           <button
@@ -132,17 +132,17 @@ export default function Students() {
       </div>
 
       <div className="relative max-w-md">
-        <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+        <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
         <input
           type="text"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="Search students..."
-          className="w-full pl-9 pr-3 py-2 bg-slate-900 border border-slate-800 rounded-lg text-slate-200 placeholder-slate-500 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
+          className="w-full pl-9 pr-3 py-2 bg-zinc-900 border border-zinc-800/50 backdrop-blur-md rounded-lg text-zinc-200 placeholder-zinc-500 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
         />
       </div>
 
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+      <div className="bg-zinc-900 border border-zinc-800/50 backdrop-blur-md rounded-2xl overflow-hidden">
         <DataTable data={filteredStudents} columns={columns} keyExtractor={(s) => s.usn} emptyMessage="No students found" />
       </div>
 
@@ -154,21 +154,21 @@ export default function Students() {
       >
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-slate-300 mb-1">USN</label>
-            <input className="w-full px-3 py-2.5 bg-slate-950 border border-slate-800 rounded-lg text-slate-200 focus:ring-2 focus:ring-indigo-500 font-mono uppercase" placeholder="1RV22CS001" value={newStudent.usn} onChange={(e) => setNewStudent({ ...newStudent, usn: e.target.value })} />
+            <label className="block text-sm font-medium text-zinc-300 mb-1">USN</label>
+            <input className="w-full px-3 py-2.5 bg-black border border-zinc-800 rounded-lg text-zinc-200 focus:ring-2 focus:ring-indigo-500 font-mono uppercase" placeholder="1RV22CS001" value={newStudent.usn} onChange={(e) => setNewStudent({ ...newStudent, usn: e.target.value })} />
           </div>
           <div>
-            <label className="block text-sm font-medium text-slate-300 mb-1">Full Name</label>
-            <input className="w-full px-3 py-2.5 bg-slate-950 border border-slate-800 rounded-lg text-slate-200 focus:ring-2 focus:ring-indigo-500" placeholder="John Doe" value={newStudent.name} onChange={(e) => setNewStudent({ ...newStudent, name: e.target.value })} />
+            <label className="block text-sm font-medium text-zinc-300 mb-1">Full Name</label>
+            <input className="w-full px-3 py-2.5 bg-black border border-zinc-800 rounded-lg text-zinc-200 focus:ring-2 focus:ring-indigo-500" placeholder="John Doe" value={newStudent.name} onChange={(e) => setNewStudent({ ...newStudent, name: e.target.value })} />
           </div>
           <div>
-            <label className="block text-sm font-medium text-slate-300 mb-1">Assign to Class</label>
+            <label className="block text-sm font-medium text-zinc-300 mb-1">Assign to Class</label>
             <div className="relative">
-              <select className="w-full px-3 py-2.5 bg-slate-950 border border-slate-800 rounded-lg text-slate-200 focus:ring-2 focus:ring-indigo-500 appearance-none pr-8" value={newStudent.class_id} onChange={(e) => setNewStudent({ ...newStudent, class_id: e.target.value })}>
+              <select className="w-full px-3 py-2.5 bg-black border border-zinc-800 rounded-lg text-zinc-200 focus:ring-2 focus:ring-indigo-500 appearance-none pr-8" value={newStudent.class_id} onChange={(e) => setNewStudent({ ...newStudent, class_id: e.target.value })}>
                 <option value="">— No Class —</option>
                 {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
-              <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-3 pointer-events-none" />
+              <ChevronDown className="w-4 h-4 text-zinc-500 absolute right-3 top-3 pointer-events-none" />
             </div>
           </div>
           <button onClick={createStudent} disabled={modalLoading || !newStudent.usn || !newStudent.name}

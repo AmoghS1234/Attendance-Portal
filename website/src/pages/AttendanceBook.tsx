@@ -154,7 +154,7 @@ export default function AttendanceBook() {
             <BookOpen className="w-6 h-6 text-indigo-400" />
             Attendance Book
           </h1>
-          <p className="text-slate-400 mt-1">View and export the attendance register</p>
+          <p className="text-zinc-400 mt-1">View and export the attendance register</p>
         </div>
 
         <div className="flex items-center gap-3">
@@ -163,7 +163,7 @@ export default function AttendanceBook() {
             <select
               value={selectedSubject}
               onChange={(e) => setSelectedSubject(e.target.value)}
-              className="appearance-none pl-3 pr-8 py-2 bg-slate-900 border border-slate-800 rounded-lg text-slate-200 text-sm font-medium focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors min-w-[200px]"
+              className="appearance-none pl-3 pr-8 py-2 bg-zinc-900 border border-zinc-800/50 backdrop-blur-md rounded-lg text-zinc-200 text-sm font-medium focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors min-w-[200px]"
             >
               {subjects.map(s => (
                 <option key={s.id} value={s.id}>
@@ -171,7 +171,7 @@ export default function AttendanceBook() {
                 </option>
               ))}
             </select>
-            <ChevronDown className="w-4 h-4 text-slate-500 absolute right-2.5 top-2.5 pointer-events-none" />
+            <ChevronDown className="w-4 h-4 text-zinc-500 absolute right-2.5 top-2.5 pointer-events-none" />
           </div>
 
           {/* Export Button */}
@@ -191,30 +191,30 @@ export default function AttendanceBook() {
           <Loader2 className="w-8 h-8 animate-spin text-indigo-500" />
         </div>
       ) : !matrix || matrix.sessions.length === 0 ? (
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-12 text-center">
-          <BookOpen className="w-12 h-12 text-slate-700 mx-auto mb-4" />
-          <p className="text-slate-400 text-lg font-medium">No sessions recorded yet</p>
-          <p className="text-slate-500 text-sm mt-1">
+        <div className="bg-zinc-900 border border-zinc-800/50 backdrop-blur-md rounded-2xl p-12 text-center">
+          <BookOpen className="w-12 h-12 text-zinc-700 mx-auto mb-4" />
+          <p className="text-zinc-400 text-lg font-medium">No sessions recorded yet</p>
+          <p className="text-zinc-500 text-sm mt-1">
             {subject ? `${subject.code} — ${subject.name}` : 'Select a subject to begin'}
           </p>
         </div>
       ) : (
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+        <div className="bg-zinc-900 border border-zinc-800/50 backdrop-blur-md rounded-2xl overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-slate-800">
-                  <th className="text-left text-slate-400 font-semibold px-4 py-3 bg-slate-950/50 sticky left-0 z-10 min-w-[80px]">#</th>
-                  <th className="text-left text-slate-400 font-semibold px-4 py-3 bg-slate-950/50 sticky left-[80px] z-10 min-w-[100px]">USN</th>
-                  <th className="text-left text-slate-400 font-semibold px-4 py-3 bg-slate-950/50 sticky left-[180px] z-10 min-w-[140px]">Name</th>
+                <tr className="border-b border-zinc-800">
+                  <th className="text-left text-zinc-400 font-semibold px-4 py-3 bg-black/50 sticky left-0 z-10 min-w-[80px]">#</th>
+                  <th className="text-left text-zinc-400 font-semibold px-4 py-3 bg-black/50 sticky left-[80px] z-10 min-w-[100px]">USN</th>
+                  <th className="text-left text-zinc-400 font-semibold px-4 py-3 bg-black/50 sticky left-[180px] z-10 min-w-[140px]">Name</th>
                   {matrix.sessions.map(sess => (
-                    <th key={sess.id} className="text-center text-slate-500 font-medium px-2 py-3 whitespace-nowrap text-xs">
+                    <th key={sess.id} className="text-center text-zinc-500 font-medium px-2 py-3 whitespace-nowrap text-xs">
                       {sess.date}
                     </th>
                   ))}
-                  <th className="text-center text-slate-400 font-semibold px-3 py-3 whitespace-nowrap">P</th>
-                  <th className="text-center text-slate-400 font-semibold px-3 py-3 whitespace-nowrap">T</th>
-                  <th className="text-center text-slate-400 font-semibold px-3 py-3 whitespace-nowrap">%</th>
+                  <th className="text-center text-zinc-400 font-semibold px-3 py-3 whitespace-nowrap">P</th>
+                  <th className="text-center text-zinc-400 font-semibold px-3 py-3 whitespace-nowrap">T</th>
+                  <th className="text-center text-zinc-400 font-semibold px-3 py-3 whitespace-nowrap">%</th>
                 </tr>
               </thead>
               <tbody>
@@ -226,10 +226,10 @@ export default function AttendanceBook() {
                   const pct = total > 0 ? (presentCount / total) * 100 : 0
 
                   return (
-                    <tr key={student.usn} className="border-b border-slate-800/50 hover:bg-slate-800/30 transition-colors">
-                      <td className="px-4 py-2.5 text-slate-500 bg-slate-950/30 sticky left-0 z-10">{idx + 1}</td>
-                      <td className="px-4 py-2.5 font-mono text-indigo-300 text-xs bg-slate-950/30 sticky left-[80px] z-10">{student.usn}</td>
-                      <td className="px-4 py-2.5 text-white font-medium bg-slate-950/30 sticky left-[180px] z-10 truncate max-w-[160px]">{student.name}</td>
+                    <tr key={student.usn} className="border-b border-zinc-800/50 hover:bg-zinc-800/30 transition-colors">
+                      <td className="px-4 py-2.5 text-zinc-500 bg-black/30 sticky left-0 z-10">{idx + 1}</td>
+                      <td className="px-4 py-2.5 font-mono text-indigo-300 text-xs bg-black/30 sticky left-[80px] z-10">{student.usn}</td>
+                      <td className="px-4 py-2.5 text-white font-medium bg-black/30 sticky left-[180px] z-10 truncate max-w-[160px]">{student.name}</td>
                       {matrix.sessions.map(sess => {
                         const present = matrix.records[sess.id]?.has(student.usn)
                         return (
@@ -243,7 +243,7 @@ export default function AttendanceBook() {
                         )
                       })}
                       <td className="text-center px-3 py-2.5 font-semibold text-white">{presentCount}</td>
-                      <td className="text-center px-3 py-2.5 text-slate-400">{total}</td>
+                      <td className="text-center px-3 py-2.5 text-zinc-400">{total}</td>
                       <td className="text-center px-3 py-2.5">
                         <span className={`inline-block px-2 py-0.5 rounded-md text-xs font-bold border ${getPercentageBg(pct)} ${getPercentageColor(pct)}`}>
                           {Math.round(pct)}%

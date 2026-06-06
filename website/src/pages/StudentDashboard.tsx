@@ -82,7 +82,7 @@ export default function StudentDashboard() {
     <div className="space-y-8 animate-in fade-in duration-500">
       {/* Welcome & Overall Stats */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="md:col-span-2 bg-gradient-to-br from-indigo-900/50 to-slate-900 border border-indigo-500/20 rounded-3xl p-8 relative overflow-hidden">
+        <div className="md:col-span-2 bg-gradient-to-br from-indigo-900/50 to-zinc-900 border border-indigo-500/20 rounded-3xl p-8 relative overflow-hidden">
           <div className="absolute -top-24 -right-24 w-48 h-48 bg-indigo-500/20 rounded-full blur-3xl" />
           <div className="relative z-10">
             <h1 className="text-3xl font-bold text-white tracking-tight">
@@ -94,14 +94,14 @@ export default function StudentDashboard() {
             
             <div className="mt-8 flex gap-8">
               <div>
-                <p className="text-slate-400 text-sm font-medium mb-1">Total Classes</p>
+                <p className="text-zinc-400 text-sm font-medium mb-1">Total Classes</p>
                 <div className="flex items-baseline gap-2">
                   <span className="text-3xl font-bold text-white">{totalAttended}</span>
-                  <span className="text-slate-500">/ {totalPossible}</span>
+                  <span className="text-zinc-500">/ {totalPossible}</span>
                 </div>
               </div>
               <div>
-                <p className="text-slate-400 text-sm font-medium mb-1">Overall Status</p>
+                <p className="text-zinc-400 text-sm font-medium mb-1">Overall Status</p>
                 <div className="flex items-center gap-2">
                   {overallPercentage >= 75 ? (
                     <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-sm font-semibold">
@@ -122,14 +122,14 @@ export default function StudentDashboard() {
           </div>
         </div>
 
-        <div className="bg-slate-900 border border-slate-800 rounded-3xl p-8 flex flex-col items-center justify-center text-center relative overflow-hidden">
+        <div className="bg-zinc-900 border border-zinc-800/50 backdrop-blur-md rounded-3xl p-8 flex flex-col items-center justify-center text-center relative overflow-hidden">
           <div className="absolute top-0 w-full h-1 bg-gradient-to-r from-transparent via-indigo-500 to-transparent opacity-50" />
           <Award className={`w-12 h-12 mb-4 ${getPercentageColor(overallPercentage)}`} />
-          <p className="text-slate-400 text-sm font-medium">Overall Attendance</p>
+          <p className="text-zinc-400 text-sm font-medium">Overall Attendance</p>
           <p className={`text-5xl font-bold mt-2 ${getPercentageColor(overallPercentage)}`}>
             {Math.round(overallPercentage)}%
           </p>
-          <p className="text-xs text-slate-500 mt-3">Target: 75%</p>
+          <p className="text-xs text-zinc-500 mt-3">Target: 75%</p>
         </div>
       </div>
 
@@ -141,14 +141,14 @@ export default function StudentDashboard() {
         </h2>
         
         {stats.length === 0 ? (
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-12 text-center">
-            <BookOpen className="w-10 h-10 text-slate-700 mx-auto mb-4" />
-            <p className="text-slate-400 font-medium">No subjects assigned yet.</p>
+          <div className="bg-zinc-900 border border-zinc-800/50 backdrop-blur-md rounded-2xl p-12 text-center">
+            <BookOpen className="w-10 h-10 text-zinc-700 mx-auto mb-4" />
+            <p className="text-zinc-400 font-medium">No subjects assigned yet.</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {stats.map((stat) => (
-              <div key={stat.subject_id} className="bg-slate-900 border border-slate-800 rounded-2xl p-6 hover:border-slate-700 transition-colors">
+              <div key={stat.subject_id} className="bg-zinc-900 border border-zinc-800/50 backdrop-blur-md rounded-2xl p-6 hover:border-zinc-700 transition-colors">
                 <div className="flex justify-between items-start mb-4">
                   <div>
                     <span className="text-xs font-bold tracking-wider text-indigo-400 uppercase bg-indigo-500/10 px-2 py-1 rounded border border-indigo-500/20">
@@ -163,14 +163,14 @@ export default function StudentDashboard() {
                   </span>
                 </div>
                 
-                <div className="w-full bg-slate-800 h-2 rounded-full overflow-hidden mb-3">
+                <div className="w-full bg-zinc-800 h-2 rounded-full overflow-hidden mb-3">
                   <div 
                     className={`h-full rounded-full ${getPercentageBg(stat.percentage)} transition-all duration-1000 ease-out`}
                     style={{ width: `${Math.max(5, stat.percentage)}%` }}
                   />
                 </div>
                 
-                <div className="flex justify-between items-center text-sm text-slate-400">
+                <div className="flex justify-between items-center text-sm text-zinc-400">
                   <span>{stat.sessions_present} attended</span>
                   <span>{stat.total_sessions} total</span>
                 </div>
@@ -188,14 +188,14 @@ export default function StudentDashboard() {
         </h2>
         
         {activity.length === 0 ? (
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8 text-center">
-            <p className="text-slate-400">No recent classes recorded.</p>
+          <div className="bg-zinc-900 border border-zinc-800/50 backdrop-blur-md rounded-2xl p-8 text-center">
+            <p className="text-zinc-400">No recent classes recorded.</p>
           </div>
         ) : (
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
-            <div className="divide-y divide-slate-800/50">
+          <div className="bg-zinc-900 border border-zinc-800/50 backdrop-blur-md rounded-2xl overflow-hidden">
+            <div className="divide-y divide-zinc-800/50">
               {activity.map((act) => (
-                <div key={act.session_id} className="p-4 sm:px-6 flex items-center justify-between hover:bg-slate-800/30 transition-colors">
+                <div key={act.session_id} className="p-4 sm:px-6 flex items-center justify-between hover:bg-zinc-800/30 transition-colors">
                   <div className="flex items-center gap-4">
                     <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${act.was_present ? 'bg-emerald-500/10 text-emerald-400' : 'bg-red-500/10 text-red-400'}`}>
                       {act.was_present ? <CheckCircle className="w-5 h-5" /> : <XCircle className="w-5 h-5" />}
@@ -204,7 +204,7 @@ export default function StudentDashboard() {
                       <p className="text-white font-medium">{act.subject_name}</p>
                       <div className="flex items-center gap-2 mt-0.5">
                         <span className="text-xs font-mono text-indigo-300">{act.subject_code}</span>
-                        <span className="text-slate-500 text-xs flex items-center gap-1">
+                        <span className="text-zinc-500 text-xs flex items-center gap-1">
                           <Calendar className="w-3 h-3" />
                           {new Date(act.session_date).toLocaleDateString('en-IN', { weekday: 'short', month: 'short', day: 'numeric' })}
                         </span>

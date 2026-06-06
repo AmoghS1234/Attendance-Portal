@@ -18,10 +18,10 @@ export default function Modal({ isOpen, onClose, title, error, children }: Modal
         className="absolute inset-0 bg-black/60 backdrop-blur-sm" 
         onClick={onClose}
       />
-      <div className="relative bg-slate-900 border border-slate-700 rounded-2xl p-6 w-full max-w-md shadow-2xl flex flex-col max-h-[90vh]">
+      <div className="relative bg-zinc-900 border border-zinc-800/50 backdrop-blur-md border border-zinc-700 rounded-2xl p-6 w-full max-w-md shadow-2xl flex flex-col max-h-[90vh]">
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 text-slate-500 hover:text-white transition-colors"
+          className="absolute top-4 right-4 text-zinc-500 hover:text-white transition-colors"
         >
           <X className="w-5 h-5" />
         </button>

@@ -60,7 +60,7 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500">
-      <div className="bg-gradient-to-r from-indigo-900/40 to-slate-900 border border-indigo-500/10 p-6 rounded-2xl">
+      <div className="bg-gradient-to-r from-indigo-900/40 to-zinc-900 border border-indigo-500/10 p-6 rounded-2xl">
         <h1 className="text-2xl font-bold text-white tracking-tight">Dashboard</h1>
         <p className="text-indigo-200 mt-1">Welcome back, {user?.name}</p>
       </div>
@@ -107,12 +107,12 @@ export default function Dashboard() {
         />
       </div>
 
-      <div className="bg-slate-900 border border-slate-800 p-6 rounded-2xl hover:border-slate-700 transition-colors">
+      <div className="bg-zinc-900 border border-zinc-800/50 backdrop-blur-md p-6 rounded-2xl hover:border-zinc-700 transition-colors">
         <h2 className="text-lg font-bold text-white mb-2 flex items-center gap-2">
           <AlertCircle className="w-5 h-5 text-indigo-400" />
           System Status
         </h2>
-        <p className="text-slate-400 text-sm">
+        <p className="text-zinc-400 text-sm">
           The Attendance Portal backend is fully operational. All data is automatically synchronized with connected Raspberry Pi appliances.
         </p>
       </div>

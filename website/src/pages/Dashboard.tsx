@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Users, Clock, Layers, Smartphone, AlertCircle } from 'lucide-react'
+import { Users, Clock, Layers, Smartphone, AlertCircle, GraduationCap } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import StatCard from '../components/StatCard'
+import { useAuth } from '../contexts/AuthContext'
 
 export default function Dashboard() {
+  const { user } = useAuth()
   const [loading, setLoading] = useState(true)
-  const [user, setUser] = useState<any>(null)
   
   // Stats
   const [stats, setStats] = useState({
@@ -22,18 +23,9 @@ export default function Dashboard() {
   }, [])
 
   const fetchData = async () => {
-    const { data: { user: authUser } } = await supabase.auth.getUser()
-    if (!authUser) return
+    if (!user) return
 
-    const { data: profile } = await supabase
-      .from('users')
-      .select('*')
-      .eq('id', authUser.id)
-      .single()
-
-    setUser(profile)
-
-    if (profile.role === 'admin') {
+    if (user.role === 'admin') {
       const [t, c, sub, s, d, sess] = await Promise.all([
         supabase.from('users').select('id', { count: 'exact', head: true }).eq('role', 'teacher'),
         supabase.from('classes').select('id', { count: 'exact', head: true }),
@@ -50,9 +42,9 @@ export default function Dashboard() {
         devices: d.count || 0,
         sessions: sess.count || 0
       })
-    } else {
+    } else if (user.role === 'teacher') {
       const [sub, sess] = await Promise.all([
-        supabase.from('subjects').select('id', { count: 'exact', head: true }).eq('teacher_id', profile.id),
+        supabase.from('subjects').select('id', { count: 'exact', head: true }).eq('teacher_id', user.id),
         supabase.from('sessions').select('id', { count: 'exact', head: true }) // RLS limits this to teacher's sessions
       ])
       setStats({
@@ -67,10 +59,10 @@ export default function Dashboard() {
   if (loading) return null
 
   return (
-    <div className="space-y-6">
-      <div>
+    <div className="space-y-6 animate-in fade-in duration-500">
+      <div className="bg-gradient-to-r from-indigo-900/40 to-slate-900 border border-indigo-500/10 p-6 rounded-2xl">
         <h1 className="text-2xl font-bold text-white tracking-tight">Dashboard</h1>
-        <p className="text-slate-400 mt-1">Welcome back, {user?.name}</p>
+        <p className="text-indigo-200 mt-1">Welcome back, {user?.name}</p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -115,18 +107,16 @@ export default function Dashboard() {
         />
       </div>
 
-      <div className="bg-slate-900 border border-slate-800 p-6 rounded-2xl">
+      <div className="bg-slate-900 border border-slate-800 p-6 rounded-2xl hover:border-slate-700 transition-colors">
         <h2 className="text-lg font-bold text-white mb-2 flex items-center gap-2">
-          <AlertCircle className="w-5 h-5 text-slate-400" />
+          <AlertCircle className="w-5 h-5 text-indigo-400" />
           System Status
         </h2>
         <p className="text-slate-400 text-sm">
-          The ApplianceCloud backend is fully operational. All data is automatically synchronized with connected Raspberry Pi appliances.
+          The Attendance Portal backend is fully operational. All data is automatically synchronized with connected Raspberry Pi appliances.
         </p>
       </div>
     </div>
   )
 }
 
-// Ensure GraduationCap is available (was imported above or locally defined)
-import { GraduationCap } from 'lucide-react'

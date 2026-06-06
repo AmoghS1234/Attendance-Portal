@@ -1,48 +1,19 @@
-import { useState, useEffect } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { useState } from 'react'
+import { Link, useLocation, useNavigate, Outlet } from 'react-router-dom'
 import { 
   Activity, Users, GraduationCap, Layers, Smartphone, 
   Tag, LogOut, Menu, X, LayoutDashboard, Clock, BookOpen 
 } from 'lucide-react'
-import { supabase } from '../lib/supabase'
+import { useAuth } from '../contexts/AuthContext'
 
-interface LayoutProps {
-  children: React.ReactNode
-}
-
-export default function Layout({ children }: LayoutProps) {
-  const [user, setUser] = useState<any>(null)
+export default function Layout() {
+  const { user, logout } = useAuth()
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const location = useLocation()
   const navigate = useNavigate()
 
-  useEffect(() => {
-    checkUser()
-  }, [])
-
-  const checkUser = async () => {
-    const { data: { user: authUser } } = await supabase.auth.getUser()
-    if (!authUser) {
-      navigate('/login')
-      return
-    }
-
-    const { data: profile } = await supabase
-      .from('users')
-      .select('*')
-      .eq('id', authUser.id)
-      .single()
-      
-    if (!profile) {
-      navigate('/login')
-      return
-    }
-
-    setUser(profile)
-  }
-
   const handleLogout = async () => {
-    await supabase.auth.signOut()
+    await logout()
     navigate('/login')
   }
 
@@ -59,6 +30,7 @@ export default function Layout({ children }: LayoutProps) {
 
   const teacherLinks = [
     { path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { path: '/attendance-book', label: 'Attendance Book', icon: BookOpen },
     { path: '/subjects', label: 'My Subjects', icon: BookOpen },
     { path: '/students', label: 'My Students', icon: GraduationCap },
     { path: '/rfid', label: 'RFID Tags', icon: Tag },
@@ -78,7 +50,7 @@ export default function Layout({ children }: LayoutProps) {
           <div className="w-8 h-8 rounded-lg bg-indigo-500 flex items-center justify-center">
             <Activity className="w-5 h-5 text-white" />
           </div>
-          <span className="font-bold text-white">ApplianceCloud</span>
+          <span className="font-bold text-white">Attendance Portal</span>
         </div>
         <button onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} className="text-slate-400 p-2">
           {isMobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
@@ -94,7 +66,7 @@ export default function Layout({ children }: LayoutProps) {
           <div className="w-8 h-8 rounded-lg bg-indigo-500 flex items-center justify-center shrink-0">
             <Activity className="w-5 h-5 text-white" />
           </div>
-          <span className="font-bold text-lg text-white tracking-tight">ApplianceCloud</span>
+          <span className="font-bold text-lg text-white tracking-tight">Attendance Portal</span>
         </div>
 
         <nav className="flex-1 px-4 space-y-1 overflow-y-auto mt-6 md:mt-0">
@@ -146,7 +118,7 @@ export default function Layout({ children }: LayoutProps) {
       {/* Main Content */}
       <main className="flex-1 flex flex-col min-w-0 h-screen overflow-y-auto">
         <div className="flex-1 p-4 sm:p-8 max-w-7xl mx-auto w-full">
-          {children}
+          <Outlet />
         </div>
       </main>
 

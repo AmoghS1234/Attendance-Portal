@@ -37,3 +37,22 @@ body {
 ::selection {
   background: rgba(99, 102, 241, 0.3);
 }
+
+/* Custom Animations */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-in.fade-in {
+  animation: fadeIn 0.5s ease-out forwards;
+}
+
+.animate-in.slide-up {
+  animation: slideUp 0.5s ease-out forwards;
+}

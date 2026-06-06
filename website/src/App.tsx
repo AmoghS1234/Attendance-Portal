@@ -1,4 +1,5 @@
 import { Routes, Route, Navigate } from 'react-router-dom'
+import { useAuth } from './contexts/AuthContext'
 import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
 import Teachers from './pages/Teachers'
@@ -8,23 +9,51 @@ import Students from './pages/Students'
 import Devices from './pages/Devices'
 import RfidTags from './pages/RfidTags'
 import Sessions from './pages/Sessions'
+import AttendanceBook from './pages/AttendanceBook'
+import StudentDashboard from './pages/StudentDashboard'
 import Layout from './components/Layout'
+import StudentLayout from './components/StudentLayout'
 
 function App() {
+  const { user, loading } = useAuth()
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-slate-950 flex items-center justify-center">
+        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-indigo-500"></div>
+      </div>
+    )
+  }
+
   return (
     <Routes>
-      <Route path="/" element={<Navigate to="/login" replace />} />
+      <Route path="/" element={<Navigate to={user ? (user.role === 'student' ? '/student' : '/dashboard') : '/login'} replace />} />
       <Route path="/login" element={<Login />} />
       
       {/* Protected routes wrapped in Layout */}
-      <Route path="/dashboard" element={<Layout><Dashboard /></Layout>} />
-      <Route path="/teachers" element={<Layout><Teachers /></Layout>} />
-      <Route path="/classes" element={<Layout><Classes /></Layout>} />
-      <Route path="/subjects" element={<Layout><Subjects /></Layout>} />
-      <Route path="/students" element={<Layout><Students /></Layout>} />
-      <Route path="/devices" element={<Layout><Devices /></Layout>} />
-      <Route path="/rfid" element={<Layout><RfidTags /></Layout>} />
-      <Route path="/sessions" element={<Layout><Sessions /></Layout>} />
+      {user && user.role !== 'student' && (
+        <Route element={<Layout />}>
+          <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/teachers" element={<Teachers />} />
+          <Route path="/classes" element={<Classes />} />
+          <Route path="/subjects" element={<Subjects />} />
+          <Route path="/students" element={<Students />} />
+          <Route path="/devices" element={<Devices />} />
+          <Route path="/rfid" element={<RfidTags />} />
+          <Route path="/sessions" element={<Sessions />} />
+          <Route path="/attendance-book" element={<AttendanceBook />} />
+        </Route>
+      )}
+
+      {/* Student Protected Routes */}
+      {user && user.role === 'student' && (
+        <Route element={<StudentLayout />}>
+          <Route path="/student" element={<StudentDashboard />} />
+        </Route>
+      )}
+      
+      {/* Fallback */}
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )
 }

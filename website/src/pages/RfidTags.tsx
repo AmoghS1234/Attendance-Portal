@@ -49,8 +49,9 @@ export default function RfidTags() {
 
   const deleteTag = async (tag_id: string) => {
     if (!confirm(`Remove RFID tag ${tag_id}?`)) return
-    const { error } = await supabase.from('rfid_tags').delete().eq('tag_id', tag_id)
+    const { data, error } = await supabase.from('rfid_tags').delete().eq('tag_id', tag_id).select()
     if (error) alert(error.message)
+    else if (!data || data.length === 0) alert('Deletion failed. You may not have permission to delete this tag.')
     else fetchData()
   }
 

@@ -48,8 +48,9 @@ export default function Devices() {
 
   const deleteDevice = async (usn: string) => {
     if (!confirm(`Remove device binding for ${usn}? They will have to re-register on their next connection.`)) return
-    const { error } = await supabase.from('device_registry').delete().eq('usn', usn)
+    const { data, error } = await supabase.from('device_registry').delete().eq('usn', usn).select()
     if (error) alert(error.message)
+    else if (!data || data.length === 0) alert('Deletion failed. You may not have permission to delete this device.')
     else fetchData()
   }
 

@@ -204,9 +204,7 @@ CREATE POLICY "Teachers view own students" ON students FOR SELECT USING (
 CREATE POLICY "Teachers view own devices" ON device_registry FOR SELECT USING (
   usn IN (SELECT usn FROM students WHERE class_id IN (SELECT class_id FROM subjects WHERE teacher_id = auth.uid()))
 );
-CREATE POLICY "Teachers delete own devices" ON device_registry FOR DELETE USING (
-  usn IN (SELECT usn FROM students WHERE class_id IN (SELECT class_id FROM subjects WHERE teacher_id = auth.uid()))
-);
+
 
 CREATE POLICY "Teachers view own rfid tags" ON rfid_tags FOR SELECT USING (
   subject_id IN (SELECT id FROM subjects WHERE teacher_id = auth.uid())
@@ -217,9 +215,7 @@ CREATE POLICY "Teachers insert own rfid tags" ON rfid_tags FOR INSERT WITH CHECK
 CREATE POLICY "Teachers update own rfid tags" ON rfid_tags FOR UPDATE USING (
   subject_id IN (SELECT id FROM subjects WHERE teacher_id = auth.uid())
 );
-CREATE POLICY "Teachers delete own rfid tags" ON rfid_tags FOR DELETE USING (
-  subject_id IN (SELECT id FROM subjects WHERE teacher_id = auth.uid())
-);
+
 
 CREATE POLICY "Teachers view own sessions" ON sessions FOR SELECT USING (
   subject_id IN (SELECT id FROM subjects WHERE teacher_id = auth.uid())

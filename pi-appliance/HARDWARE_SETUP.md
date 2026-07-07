@@ -38,11 +38,11 @@ We need two push buttons. You don't need resistors; the code uses the Raspberry 
 Each button has two legs. It doesn't matter which leg goes where.
 
 **Button A (The "Start / Accept" Button):**
-1. Connect one leg of Button A to **Physical Pin 11** (GPIO 17).
-2. Connect the other leg to **Physical Pin 14** (Ground).
+1. Connect one leg of Button A to **Physical Pin 13** (GPIO 27).
+2. Connect the other leg to any **Ground** pin (e.g., Physical Pin 14 or 20).
 
-**Button B (The "Cancel / Reject" Button):**
-1. Connect one leg of Button B to **Physical Pin 13** (GPIO 27).
+### Button B (Cancel / Reject)
+1. Connect one leg of Button B to **Physical Pin 11** (GPIO 17).
 2. Connect the other leg to **Physical Pin 20** (Ground).
 
 ---

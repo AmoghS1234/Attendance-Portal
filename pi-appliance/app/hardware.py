@@ -14,8 +14,8 @@ except ImportError:
 # ─── PIN DEFINITIONS ─────────────────────────────────────────────────────────
 
 # Buttons
-BTN_A_PIN = 17  # GPIO 17 (Start / Accept)
-BTN_B_PIN = 27  # GPIO 27 (Cancel / Reject)
+BTN_A_PIN = 27  # GPIO 27 (Start / Accept)
+BTN_B_PIN = 17  # GPIO 17 (Cancel / Reject)
 
 # RFID (SPI0)
 # SDA/NSS  -> GPIO 8 (CE0)

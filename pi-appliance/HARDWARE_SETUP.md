@@ -39,11 +39,11 @@ Each button has two legs. It doesn't matter which leg goes where.
 
 **Button A (The "Start / Accept" Button):**
 1. Connect one leg of Button A to **Physical Pin 13** (GPIO 27).
-2. Connect the other leg to any **Ground** pin (e.g., Physical Pin 14 or 20).
+2. Connect the other leg to any **3.3V Power** pin (e.g., Physical Pin 1 or 17).
 
 ### Button B (Cancel / Reject)
 1. Connect one leg of Button B to **Physical Pin 11** (GPIO 17).
-2. Connect the other leg to **Physical Pin 20** (Ground).
+2. Connect the other leg to any **3.3V Power** pin (e.g., Physical Pin 1 or 17).
 
 ---
 

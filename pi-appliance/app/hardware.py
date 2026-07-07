@@ -47,10 +47,10 @@ def setup_hardware():
     # Disable GPIO warnings
     GPIO.setwarnings(False)
 
-    # Initialize Buttons (Pull-Up resistors enabled)
+    # Initialize Buttons (Pull-Down resistors enabled, triggers on 3.3V HIGH)
     GPIO.setmode(GPIO.BCM)
-    GPIO.setup(BTN_A_PIN, GPIO.IN, pull_up_down=GPIO.PUD_UP)
-    GPIO.setup(BTN_B_PIN, GPIO.IN, pull_up_down=GPIO.PUD_UP)
+    GPIO.setup(BTN_A_PIN, GPIO.IN, pull_up_down=GPIO.PUD_DOWN)
+    GPIO.setup(BTN_B_PIN, GPIO.IN, pull_up_down=GPIO.PUD_DOWN)
 
     # Initialize RFID Reader
     _reader = SimpleMFRC522()
@@ -145,15 +145,15 @@ def wait_for_rfid_or_button():
             curr_a = GPIO.input(BTN_A_PIN)
             curr_b = GPIO.input(BTN_B_PIN)
             
-            # Detect falling edge (HIGH -> LOW)
-            if curr_a == GPIO.LOW and last_a == GPIO.HIGH:
+            # Detect rising edge (LOW -> HIGH)
+            if curr_a == GPIO.HIGH and last_a == GPIO.LOW:
                 time.sleep(0.05) # Debounce
-                if GPIO.input(BTN_A_PIN) == GPIO.LOW:
+                if GPIO.input(BTN_A_PIN) == GPIO.HIGH:
                     return {'type': 'button', 'value': 'a'}
                     
-            if curr_b == GPIO.LOW and last_b == GPIO.HIGH:
+            if curr_b == GPIO.HIGH and last_b == GPIO.LOW:
                 time.sleep(0.05) # Debounce
-                if GPIO.input(BTN_B_PIN) == GPIO.LOW:
+                if GPIO.input(BTN_B_PIN) == GPIO.HIGH:
                     return {'type': 'button', 'value': 'b'}
                     
             last_a = curr_a
@@ -193,16 +193,16 @@ def wait_for_button(prompt, valid_keys=None):
             curr_a = GPIO.input(BTN_A_PIN)
             curr_b = GPIO.input(BTN_B_PIN)
             
-            if curr_a == GPIO.LOW and last_a == GPIO.HIGH:
+            if curr_a == GPIO.HIGH and last_a == GPIO.LOW:
                 if valid_keys is None or 'a' in valid_keys:
                     time.sleep(0.05)
-                    if GPIO.input(BTN_A_PIN) == GPIO.LOW:
+                    if GPIO.input(BTN_A_PIN) == GPIO.HIGH:
                         return 'a'
                         
-            if curr_b == GPIO.LOW and last_b == GPIO.HIGH:
+            if curr_b == GPIO.HIGH and last_b == GPIO.LOW:
                 if valid_keys is None or 'b' in valid_keys:
                     time.sleep(0.05)
-                    if GPIO.input(BTN_B_PIN) == GPIO.LOW:
+                    if GPIO.input(BTN_B_PIN) == GPIO.HIGH:
                         return 'b'
                         
             last_a = curr_a
@@ -228,14 +228,14 @@ def check_button_pressed(timeout=1.0):
             curr_a = GPIO.input(BTN_A_PIN)
             curr_b = GPIO.input(BTN_B_PIN)
             
-            if curr_a == GPIO.LOW and last_a == GPIO.HIGH:
+            if curr_a == GPIO.HIGH and last_a == GPIO.LOW:
                 time.sleep(0.05)
-                if GPIO.input(BTN_A_PIN) == GPIO.LOW:
+                if GPIO.input(BTN_A_PIN) == GPIO.HIGH:
                     return 'a'
                     
-            if curr_b == GPIO.LOW and last_b == GPIO.HIGH:
+            if curr_b == GPIO.HIGH and last_b == GPIO.LOW:
                 time.sleep(0.05)
-                if GPIO.input(BTN_B_PIN) == GPIO.LOW:
+                if GPIO.input(BTN_B_PIN) == GPIO.HIGH:
                     return 'b'
                     
             last_a = curr_a

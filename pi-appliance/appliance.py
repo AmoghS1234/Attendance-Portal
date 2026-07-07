@@ -55,9 +55,9 @@ def toggle_network(state, ssid=None):
 def is_wifi_connected():
     """Check if we have an active WiFi connection."""
     for _ in range(10):
-        # Ping by IP first (no DNS needed), then verify DNS works
+        # Ping a domain to ensure both IP routing and DNS are working
         result = subprocess.run(
-            ["ping", "-c", "1", "-W", "2", "1.1.1.1"],
+            ["ping", "-c", "1", "-W", "2", "google.com"],
             capture_output=True
         )
         if result.returncode == 0:

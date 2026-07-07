@@ -67,9 +67,7 @@ def pull_initial_metadata():
         print("[SYNC] Initial metadata pulled successfully.")
         return True
     except Exception as e:
-        import traceback
-        traceback.print_exc()
-        print(f"[SYNC] Error pulling initial metadata: {e}")
+        print(f"[SYNC] Error pulling initial metadata (offline?): {e}")
         return False
     finally:
         db.close()
@@ -192,9 +190,7 @@ def push_attendance():
         print("[SYNC] Attendance pushed successfully.")
         return True
     except Exception as e:
-        import traceback
-        traceback.print_exc()
-        print(f"[SYNC] Error pushing attendance: {e}")
+        print(f"[SYNC] Error pushing attendance (offline?): {e}")
         return False
     finally:
         db.close()

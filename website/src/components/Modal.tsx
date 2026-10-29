@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { X, AlertCircle } from 'lucide-react'
 
 interface ModalProps {
@@ -27,8 +28,14 @@ export default function Modal({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose()
     }
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+
     window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
+    return () => {
+      document.body.style.overflow = prevOverflow
+      window.removeEventListener('keydown', handleKeyDown)
+    }
   }, [isOpen, onClose])
 
   if (!isOpen) return null
@@ -41,8 +48,8 @@ export default function Modal({
     '2xl': 'max-w-2xl',
   }[maxWidth]
 
-  return (
-    <div className="fixed inset-0 z-50 overflow-y-auto">
+  const modalElement = (
+    <div className="fixed inset-0 z-[100] overflow-y-auto">
       {/* Click outside backdrop handler */}
       <div 
         className="fixed inset-0 bg-background/80 backdrop-blur-sm transition-opacity" 
@@ -50,11 +57,11 @@ export default function Modal({
         aria-hidden="true" 
       />
 
-      {/* Centering wrapper that safely handles vertical overflow without clipping the top */}
-      <div className="min-h-full flex p-3 sm:p-6">
+      {/* Centering wrapper that safely handles vertical overflow */}
+      <div className="min-h-full flex items-center justify-center p-3 sm:p-6 text-center">
         {/* Modal Dialog Card */}
         <div 
-          className={`relative m-auto bg-card border border-border rounded-2xl w-full ${maxWidthClass} shadow-2xl flex flex-col max-h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-3rem)] z-10 animate-in fade-in zoom-in-95 duration-150`}
+          className={`relative bg-card border border-border rounded-2xl w-full ${maxWidthClass} shadow-2xl flex flex-col max-h-[calc(100vh-2rem)] sm:max-h-[calc(100vh-3rem)] z-10 text-left my-auto animate-in fade-in zoom-in-95 duration-150`}
           onClick={(e) => e.stopPropagation()}
           role="dialog"
           aria-modal="true"
@@ -73,7 +80,7 @@ export default function Modal({
             </div>
             <button
               onClick={onClose}
-              className="text-muted-foreground hover:text-foreground hover:bg-muted p-1.5 rounded-lg transition-colors shrink-0 -mr-1 -mt-1"
+              className="text-muted-foreground hover:text-foreground hover:bg-muted p-1.5 rounded-lg transition-colors shrink-0 -mr-1 -mt-1 cursor-pointer"
               title="Close dialog (Esc)"
               aria-label="Close dialog"
             >
@@ -102,5 +109,7 @@ export default function Modal({
       </div>
     </div>
   )
+
+  return createPortal(modalElement, document.body)
 }
 

@@ -3,6 +3,7 @@ import { devicesService } from '../services/devices'
 import type { DeviceItem } from '../services/devices'
 import { useToast } from '../contexts/ToastContext'
 import { useConfirm } from '../contexts/ConfirmContext'
+import { auditService } from '../services/audit'
 
 export function useDevices() {
   const toast = useToast()
@@ -63,6 +64,9 @@ export function useDevices() {
     setNewDevice({ usn: '', mac_address: '' })
     setModalLoading(false)
     toast.success(`Device linked to ${newDevice.usn.toUpperCase()}`)
+    auditService.logAction('DEVICE_REGISTERED', 'device', newDevice.usn.toUpperCase(), {
+      mac_address: cleanMac,
+    })
     loadData()
   }, [newDevice, loadData, toast])
 
@@ -83,6 +87,7 @@ export function useDevices() {
       toast.error('Deletion failed. You may not have permission to delete this device.')
     } else {
       toast.success(`Unlinked device for ${usn}`)
+      auditService.logAction('DEVICE_UNLINKED', 'device', usn)
       loadData()
     }
   }, [confirm, loadData, toast])

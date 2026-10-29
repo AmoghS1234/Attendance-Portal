@@ -13,6 +13,7 @@ import Devices from './pages/Devices'
 import RfidTags from './pages/RfidTags'
 import Sessions from './pages/Sessions'
 import AttendanceBook from './pages/AttendanceBook'
+import AuditLogs from './pages/AuditLogs'
 import StudentDashboard from './pages/StudentDashboard'
 import Layout from './components/Layout'
 import StudentLayout from './components/StudentLayout'
@@ -48,6 +49,7 @@ function App() {
                 <Route path="/rfid" element={<RfidTags />} />
                 <Route path="/sessions" element={<Sessions />} />
                 <Route path="/attendance-book" element={<AttendanceBook />} />
+                <Route path="/audit-logs" element={<AuditLogs />} />
               </Route>
             )}
 

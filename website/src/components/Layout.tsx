@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useLocation, useNavigate, Outlet } from 'react-router-dom'
 import { 
   Activity, Users, GraduationCap, Layers, Smartphone, 
-  Tag, LogOut, Menu, X, LayoutDashboard, Clock, BookOpen 
+  Tag, LogOut, Menu, X, LayoutDashboard, Clock, BookOpen, ShieldCheck 
 } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { ThemeToggle } from './ThemeToggle'
@@ -28,6 +28,7 @@ export default function Layout() {
     { path: '/sessions', label: 'Live Sessions', icon: Clock },
     { path: '/devices', label: 'Registered Devices', icon: Smartphone },
     { path: '/rfid', label: 'RFID Cards', icon: Tag },
+    { path: '/audit-logs', label: 'Audit Trail', icon: ShieldCheck },
   ]
 
   const teacherLinks = [
@@ -36,6 +37,7 @@ export default function Layout() {
     { path: '/subjects', label: 'My Courses', icon: BookOpen },
     { path: '/sessions', label: 'My Sessions', icon: Clock },
     { path: '/rfid', label: 'My RFID Cards', icon: Tag },
+    { path: '/audit-logs', label: 'My Audit Trail', icon: ShieldCheck },
   ]
 
   const links = user?.role === 'admin' ? adminLinks : teacherLinks

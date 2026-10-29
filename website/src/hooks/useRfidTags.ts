@@ -4,6 +4,7 @@ import type { RfidItem, RfidSubjectOption } from '../services/rfid'
 import { useAuth } from '../contexts/AuthContext'
 import { useToast } from '../contexts/ToastContext'
 import { useConfirm } from '../contexts/ConfirmContext'
+import { auditService } from '../services/audit'
 
 export function useRfidTags() {
   const { user } = useAuth()
@@ -65,6 +66,11 @@ export function useRfidTags() {
     setNewTag({ tag_id: '', subject_id: '', sub_batch_id: '', label: '' })
     setModalLoading(false)
     toast.success('RFID Card mapped successfully')
+    auditService.logAction('TAG_MAPPED', 'rfid_tag', newTag.tag_id.trim(), {
+      subject_id: newTag.subject_id,
+      label: newTag.label,
+      sub_batch_id: newTag.sub_batch_id || null,
+    })
     loadData()
   }, [newTag, loadData, toast])
 
@@ -85,6 +91,7 @@ export function useRfidTags() {
       toast.error('Deletion failed. You may not have permission to delete this tag.')
     } else {
       toast.success('RFID tag mapping removed')
+      auditService.logAction('TAG_DELETED', 'rfid_tag', tagId)
       loadData()
     }
   }, [confirm, loadData, toast])

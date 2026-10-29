@@ -4,6 +4,7 @@ import type { SubjectItem, SubjectInput } from '../services/subjects'
 import { useAuth } from '../contexts/AuthContext'
 import { useToast } from '../contexts/ToastContext'
 import { useConfirm } from '../contexts/ConfirmContext'
+import { auditService } from '../services/audit'
 
 export function useSubjects() {
   const { user } = useAuth()
@@ -63,6 +64,12 @@ export function useSubjects() {
     setNewSubject({ name: '', code: '', teacher_id: '', class_id: '', additional_class_ids: [], co_teacher_ids: [] })
     setModalLoading(false)
     toast.success('Subject created successfully')
+    auditService.logAction('COURSE_CREATED', 'course', null, {
+      name: newSubject.name,
+      code: newSubject.code,
+      class_id: newSubject.class_id,
+      teacher_id: newSubject.teacher_id,
+    })
     loadData()
   }, [newSubject, loadData, toast])
 
@@ -81,6 +88,7 @@ export function useSubjects() {
       toast.error(error.message)
     } else {
       toast.success('Subject deleted successfully')
+      auditService.logAction('COURSE_DELETED', 'course', id)
       loadData()
     }
   }, [confirm, loadData, toast])

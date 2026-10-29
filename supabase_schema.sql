@@ -2,6 +2,7 @@
 -- Execute this in the Supabase SQL Editor
 
 -- 0. Drop existing schema (order matters due to foreign keys)
+DROP TABLE IF EXISTS audit_logs CASCADE;
 DROP TABLE IF EXISTS attendance CASCADE;
 DROP TABLE IF EXISTS sessions CASCADE;
 DROP TABLE IF EXISTS rfid_tags CASCADE;
@@ -116,7 +117,23 @@ CREATE TABLE attendance (
     UNIQUE(session_id, usn)
 );
 
+-- Immutable audit log for institutional accountability & dispute resolution
+CREATE TABLE audit_logs (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    action TEXT NOT NULL,
+    entity_type TEXT NOT NULL,
+    entity_id TEXT,
+    details JSONB DEFAULT '{}'::jsonb,
+    ip_address TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
 -- Performance Indexes for High-Traffic Queries
+CREATE INDEX IF NOT EXISTS idx_audit_logs_created ON audit_logs(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_user ON audit_logs(user_id);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_action ON audit_logs(action);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_entity ON audit_logs(entity_type, entity_id);
 CREATE INDEX IF NOT EXISTS idx_students_class ON students(class_id);
 CREATE INDEX IF NOT EXISTS idx_students_sub_batch ON students(sub_batch_id);
 CREATE INDEX IF NOT EXISTS idx_subjects_class ON subjects(class_id);
@@ -306,6 +323,7 @@ ALTER TABLE device_registry ENABLE ROW LEVEL SECURITY;
 ALTER TABLE rfid_tags ENABLE ROW LEVEL SECURITY;
 ALTER TABLE sessions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE attendance ENABLE ROW LEVEL SECURITY;
+ALTER TABLE audit_logs ENABLE ROW LEVEL SECURITY;
 
 -- Admins can do everything
 CREATE POLICY "Admins full access" ON users FOR ALL USING (is_admin());
@@ -404,3 +422,17 @@ CREATE POLICY "Teachers insert own attendance" ON attendance FOR INSERT WITH CHE
 CREATE POLICY "Teachers delete own attendance" ON attendance FOR DELETE USING (
   session_id IN (SELECT id FROM sessions WHERE subject_id IN (SELECT id FROM subjects WHERE teacher_id = auth.uid() OR id IN (SELECT subject_id FROM subject_teachers WHERE teacher_id = auth.uid())))
 );
+
+-- Audit log policies (immutable append-only)
+CREATE POLICY "Admins read all audit logs" ON audit_logs
+  FOR SELECT USING (is_admin());
+
+CREATE POLICY "Teachers view own audit logs" ON audit_logs
+  FOR SELECT USING (user_id = auth.uid());
+
+CREATE POLICY "Staff insert audit logs" ON audit_logs
+  FOR INSERT WITH CHECK (
+    auth.role() = 'authenticated' AND (
+      is_admin() OR user_id = auth.uid()
+    )
+  );

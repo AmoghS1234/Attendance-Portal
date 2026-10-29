@@ -4,6 +4,7 @@ import { dashboardService } from '../services/dashboard'
 import type { DashboardStats, ActiveSessionItem } from '../services/dashboard'
 import { useAuth } from '../contexts/AuthContext'
 import { useToast } from '../contexts/ToastContext'
+import { auditService } from '../services/audit'
 
 export function useDashboard() {
   const { user } = useAuth()
@@ -76,6 +77,10 @@ export function useDashboard() {
       setIsModalOpen(false)
       setSelectedSubBatchId('')
       toast.success('Live attendance session started')
+      auditService.logAction('SESSION_STARTED', 'session', null, {
+        subject_id: selectedSubjectId,
+        sub_batch_id: selectedSubBatchId || null,
+      })
       navigate('/attendance-book')
     }
   }, [selectedSubjectId, selectedSubBatchId, navigate, toast])

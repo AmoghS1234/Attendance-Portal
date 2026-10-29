@@ -4,6 +4,7 @@ import type { Student, StudentInput } from '../services/students'
 import { useAuth } from '../contexts/AuthContext'
 import { useToast } from '../contexts/ToastContext'
 import { useConfirm } from '../contexts/ConfirmContext'
+import { auditService } from '../services/audit'
 
 export function useStudents() {
   const { user } = useAuth()
@@ -66,6 +67,11 @@ export function useStudents() {
     setNewStudent({ usn: '', name: '', class_id: '', sub_batch_id: '' })
     setModalLoading(false)
     toast.success(`Student ${newStudent.usn.toUpperCase()} enrolled successfully`)
+    auditService.logAction('STUDENT_ENROLLED', 'student', newStudent.usn.toUpperCase(), {
+      name: newStudent.name,
+      class_id: newStudent.class_id,
+      sub_batch_id: newStudent.sub_batch_id || null,
+    })
     loadData()
   }, [newStudent, loadData, toast])
 
@@ -129,6 +135,9 @@ export function useStudents() {
         setCsvError(error.message)
       } else {
         toast.success(`Successfully enrolled ${parsedStudents.length} students`)
+        auditService.logAction('BULK_STUDENT_ENROLLED', 'class', targetClassId, {
+          count: parsedStudents.length,
+        })
         setShowCsvModal(false)
         loadData()
       }
@@ -154,6 +163,7 @@ export function useStudents() {
       toast.error(error.message)
     } else {
       toast.success(`Student ${usn} deleted`)
+      auditService.logAction('STUDENT_DELETED', 'student', usn)
       loadData()
     }
   }, [confirm, loadData, toast])
@@ -173,6 +183,7 @@ export function useStudents() {
       toast.error(error.message)
     } else {
       toast.success(`Device unlinked for ${usn}`)
+      auditService.logAction('DEVICE_UNLINKED', 'device', usn)
       loadData()
     }
   }, [confirm, loadData, toast])

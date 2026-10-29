@@ -5,6 +5,7 @@ import { exportAttendanceExcel } from '../lib/excel'
 import { useAuth } from '../contexts/AuthContext'
 import { useToast } from '../contexts/ToastContext'
 import { useConfirm } from '../contexts/ConfirmContext'
+import { auditService } from '../services/audit'
 
 export function useAttendanceBook() {
   const { user } = useAuth()
@@ -82,6 +83,12 @@ export function useAttendanceBook() {
             return { ...prev, records: newRecords }
           })
           toast.info(`Marked ${usn} absent`)
+          auditService.logAction('ATTENDANCE_OVERRIDE', 'attendance', sessionId, {
+            usn,
+            old_status: 'present',
+            new_status: 'absent',
+            subject_id: selectedSubject,
+          })
         }
       } else {
         const { data, error } = await attendanceService.addAttendance(sessionId, usn)
@@ -100,12 +107,18 @@ export function useAttendanceBook() {
             return { ...prev, records: newRecords }
           })
           toast.success(`Marked ${usn} present`)
+          auditService.logAction('ATTENDANCE_OVERRIDE', 'attendance', sessionId, {
+            usn,
+            old_status: 'absent',
+            new_status: 'present',
+            subject_id: selectedSubject,
+          })
         }
       }
     } finally {
       setToggling(null)
     }
-  }, [matrix, toast])
+  }, [matrix, selectedSubject, toast])
 
   const refreshMatrix = useCallback(async () => {
     if (!selectedSubject) return
@@ -136,9 +149,12 @@ export function useAttendanceBook() {
       toast.error('Failed to delete session: ' + error.message)
     } else {
       toast.success('Session deleted successfully')
+      auditService.logAction('SESSION_DELETED', 'session', sessionId, {
+        subject_id: selectedSubject,
+      })
       refreshMatrix()
     }
-  }, [confirm, refreshMatrix, toast])
+  }, [confirm, selectedSubject, refreshMatrix, toast])
 
   const exportExcel = useCallback(() => {
     if (!matrix || !selectedSubject) return

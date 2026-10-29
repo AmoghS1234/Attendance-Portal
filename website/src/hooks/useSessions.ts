@@ -4,6 +4,7 @@ import type { SessionItem, AttendanceRecord, SubjectOptionItem } from '../servic
 import { useAuth } from '../contexts/AuthContext'
 import { useToast } from '../contexts/ToastContext'
 import { useConfirm } from '../contexts/ConfirmContext'
+import { auditService } from '../services/audit'
 
 export function useSessions() {
   const { user } = useAuth()
@@ -87,6 +88,10 @@ export function useSessions() {
       setIsModalOpen(false)
       setSelectedSubBatchId('')
       toast.success('Live attendance session started')
+      auditService.logAction('SESSION_STARTED', 'session', null, {
+        subject_id: selectedSubjectId,
+        sub_batch_id: selectedSubBatchId || null,
+      })
       loadData()
     }
     setModalLoading(false)
@@ -107,6 +112,7 @@ export function useSessions() {
       toast.error('Failed to end session: ' + error.message)
     } else {
       toast.success('Attendance session closed')
+      auditService.logAction('SESSION_ENDED', 'session', sessionId)
       loadData()
     }
   }, [confirm, loadData, toast])

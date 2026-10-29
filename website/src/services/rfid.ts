@@ -30,14 +30,14 @@ export const rfidService = {
   async getAll() {
     return supabase
       .from('rfid_tags')
-      .select('*, subjects(name, users(name), classes(name), subject_classes(class_id, classes(name))), sub_batches(name)')
+      .select('*, subjects(name, users!teacher_id(name), classes!class_id(name), subject_classes(class_id, classes!class_id(name))), sub_batches(name)')
       .order('created_at', { ascending: false })
   },
 
   async getSubjects() {
     return supabase
       .from('subjects')
-      .select('id, name, class_id, users(name), classes(name), subject_classes(class_id, classes(name))')
+      .select('id, name, class_id, users!teacher_id(name), classes!class_id(name), subject_classes(class_id, classes!class_id(name))')
   },
 
   async getSubBatches() {

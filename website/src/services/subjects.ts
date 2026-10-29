@@ -16,7 +16,8 @@ export interface SubjectItem {
 export interface SubjectInput {
   name: string
   code: string
-  class_id: string
+  class_id?: string
+  class_ids?: string[]
   additional_class_ids?: string[]
   teacher_id: string
   co_teacher_ids?: string[]
@@ -26,7 +27,7 @@ export const subjectsService = {
   async getAll() {
     return supabase
       .from('subjects')
-      .select('*, users(name), classes(name), subject_classes(class_id, classes(name)), subject_teachers(teacher_id, users(name))')
+      .select('*, users!teacher_id(name), classes!class_id(name), subject_classes(class_id, classes!class_id(name)), subject_teachers(teacher_id, users!teacher_id(name))')
       .order('created_at', { ascending: false })
   },
 
@@ -39,18 +40,25 @@ export const subjectsService = {
   },
 
   async create(input: SubjectInput) {
+    const allClassIds = Array.from(new Set(
+      input.class_ids && input.class_ids.length > 0
+        ? input.class_ids
+        : [input.class_id, ...(input.additional_class_ids || [])].filter(Boolean) as string[]
+    ))
+    const primaryClassId = allClassIds[0] || input.class_id || ''
+
     const res = await supabase.from('subjects').insert({
       name: input.name.trim(),
       code: input.code.toUpperCase().trim(),
-      class_id: input.class_id,
+      class_id: primaryClassId,
       teacher_id: input.teacher_id,
     }).select('id').single()
 
     if (res.error) return res
 
-    // Link additional sections for combined multi-class lectures
-    if (input.additional_class_ids && input.additional_class_ids.length > 0) {
-      const links = input.additional_class_ids.map((cid) => ({
+    // Link ALL enrolled classes into subject_classes so join table reflects complete roster
+    if (allClassIds.length > 0) {
+      const links = allClassIds.map((cid) => ({
         subject_id: res.data.id,
         class_id: cid,
       }))
@@ -61,6 +69,47 @@ export const subjectsService = {
     if (input.co_teacher_ids && input.co_teacher_ids.length > 0) {
       const teachers = input.co_teacher_ids.map((tid) => ({
         subject_id: res.data.id,
+        teacher_id: tid,
+        role: 'co_teacher',
+      }))
+      await supabase.from('subject_teachers').insert(teachers)
+    }
+
+    return res
+  },
+
+  async update(id: string, input: SubjectInput) {
+    const allClassIds = Array.from(new Set(
+      input.class_ids && input.class_ids.length > 0
+        ? input.class_ids
+        : [input.class_id, ...(input.additional_class_ids || [])].filter(Boolean) as string[]
+    ))
+    const primaryClassId = allClassIds[0] || input.class_id || ''
+
+    const res = await supabase.from('subjects').update({
+      name: input.name.trim(),
+      code: input.code.toUpperCase().trim(),
+      class_id: primaryClassId,
+      teacher_id: input.teacher_id,
+    }).eq('id', id)
+
+    if (res.error) return res
+
+    // Re-sync subject_classes
+    await supabase.from('subject_classes').delete().eq('subject_id', id)
+    if (allClassIds.length > 0) {
+      const links = allClassIds.map((cid) => ({
+        subject_id: id,
+        class_id: cid,
+      }))
+      await supabase.from('subject_classes').insert(links)
+    }
+
+    // Re-sync subject_teachers
+    await supabase.from('subject_teachers').delete().eq('subject_id', id)
+    if (input.co_teacher_ids && input.co_teacher_ids.length > 0) {
+      const teachers = input.co_teacher_ids.map((tid) => ({
+        subject_id: id,
         teacher_id: tid,
         role: 'co_teacher',
       }))

@@ -48,13 +48,13 @@ export const dashboardService = {
   async getActiveSessions() {
     return supabase
       .from('sessions')
-      .select('id, started_at, sub_batch_id, subjects(name, code, classes(name)), sub_batches(name), attendance(count)')
+      .select('id, started_at, sub_batch_id, subjects(name, code, classes!class_id(name)), sub_batches(name), attendance(count)')
       .eq('is_active', true)
       .order('started_at', { ascending: false })
   },
 
   async getTeacherSubjects() {
-    return supabase.from('subjects').select('id, name, class_id, classes(name)').order('name')
+    return supabase.from('subjects').select('id, name, class_id, classes!class_id(name)').order('name')
   },
 
   async getSubBatches() {

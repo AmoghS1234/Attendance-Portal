@@ -308,9 +308,11 @@ export default function Students() {
         title={
           <div className="flex items-center gap-2">
             <FileSpreadsheet className="w-5 h-5 text-primary" />
-            Bulk Import Students from CSV
+            <span>Bulk Import Students from CSV</span>
           </div>
         }
+        subtitle="Upload a roster CSV to quickly enroll students into a section"
+        maxWidth="lg"
         error={csvError}
       >
         <div className="space-y-4">

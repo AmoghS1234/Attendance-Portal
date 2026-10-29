@@ -42,12 +42,13 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
     <ConfirmContext.Provider value={{ confirm }}>
       {children}
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-background/80 backdrop-blur-sm p-4 sm:p-6 flex items-center justify-center min-h-screen">
           <div
-            className="absolute inset-0 bg-background/80 backdrop-blur-sm animate-in fade-in duration-150"
+            className="fixed inset-0 animate-in fade-in duration-150"
             onClick={handleCancel}
+            aria-hidden="true"
           />
-          <div className="relative bg-card border border-border rounded-2xl p-6 w-full max-w-md shadow-2xl animate-in zoom-in-95 duration-150">
+          <div className="relative bg-card border border-border rounded-2xl p-6 w-full max-w-md shadow-2xl z-10 my-auto animate-in zoom-in-95 duration-150">
             <button
               onClick={handleCancel}
               className="absolute top-4 right-4 text-muted-foreground hover:text-foreground transition-colors"

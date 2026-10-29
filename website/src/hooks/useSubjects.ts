@@ -18,6 +18,7 @@ export function useSubjects() {
   const [searchQuery, setSearchQuery] = useState('')
   
   const [showModal, setShowModal] = useState(false)
+  const [editingSubject, setEditingSubject] = useState<SubjectItem | null>(null)
   const [modalLoading, setModalLoading] = useState(false)
   const [modalError, setModalError] = useState<string | null>(null)
   const [newSubject, setNewSubject] = useState<SubjectInput>({ 
@@ -25,6 +26,7 @@ export function useSubjects() {
     code: '', 
     teacher_id: '', 
     class_id: '',
+    class_ids: [],
     additional_class_ids: [],
     co_teacher_ids: []
   })
@@ -36,42 +38,147 @@ export function useSubjects() {
         subjectsService.getTeachers(),
         subjectsService.getClasses()
       ])
-      if (sub.data) setSubjects(sub.data as unknown as SubjectItem[])
+      if (sub.error) {
+        console.error('Failed to load courses:', sub.error)
+        toast.error(`Error loading courses: ${sub.error.message}`)
+      } else if (sub.data) {
+        setSubjects(sub.data as unknown as SubjectItem[])
+      }
+
       if (t.data) setTeachers(t.data)
       if (c.data) setClasses(c.data)
+    } catch (err: unknown) {
+      console.error('Failed to load subjects data:', err)
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [toast])
 
   useEffect(() => {
-    loadData()
-  }, [loadData])
+    let isMounted = true
+    const fetchData = async () => {
+      try {
+        const [sub, t, c] = await Promise.all([
+          subjectsService.getAll(),
+          subjectsService.getTeachers(),
+          subjectsService.getClasses()
+        ])
+        if (!isMounted) return
+        if (sub.error) {
+          console.error('Failed to load courses:', sub.error)
+        } else if (sub.data) {
+          setSubjects(sub.data as unknown as SubjectItem[])
+        }
+        if (t.data) setTeachers(t.data)
+        if (c.data) setClasses(c.data)
+      } finally {
+        if (isMounted) setLoading(false)
+      }
+    }
+    fetchData()
+    return () => {
+      isMounted = false
+    }
+  }, [])
 
-  const createSubject = useCallback(async () => {
-    setModalLoading(true)
+  const openCreateModal = useCallback(() => {
+    setEditingSubject(null)
+    setNewSubject({ 
+      name: '', 
+      code: '', 
+      teacher_id: '', 
+      class_id: '',
+      class_ids: [],
+      additional_class_ids: [],
+      co_teacher_ids: [] 
+    })
     setModalError(null)
+    setShowModal(true)
+  }, [])
 
-    const { error } = await subjectsService.create(newSubject)
+  const openEditModal = useCallback((subject: SubjectItem) => {
+    setEditingSubject(subject)
+    const linkedClassIds = Array.from(new Set([
+      subject.class_id,
+      ...(subject.subject_classes?.map(sc => sc.class_id) || [])
+    ].filter(Boolean)))
+    const coTeacherIds = subject.subject_teachers?.map(st => st.teacher_id).filter(Boolean) || []
 
-    if (error) {
-      setModalError(error.message)
-      setModalLoading(false)
+    setNewSubject({
+      name: subject.name,
+      code: subject.code,
+      teacher_id: subject.teacher_id,
+      class_id: subject.class_id,
+      class_ids: linkedClassIds,
+      additional_class_ids: linkedClassIds.slice(1),
+      co_teacher_ids: coTeacherIds
+    })
+    setModalError(null)
+    setShowModal(true)
+  }, [])
+
+  const saveSubject = useCallback(async () => {
+    const selectedClasses = newSubject.class_ids && newSubject.class_ids.length > 0
+      ? newSubject.class_ids
+      : (newSubject.class_id ? [newSubject.class_id, ...(newSubject.additional_class_ids || [])] : [])
+
+    if (selectedClasses.length === 0) {
+      setModalError('Please select at least one class / section for this course.')
       return
     }
 
-    setShowModal(false)
-    setNewSubject({ name: '', code: '', teacher_id: '', class_id: '', additional_class_ids: [], co_teacher_ids: [] })
-    setModalLoading(false)
-    toast.success('Subject created successfully')
-    auditService.logAction('COURSE_CREATED', 'course', null, {
-      name: newSubject.name,
-      code: newSubject.code,
-      class_id: newSubject.class_id,
-      teacher_id: newSubject.teacher_id,
-    })
-    loadData()
-  }, [newSubject, loadData, toast])
+    if (!newSubject.name.trim() || !newSubject.code.trim() || !newSubject.teacher_id) {
+      setModalError('Please fill in course code, title, and lead faculty instructor.')
+      return
+    }
+
+    setModalLoading(true)
+    setModalError(null)
+
+    const payload: SubjectInput = {
+      ...newSubject,
+      class_ids: selectedClasses,
+      class_id: selectedClasses[0]
+    }
+
+    try {
+      if (editingSubject) {
+        const { error } = await subjectsService.update(editingSubject.id, payload)
+        if (error) {
+          setModalError(error.message)
+          return
+        }
+        toast.success('Course updated successfully')
+        auditService.logAction('COURSE_UPDATED', 'course', editingSubject.id, {
+          name: payload.name,
+          code: payload.code,
+          class_ids: payload.class_ids,
+        })
+      } else {
+        const { error } = await subjectsService.create(payload)
+        if (error) {
+          setModalError(error.message)
+          return
+        }
+        toast.success('Course created successfully')
+        auditService.logAction('COURSE_CREATED', 'course', null, {
+          name: payload.name,
+          code: payload.code,
+          class_ids: payload.class_ids,
+        })
+      }
+
+      setShowModal(false)
+      setEditingSubject(null)
+      setNewSubject({ name: '', code: '', teacher_id: '', class_id: '', class_ids: [], additional_class_ids: [], co_teacher_ids: [] })
+      await loadData()
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Unexpected error saving course'
+      setModalError(msg)
+    } finally {
+      setModalLoading(false)
+    }
+  }, [newSubject, editingSubject, loadData, toast])
 
   const deleteSubject = useCallback(async (id: string) => {
     const confirmed = await confirm({
@@ -101,7 +208,8 @@ export function useSubjects() {
         s.name.toLowerCase().includes(q) ||
         s.code?.toLowerCase().includes(q) ||
         s.users?.name?.toLowerCase().includes(q) ||
-        s.classes?.name?.toLowerCase().includes(q)
+        s.classes?.name?.toLowerCase().includes(q) ||
+        s.subject_classes?.some(sc => sc.classes?.name?.toLowerCase().includes(q))
     )
   }, [subjects, searchQuery])
 
@@ -115,12 +223,16 @@ export function useSubjects() {
     setSearchQuery,
     showModal,
     setShowModal,
+    editingSubject,
+    openCreateModal,
+    openEditModal,
     modalLoading,
     modalError,
     setModalError,
     newSubject,
     setNewSubject,
-    createSubject,
+    createSubject: saveSubject,
+    saveSubject,
     deleteSubject,
     refreshSubjects: loadData
   }

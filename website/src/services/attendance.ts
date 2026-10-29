@@ -35,7 +35,7 @@ export const attendanceService = {
   async getSubjects() {
     return supabase
       .from('subjects')
-      .select('id, name, code, class_id, classes(name), subject_classes(class_id, classes(name))')
+      .select('id, name, code, class_id, classes!class_id(name), subject_classes(class_id, classes!class_id(name))')
       .order('name')
   },
 

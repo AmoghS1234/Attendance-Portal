@@ -152,9 +152,11 @@ export default function StudentDashboard() {
         title={
           <div className="flex items-center gap-2">
             <BookOpen className="w-5 h-5 text-primary" /> 
-            {selectedSubject?.subject_name}
+            <span>{selectedSubject?.subject_name}</span>
           </div>
         }
+        subtitle={selectedSubject ? `Course Code: ${selectedSubject.subject_code} · Academic Attendance Ledger` : undefined}
+        maxWidth="lg"
       >
         <div className="space-y-4">
           <div className="flex justify-between items-center mb-6 bg-secondary/50 border border-border rounded-lg p-4">

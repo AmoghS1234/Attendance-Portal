@@ -56,8 +56,7 @@ def setup_hardware():
     _reader = SimpleMFRC522()
 
     # Initialize LCD Display (I2C)
-    # compat_mode=True adds extra delays for cheap HD44780 clones
-    # that don't follow standard timing specifications.
+    # auto_linebreaks=False ensures writing 16 chars doesn't trigger row overflow exceptions
     try:
         _lcd = CharLCD(
             i2c_expander='PCF8574',
@@ -67,7 +66,7 @@ def setup_hardware():
             rows=LCD_ROWS,
             dotsize=8,
             charmap='A02',
-            auto_linebreaks=True,
+            auto_linebreaks=False,
             backlight_enabled=True
         )
         _lcd.clear()
@@ -79,21 +78,30 @@ def setup_hardware():
 
 # ─── HARDWARE APIs (with Fallbacks) ──────────────────────────────────────────
 
+_last_line1 = None
+_last_line2 = None
+
 def display(line1, line2=""):
     """Write text to the LCD display (or print to stdout if simulation).
-    Formats strings to fit 16 characters."""
+    Formats strings to fit 16 characters. Overwrites in place to prevent LCD screen flickering."""
+    global _last_line1, _last_line2
+    line1 = (line1 or "")[:LCD_COLS]
+    line2 = (line2 or "")[:LCD_COLS]
     
-    # Trim to 16 chars
-    line1 = line1[:LCD_COLS]
-    line2 = line2[:LCD_COLS]
+    # Avoid redundant clear/rewrite cycles that cause LCD flicker
+    if line1 == _last_line1 and line2 == _last_line2:
+        return
+        
+    _last_line1 = line1
+    _last_line2 = line2
     
     if HAS_HARDWARE and _lcd:
         try:
-            _lcd.clear()
-            _lcd.write_string(line1)
-            if line2:
-                _lcd.cursor_pos = (1, 0)
-                _lcd.write_string(line2)
+            # Overwrite rows directly with padded spaces for flicker-free rendering
+            _lcd.cursor_pos = (0, 0)
+            _lcd.write_string(line1.ljust(LCD_COLS))
+            _lcd.cursor_pos = (1, 0)
+            _lcd.write_string(line2.ljust(LCD_COLS))
         except Exception as e:
             print(f"[LCD] Display error: {e}")
     else:

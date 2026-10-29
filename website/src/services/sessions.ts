@@ -40,7 +40,7 @@ export const sessionsService = {
   async getSessions(userRole?: string, userId?: string) {
     let query = supabase
       .from('sessions')
-      .select('*, subjects(name, classes(name), subject_classes(class_id, classes(name))), sub_batches(name), attendance(count)')
+      .select('*, subjects(name, classes!class_id(name), subject_classes(class_id, classes!class_id(name))), sub_batches(name), attendance(count)')
       .order('started_at', { ascending: false })
 
     if (userRole === 'teacher' && userId) {
@@ -51,7 +51,7 @@ export const sessionsService = {
   },
 
   async getSubjects(userRole?: string, userId?: string) {
-    let query = supabase.from('subjects').select('id, name, class_id, classes(name), subject_classes(class_id, classes(name))')
+    let query = supabase.from('subjects').select('id, name, class_id, classes!class_id(name), subject_classes(class_id, classes!class_id(name))')
     if (userRole === 'teacher' && userId) {
       query = query.eq('teacher_id', userId)
     }

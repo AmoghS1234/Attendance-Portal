@@ -25,6 +25,14 @@ export default function AttendanceBook() {
     sessionTotals
   } = useAttendanceBook()
 
+  const formatSubjectClass = (sub?: typeof currentSubject) => {
+    if (!sub) return '—'
+    const scNames = sub.subject_classes?.map(sc => sc.classes?.name).filter(Boolean) as string[] || []
+    const all = sub.classes?.name ? [sub.classes.name, ...scNames] : scNames
+    const unique = Array.from(new Set(all))
+    return unique.length > 0 ? unique.join(' + ') : '—'
+  }
+
   const getPercentageColor = (pct: number) => {
     if (pct >= 85) return 'text-emerald-500 dark:text-emerald-400'
     if (pct >= 75) return 'text-amber-500 dark:text-amber-400'
@@ -57,7 +65,7 @@ export default function AttendanceBook() {
           <div>
             <p><span className="font-semibold">Course Code:</span> {currentSubject?.code || '—'}</p>
             <p><span className="font-semibold">Course Title:</span> {currentSubject?.name || '—'}</p>
-            <p><span className="font-semibold">Class / Section:</span> {currentSubject?.classes?.name || '—'}</p>
+            <p><span className="font-semibold">Class / Section:</span> {formatSubjectClass(currentSubject)}</p>
           </div>
           <div className="text-right">
             <p><span className="font-semibold">Total Sessions:</span> {matrix?.sessions.length || 0}</p>
@@ -76,7 +84,7 @@ export default function AttendanceBook() {
               Attendance Register
             </h1>
             <p className="text-muted-foreground mt-1 text-sm">
-              {currentSubject ? `${currentSubject.code} · ${currentSubject.name} · ${currentSubject.classes?.name || 'Class'}` : 'Select a subject'}
+              {currentSubject ? `${currentSubject.code} · ${currentSubject.name} · ${formatSubjectClass(currentSubject)}` : 'Select a subject'}
               {matrix && matrix.sessions.length > 0 && ` · ${matrix.sessions.length} sessions · ${totalStudents} students`}
             </p>
           </div>
@@ -90,7 +98,7 @@ export default function AttendanceBook() {
               >
                 {subjects.map(s => (
                   <option key={s.id} value={s.id}>
-                    {s.code} — {s.name} ({s.classes?.name || 'Class'})
+                    {s.code} — {s.name} ({formatSubjectClass(s)})
                   </option>
                 ))}
               </select>

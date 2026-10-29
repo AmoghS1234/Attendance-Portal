@@ -73,14 +73,15 @@ def lookup_rfid(tag_id):
     """Look up an RFID tag in the local database.
     Returns dict {tag_id, subject_id, sub_batch_id, label, subject_name, subject_code, class_name, sub_batch_name} or None."""
     db = get_db()
+    clean_id = str(tag_id).strip()
     result = db.execute(
         """SELECT r.tag_id, r.subject_id, r.sub_batch_id, r.label, sub.name as subject_name, sub.code as subject_code, c.name as class_name, c.id as class_id, sb.name as sub_batch_name
            FROM rfid_tags r
            JOIN subjects sub ON r.subject_id = sub.id
-           JOIN classes c ON sub.class_id = c.id
+           LEFT JOIN classes c ON sub.class_id = c.id
            LEFT JOIN sub_batches sb ON r.sub_batch_id = sb.id
-           WHERE r.tag_id = ?""",
-        (tag_id,)
+           WHERE TRIM(r.tag_id) = TRIM(?)""",
+        (clean_id,)
     ).fetchone()
     if not result:
         db.close()
@@ -90,14 +91,15 @@ def lookup_rfid(tag_id):
     # Check if subject has combined classes
     joints = db.execute(
         """SELECT c.name FROM subject_classes sc
-           JOIN classes c ON sc.class_id = c.id
+           LEFT JOIN classes c ON sc.class_id = c.id
            WHERE sc.subject_id = ?""",
         (res['subject_id'],)
     ).fetchall()
     if joints:
-        extras = [j['name'] for j in joints if j['name'] != res['class_name']]
+        extras = [j['name'] for j in joints if j['name'] and j['name'] != res.get('class_name')]
         if extras:
-            res['class_name'] = f"{res['class_name']} + {' + '.join(extras)}"
+            base = res.get('class_name') or 'Class'
+            res['class_name'] = f"{base} + {' + '.join(extras)}"
     db.close()
     return res
 
@@ -206,8 +208,12 @@ def state_syncing():
         return "IDLE"
 
 
+_last_tag_scanned = None
+_last_scan_time = 0
+
 def state_idle():
     """Wait for an RFID tag scan or resync button."""
+    global _last_tag_scanned, _last_scan_time
     display("READY", "[A] Resync")
     result = wait_for_rfid_or_button()
     
@@ -217,19 +223,34 @@ def state_idle():
         return "IDLE"
         
     tag_id = result['value']
+    now = time.time()
     
     if not tag_id:
         return "IDLE"
     
-    tag_info = lookup_rfid(tag_id)
+    clean_tag = str(tag_id).strip()
+    
+    # Debounce card holding: if same tag scanned within 2.0s, ignore repeated triggers
+    if clean_tag == _last_tag_scanned and (now - _last_scan_time) < 2.0:
+        time.sleep(0.1)
+        return "IDLE"
+        
+    _last_tag_scanned = clean_tag
+    _last_scan_time = now
+    
+    print(f"\n[RFID SCAN] Tag UID: {clean_tag}")
+    tag_info = lookup_rfid(clean_tag)
     if not tag_info:
-        display("Unknown RFID Tag!", f"Tag: {tag_id[:16]}...")
+        print(f"⚠️  [RFID UNRECOGNIZED] Tag {clean_tag} is not registered in local database.")
+        print(f"    Map it at: Field & Appliances -> RFID Cards -> Map Tag: {clean_tag}")
+        display("Unknown Card!", f"ID:{clean_tag[:13]}")
         time.sleep(3)
         return "IDLE"
     
     # Store in global state for next states to use
     global _current_tag
     _current_tag = tag_info
+    print(f"✅ [RFID MATCH] Course: {tag_info['subject_code']} - {tag_info.get('class_name') or 'Class'}")
     return "RFID_SCANNED"
 
 
@@ -242,15 +263,22 @@ def state_rfid_scanned():
     """RFID tag recognized. Show subject code/class and wait for start."""
     global _current_tag
     tag = _current_tag
+    if not tag:
+        return "IDLE"
     
     # Display subject code and batch/class name
-    batch_info = tag['sub_batch_name'] if tag.get('sub_batch_name') else tag['class_name']
+    batch_info = tag['sub_batch_name'] if tag.get('sub_batch_name') else (tag.get('class_name') or 'Class')
     display(f"{tag['subject_code']} {batch_info}", "[A] OK  [B] X")
     print(f"  [A] Start Attendance  |  [B] Cancel")
     
+    # Give a 250ms settle delay so card touch / RF transient doesn't misfire button edge detection
+    time.sleep(0.25)
     key = wait_for_button("Press 'a' to start, 'b' to cancel", valid_keys=["a", "b"])
     
     if key == "b":
+        print("  Session start cancelled.")
+        display("Cancelled", "")
+        time.sleep(1)
         _current_tag = None
         return "IDLE"
     

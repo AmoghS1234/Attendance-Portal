@@ -34,12 +34,10 @@ export default function Sessions() {
 
   const formatSubjectClass = (sub?: { classes?: { name: string } | null; subject_classes?: { classes?: { name: string } | null }[] } | null) => {
     if (!sub) return '—'
-    const primary = sub.classes?.name || ''
-    const extras = sub.subject_classes?.map(sc => sc.classes?.name).filter(Boolean) || []
-    if (extras.length > 0) {
-      return primary ? `${primary} + ${extras.join(' + ')}` : extras.join(' + ')
-    }
-    return primary || '—'
+    const extras = sub.subject_classes?.map(sc => sc.classes?.name).filter(Boolean) as string[] || []
+    const all = sub.classes?.name ? [sub.classes.name, ...extras] : extras
+    const unique = Array.from(new Set(all))
+    return unique.length > 0 ? unique.join(' + ') : '—'
   }
 
   const sessionColumns: Column<SessionItem>[] = [

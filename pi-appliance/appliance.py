@@ -52,15 +52,24 @@ def toggle_network(state, ssid=None):
         run_cmd(f"sudo {script} {state} {Config.WIFI_INTERFACE}")
 
 
-def is_wifi_connected(timeout=1):
+def is_wifi_connected(timeout=2):
     """Check if we have an active internet connection via fast ICMP ping."""
     try:
-        result = subprocess.run(
+        # Check Cloudflare DNS (1.1.1.1)
+        res = subprocess.run(
             ["ping", "-c", "1", "-W", str(timeout), "1.1.1.1"],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL
         )
-        return result.returncode == 0
+        if res.returncode == 0:
+            return True
+        # Fallback check Google DNS (8.8.8.8)
+        res = subprocess.run(
+            ["ping", "-c", "1", "-W", str(timeout), "8.8.8.8"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL
+        )
+        return res.returncode == 0
     except Exception:
         return False
 
@@ -182,6 +191,9 @@ def state_syncing():
     """Push any pending data, then pull fresh metadata."""
     display("SYNCING", "Connecting...")
     
+    # Settle delay for DHCP and DNS resolution
+    time.sleep(1.5)
+    
     # Force time sync so attendance timestamps are correct
     subprocess.run(["timedatectl", "set-ntp", "true"], check=False)
     
@@ -196,7 +208,7 @@ def state_syncing():
 
     # 2. Pull fresh metadata
     display("Downloading data", "Syncing...")
-    pull_result = pull_initial_metadata()
+    pull_result = pull_initial_metadata(retries=3, delay=2)
     
     if pull_result:
         display("Sync Complete!", "* Ready")

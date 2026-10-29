@@ -1,8 +1,13 @@
 import os
+import time
+import traceback
 from dotenv import load_dotenv
 from supabase import create_client, Client
 from app.database import get_db
 
+BASE_DIR = os.path.abspath(os.path.dirname(os.path.dirname(os.path.dirname(__file__))))
+load_dotenv(os.path.join(BASE_DIR, '.env'))
+# Fallback to local working directory .env if present
 load_dotenv()
 
 url: str = os.environ.get("SUPABASE_URL")
@@ -25,7 +30,7 @@ def check_connection():
         return False
 
 
-def pull_initial_metadata():
+def pull_initial_metadata(retries=3, delay=2):
     """Download only the metadata needed to resolve RFID scans.
     
     Security: We deliberately do NOT pull the users table (contains offline PINs,
@@ -36,127 +41,148 @@ def pull_initial_metadata():
         return False
         
     print("[SYNC] Pulling initial metadata from Supabase...")
-    db = get_db()
     
-    try:
-        # 1. Pull Classes (names for display)
-        classes = supabase.table("classes").select("id, name").execute()
-        if classes.data is not None:
-            remote_class_ids = [c['id'] for c in classes.data]
-            if remote_class_ids:
-                placeholders = ','.join(['?'] * len(remote_class_ids))
-                db.execute(f"DELETE FROM classes WHERE id NOT IN ({placeholders}) AND id NOT IN (SELECT DISTINCT class_id FROM subjects)", remote_class_ids)
-            else:
-                db.execute("DELETE FROM classes WHERE id NOT IN (SELECT DISTINCT class_id FROM subjects)")
-            for c in classes.data:
-                db.execute(
-                    "INSERT OR REPLACE INTO classes (id, name) VALUES (?, ?)",
-                    (c['id'], c['name'])
-                )
-
-        # 1.2 Pull Sub-Batches (for lab / tutorial groups)
-        sub_batches = supabase.table("sub_batches").select("id, class_id, name").execute()
-        if sub_batches.data is not None:
-            remote_sb_ids = [sb['id'] for sb in sub_batches.data]
-            if remote_sb_ids:
-                placeholders = ','.join(['?'] * len(remote_sb_ids))
-                db.execute(f"DELETE FROM sub_batches WHERE id NOT IN ({placeholders})", remote_sb_ids)
-            else:
-                db.execute("DELETE FROM sub_batches")
-            for sb in sub_batches.data:
-                db.execute(
-                    "INSERT OR REPLACE INTO sub_batches (id, class_id, name) VALUES (?, ?, ?)",
-                    (sb['id'], sb['class_id'], sb['name'])
-                )
-
-        # 1.5 Pull Subjects (with code)
-        subjects = supabase.table("subjects").select("id, name, code, class_id, teacher_id").execute()
-        if subjects.data is not None:
-            remote_sub_ids = [sub['id'] for sub in subjects.data]
-            if remote_sub_ids:
-                placeholders = ','.join(['?'] * len(remote_sub_ids))
-                db.execute(
-                    f"DELETE FROM subjects WHERE id NOT IN ({placeholders}) AND id NOT IN (SELECT DISTINCT subject_id FROM sessions WHERE synced = 0)",
-                    remote_sub_ids
-                )
-            for sub in subjects.data:
-                db.execute(
-                    "INSERT OR REPLACE INTO subjects (id, name, code, class_id, teacher_id) VALUES (?, ?, ?, ?, ?)",
-                    (sub['id'], sub['name'], sub['code'], sub['class_id'], sub['teacher_id'])
-                )
-
-        # 1.6 Pull Subject Classes (for combined multi-class lectures)
-        subject_classes = supabase.table("subject_classes").select("subject_id, class_id").execute()
-        if subject_classes.data is not None:
-            db.execute("DELETE FROM subject_classes")
-            for sc in subject_classes.data:
-                db.execute(
-                    "INSERT OR REPLACE INTO subject_classes (subject_id, class_id) VALUES (?, ?)",
-                    (sc['subject_id'], sc['class_id'])
-                )
-
-        # 1.7 Pull Subject Teachers (for co-teachers)
+    for attempt in range(1, retries + 1):
+        db = get_db()
         try:
-            subject_teachers = supabase.table("subject_teachers").select("subject_id, teacher_id, role").execute()
-            if subject_teachers.data is not None:
-                db.execute("DELETE FROM subject_teachers")
-                for st in subject_teachers.data:
+            # Disable foreign key checks during cloud synchronization
+            # to prevent constraint deadlocks when refreshing cache tables out of order
+            db.execute("PRAGMA foreign_keys=OFF")
+
+            # 1. Pull Classes (names for display)
+            classes = supabase.table("classes").select("id, name").execute()
+            if classes.data is not None:
+                remote_class_ids = [c['id'] for c in classes.data]
+                if remote_class_ids:
+                    placeholders = ','.join(['?'] * len(remote_class_ids))
+                    db.execute(f"DELETE FROM classes WHERE id NOT IN ({placeholders}) AND id NOT IN (SELECT DISTINCT class_id FROM subjects)", remote_class_ids)
+                else:
+                    db.execute("DELETE FROM classes WHERE id NOT IN (SELECT DISTINCT class_id FROM subjects)")
+                for c in classes.data:
                     db.execute(
-                        "INSERT OR REPLACE INTO subject_teachers (subject_id, teacher_id, role) VALUES (?, ?, ?)",
-                        (st['subject_id'], st['teacher_id'], st.get('role', 'co_teacher'))
+                        "INSERT OR REPLACE INTO classes (id, name) VALUES (?, ?)",
+                        (c['id'], c['name'])
                     )
-        except Exception:
-            pass
 
-        # 2. Pull RFID Tags (tag→subject mapping with optional sub_batch_id)
-        # Reconcile deletions: remove any cached tag that has been unlinked/deleted in Supabase
-        tags = supabase.table("rfid_tags").select("tag_id, subject_id, sub_batch_id, label").execute()
-        if tags.data is not None:
-            remote_tag_ids = [str(t['tag_id']).strip() for t in tags.data]
-            if remote_tag_ids:
-                placeholders = ','.join(['?'] * len(remote_tag_ids))
-                db.execute(f"DELETE FROM rfid_tags WHERE tag_id NOT IN ({placeholders})", remote_tag_ids)
+            # 1.2 Pull Sub-Batches (for lab / tutorial groups)
+            sub_batches = supabase.table("sub_batches").select("id, class_id, name").execute()
+            if sub_batches.data is not None:
+                remote_sb_ids = [sb['id'] for sb in sub_batches.data]
+                if remote_sb_ids:
+                    placeholders = ','.join(['?'] * len(remote_sb_ids))
+                    db.execute(f"DELETE FROM sub_batches WHERE id NOT IN ({placeholders})", remote_sb_ids)
+                else:
+                    db.execute("DELETE FROM sub_batches")
+                for sb in sub_batches.data:
+                    db.execute(
+                        "INSERT OR REPLACE INTO sub_batches (id, class_id, name) VALUES (?, ?, ?)",
+                        (sb['id'], sb['class_id'], sb['name'])
+                    )
+
+            # 1.5 Pull Subjects (with code)
+            subjects = supabase.table("subjects").select("id, name, code, class_id, teacher_id").execute()
+            if subjects.data is not None:
+                remote_sub_ids = [sub['id'] for sub in subjects.data]
+                if remote_sub_ids:
+                    placeholders = ','.join(['?'] * len(remote_sub_ids))
+                    db.execute(
+                        f"DELETE FROM subjects WHERE id NOT IN ({placeholders}) AND id NOT IN (SELECT DISTINCT subject_id FROM sessions WHERE synced = 0)",
+                        remote_sub_ids
+                    )
+                for sub in subjects.data:
+                    db.execute(
+                        "INSERT OR REPLACE INTO subjects (id, name, code, class_id, teacher_id) VALUES (?, ?, ?, ?, ?)",
+                        (sub['id'], sub['name'], sub['code'], sub['class_id'], sub['teacher_id'])
+                    )
+
+            # 1.6 Pull Subject Classes (for combined multi-class lectures)
+            subject_classes = supabase.table("subject_classes").select("subject_id, class_id").execute()
+            if subject_classes.data is not None:
+                db.execute("DELETE FROM subject_classes")
+                for sc in subject_classes.data:
+                    db.execute(
+                        "INSERT OR REPLACE INTO subject_classes (subject_id, class_id) VALUES (?, ?)",
+                        (sc['subject_id'], sc['class_id'])
+                    )
+
+            # 1.7 Pull Subject Teachers (for co-teachers)
+            try:
+                subject_teachers = supabase.table("subject_teachers").select("subject_id, teacher_id, role").execute()
+                if subject_teachers.data is not None:
+                    db.execute("DELETE FROM subject_teachers")
+                    for st in subject_teachers.data:
+                        db.execute(
+                            "INSERT OR REPLACE INTO subject_teachers (subject_id, teacher_id, role) VALUES (?, ?, ?)",
+                            (st['subject_id'], st['teacher_id'], st.get('role', 'co_teacher'))
+                        )
+            except Exception:
+                pass
+
+            # 2. Pull RFID Tags (tag→subject mapping with optional sub_batch_id)
+            tags = supabase.table("rfid_tags").select("tag_id, subject_id, sub_batch_id, label").execute()
+            if tags.data is not None:
+                remote_tag_ids = [str(t['tag_id']).strip() for t in tags.data]
+                if remote_tag_ids:
+                    placeholders = ','.join(['?'] * len(remote_tag_ids))
+                    db.execute(f"DELETE FROM rfid_tags WHERE tag_id NOT IN ({placeholders})", remote_tag_ids)
+                else:
+                    db.execute("DELETE FROM rfid_tags")
+                for t in tags.data:
+                    db.execute(
+                        "INSERT OR REPLACE INTO rfid_tags (tag_id, subject_id, sub_batch_id, label) VALUES (?, ?, ?, ?)",
+                        (str(t['tag_id']).strip(), t['subject_id'], t.get('sub_batch_id'), t['label'])
+                    )
+
+            # 3. Pull all Students (with sub_batch_id)
+            students = supabase.table("students").select("usn, name, class_id, sub_batch_id").execute()
+            if students.data is not None:
+                remote_usns = [s['usn'] for s in students.data]
+                if remote_usns:
+                    placeholders = ','.join(['?'] * len(remote_usns))
+                    db.execute(
+                        f"DELETE FROM students WHERE usn NOT IN ({placeholders}) AND usn NOT IN (SELECT DISTINCT usn FROM attendance WHERE synced = 0)",
+                        remote_usns
+                    )
+                for s in students.data:
+                    db.execute(
+                        "INSERT OR REPLACE INTO students (usn, name, class_id, sub_batch_id) VALUES (?, ?, ?, ?)",
+                        (s['usn'], s['name'], s['class_id'], s.get('sub_batch_id'))
+                    )
+
+            # 4. Pull all registered Devices
+            db.execute("DELETE FROM device_registry WHERE synced = 1")
+            devices = supabase.table("device_registry").select("usn, mac_address, registered_at").execute()
+            if devices.data is not None:
+                for d in devices.data:
+                    db.execute(
+                        "INSERT OR REPLACE INTO device_registry (usn, mac_address, registered_at, synced) VALUES (?, UPPER(?), ?, 1)",
+                        (d['usn'], d['mac_address'], d['registered_at'])
+                    )
+
+            # Clean up orphaned mappings
+            db.execute("DELETE FROM subject_classes WHERE subject_id NOT IN (SELECT id FROM subjects) OR class_id NOT IN (SELECT id FROM classes)")
+            db.execute("DELETE FROM subject_teachers WHERE subject_id NOT IN (SELECT id FROM subjects)")
+            db.execute("DELETE FROM rfid_tags WHERE subject_id NOT IN (SELECT id FROM subjects)")
+
+            db.execute("PRAGMA foreign_keys=ON")
+            db.commit()
+            print("[SYNC] Initial metadata pulled successfully.")
+            return True
+        except Exception as e:
+            print(f"[SYNC] Attempt {attempt}/{retries} error pulling initial metadata: {e}")
+            traceback.print_exc()
+            if attempt < retries:
+                print(f"[SYNC] Retrying sync in {delay}s...")
+                time.sleep(delay)
             else:
-                db.execute("DELETE FROM rfid_tags")
-            for t in tags.data:
-                db.execute(
-                    "INSERT OR REPLACE INTO rfid_tags (tag_id, subject_id, sub_batch_id, label) VALUES (?, ?, ?, ?)",
-                    (str(t['tag_id']).strip(), t['subject_id'], t.get('sub_batch_id'), t['label'])
-                )
-
-        # 3. Pull all Students (with sub_batch_id)
-        students = supabase.table("students").select("usn, name, class_id, sub_batch_id").execute()
-        if students.data is not None:
-            remote_usns = [s['usn'] for s in students.data]
-            if remote_usns:
-                placeholders = ','.join(['?'] * len(remote_usns))
-                db.execute(
-                    f"DELETE FROM students WHERE usn NOT IN ({placeholders}) AND usn NOT IN (SELECT DISTINCT usn FROM attendance WHERE synced = 0)",
-                    remote_usns
-                )
-            for s in students.data:
-                db.execute(
-                    "INSERT OR REPLACE INTO students (usn, name, class_id, sub_batch_id) VALUES (?, ?, ?, ?)",
-                    (s['usn'], s['name'], s['class_id'], s.get('sub_batch_id'))
-                )
-
-        # 4. Pull all registered Devices (reconcile by clearing synced = 1 to reflect cloud unlinks)
-        db.execute("DELETE FROM device_registry WHERE synced = 1")
-        devices = supabase.table("device_registry").select("usn, mac_address, registered_at").execute()
-        for d in devices.data:
-            db.execute(
-                "INSERT OR REPLACE INTO device_registry (usn, mac_address, registered_at, synced) VALUES (?, UPPER(?), ?, 1)",
-                (d['usn'], d['mac_address'], d['registered_at'])
-            )
-
-        db.commit()
-        print("[SYNC] Initial metadata pulled successfully.")
-        return True
-    except Exception as e:
-        print(f"[SYNC] Error pulling initial metadata (offline?): {e}")
-        return False
-    finally:
-        db.close()
+                return False
+        finally:
+            try:
+                db.execute("PRAGMA foreign_keys=ON")
+            except Exception:
+                pass
+            db.close()
+    return False
 
 
 def pull_class_metadata(class_id, subject_id=None):
@@ -169,6 +195,7 @@ def pull_class_metadata(class_id, subject_id=None):
     db = get_db()
     
     try:
+        db.execute("PRAGMA foreign_keys=OFF")
         class_ids = [class_id] if class_id else []
         if subject_id:
             joints = db.execute("SELECT class_id FROM subject_classes WHERE subject_id = ?", (subject_id,)).fetchall()
@@ -177,10 +204,11 @@ def pull_class_metadata(class_id, subject_id=None):
                     class_ids.append(j['class_id'])
             try:
                 remote_sc = supabase.table("subject_classes").select("class_id").eq("subject_id", subject_id).execute()
-                for r in remote_sc.data:
-                    if r['class_id'] not in class_ids:
-                        class_ids.append(r['class_id'])
-                        db.execute("INSERT OR REPLACE INTO subject_classes (subject_id, class_id) VALUES (?, ?)", (subject_id, r['class_id']))
+                if remote_sc.data:
+                    for r in remote_sc.data:
+                        if r['class_id'] not in class_ids:
+                            class_ids.append(r['class_id'])
+                            db.execute("INSERT OR REPLACE INTO subject_classes (subject_id, class_id) VALUES (?, ?)", (subject_id, r['class_id']))
             except Exception:
                 pass
 
@@ -190,21 +218,22 @@ def pull_class_metadata(class_id, subject_id=None):
         for cid in class_ids:
             # 1. Pull Sub-batches for this class
             sub_batches = supabase.table("sub_batches").select("id, class_id, name").eq("class_id", cid).execute()
-            for sb in sub_batches.data:
-                db.execute(
-                    "INSERT OR REPLACE INTO sub_batches (id, class_id, name) VALUES (?, ?, ?)",
-                    (sb['id'], sb['class_id'], sb['name'])
-                )
+            if sub_batches.data:
+                for sb in sub_batches.data:
+                    db.execute(
+                        "INSERT OR REPLACE INTO sub_batches (id, class_id, name) VALUES (?, ?, ?)",
+                        (sb['id'], sb['class_id'], sb['name'])
+                    )
 
             # 2. Pull Students for this class (including sub_batch_id)
             students = supabase.table("students").select("usn, name, class_id, sub_batch_id").eq("class_id", cid).execute()
-            
-            for s in students.data:
-                db.execute(
-                    "INSERT OR REPLACE INTO students (usn, name, class_id, sub_batch_id) VALUES (?, ?, ?, ?)",
-                    (s['usn'], s['name'], s['class_id'], s.get('sub_batch_id'))
-                )
-                all_usns.append(s['usn'])
+            if students.data:
+                for s in students.data:
+                    db.execute(
+                        "INSERT OR REPLACE INTO students (usn, name, class_id, sub_batch_id) VALUES (?, ?, ?, ?)",
+                        (s['usn'], s['name'], s['class_id'], s.get('sub_batch_id'))
+                    )
+                    all_usns.append(s['usn'])
 
         # 3. Pull Device Registry only for students in these classes
         if all_usns:
@@ -215,12 +244,14 @@ def pull_class_metadata(class_id, subject_id=None):
             for i in range(0, len(all_usns), chunk_size):
                 chunk = all_usns[i:i + chunk_size]
                 devices = supabase.table("device_registry").select("usn, mac_address, registered_at").in_("usn", chunk).execute()
-                for d in devices.data:
-                    db.execute(
-                        "INSERT OR REPLACE INTO device_registry (usn, mac_address, registered_at, synced) VALUES (?, UPPER(?), ?, 1)",
-                        (d['usn'], d['mac_address'], d['registered_at'])
-                    )
+                if devices.data:
+                    for d in devices.data:
+                        db.execute(
+                            "INSERT OR REPLACE INTO device_registry (usn, mac_address, registered_at, synced) VALUES (?, UPPER(?), ?, 1)",
+                            (d['usn'], d['mac_address'], d['registered_at'])
+                        )
 
+        db.execute("PRAGMA foreign_keys=ON")
         db.commit()
         print("[SYNC] Class metadata pulled successfully.")
         return True
@@ -228,6 +259,10 @@ def pull_class_metadata(class_id, subject_id=None):
         print(f"[SYNC] Error pulling class metadata: {e}")
         return False
     finally:
+        try:
+            db.execute("PRAGMA foreign_keys=ON")
+        except Exception:
+            pass
         db.close()
 
 

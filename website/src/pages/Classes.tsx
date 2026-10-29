@@ -1,7 +1,9 @@
-import { Plus, Trash2, Search, Users, Loader2, Layers, X } from 'lucide-react'
+import { Plus, Trash2, Search, Loader2, X } from 'lucide-react'
 import DataTable from '../components/DataTable'
 import type { Column } from '../components/DataTable'
 import Modal from '../components/Modal'
+import { Button } from '../components/ui/Button'
+import { Badge } from '../components/ui/Badge'
 import { useClasses } from '../hooks/useClasses'
 import type { ClassItem } from '../services/classes'
 
@@ -76,15 +78,19 @@ export default function Classes() {
     { 
       header: 'Total Students', 
       accessor: (c) => (
-        <span className="px-2.5 py-1 rounded bg-secondary text-foreground text-xs font-medium border border-border">
+        <Badge variant="secondary" size="sm">
           {studentCounts[c.id] || 0} enrolled
-        </span>
+        </Badge>
       ) 
     },
     { 
       header: '', 
       accessor: (c) => (
-        <button onClick={() => deleteClass(c.id)} className="text-muted-foreground hover:text-red-400 transition-colors p-1.5 rounded hover:bg-red-500/10 float-right">
+        <button 
+          onClick={() => deleteClass(c.id)} 
+          className="text-muted-foreground hover:text-destructive transition-colors p-1.5 rounded hover:bg-destructive/10 float-right"
+          title="Delete Section"
+        >
           <Trash2 className="w-4 h-4" />
         </button>
       ) 
@@ -101,15 +107,21 @@ export default function Classes() {
     <div className="space-y-6 page-enter">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-foreground tracking-tight">Classes &amp; Lab Batches</h1>
-          <p className="text-muted-foreground mt-1">Manage academic sections and subdivided lab/tutorial practical batches</p>
+          <div className="flex items-center gap-2">
+            <h1 className="text-2xl font-bold text-foreground tracking-tight">Classes &amp; Lab Batches</h1>
+            <Badge variant="secondary" size="sm">{classes.length} Classes</Badge>
+          </div>
+          <p className="text-muted-foreground mt-1 text-sm">
+            Manage academic sections and subdivided lab/tutorial practical batches
+          </p>
         </div>
-        <button
+        <Button
+          variant="primary"
+          icon={<Plus className="w-4 h-4" />}
           onClick={() => { setShowModal(true); setModalError(null); }}
-          className="flex items-center gap-2 px-4 py-2 bg-primary hover:bg-primary/90 text-white text-sm font-semibold rounded-lg transition-colors shrink-0 shadow-xs"
         >
-          <Plus className="w-4 h-4" /> Add Class
-        </button>
+          Add Class
+        </Button>
       </div>
 
       <div className="relative max-w-md">
@@ -131,26 +143,35 @@ export default function Classes() {
       <Modal
         isOpen={showModal}
         onClose={() => setShowModal(false)}
-        title={<div className="flex items-center gap-2"><Users className="w-5 h-5 text-primary" /> Create Class / Section</div>}
+        title="Create Class / Section"
         error={modalError}
       >
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-muted-foreground mb-1">Class / Section Name</label>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+              Class / Section Name
+            </label>
             <input 
-              className="w-full px-3 py-2.5 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary" 
+              className="w-full px-3 py-2 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary text-sm" 
               placeholder="e.g. 5th Sem CSE - Section A" 
               value={newClassName} 
               onChange={(e) => setNewClassName(e.target.value)} 
             />
           </div>
-          <button 
-            onClick={createClass} 
-            disabled={modalLoading || !newClassName.trim()}
-            className="w-full py-2.5 bg-primary hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold rounded-lg transition-colors mt-6 shadow-xs"
-          >
-            {modalLoading ? 'Creating...' : 'Create Class'}
-          </button>
+          <div className="pt-3 flex gap-3">
+            <Button variant="outline" className="flex-1" onClick={() => setShowModal(false)}>
+              Cancel
+            </Button>
+            <Button 
+              variant="primary" 
+              className="flex-1" 
+              isLoading={modalLoading} 
+              disabled={!newClassName.trim()} 
+              onClick={createClass}
+            >
+              Create Class
+            </Button>
+          </div>
         </div>
       </Modal>
 
@@ -158,33 +179,37 @@ export default function Classes() {
       <Modal
         isOpen={showBatchModal}
         onClose={() => setShowBatchModal(false)}
-        title={
-          <div className="flex items-center gap-2">
-            <Layers className="w-5 h-5 text-primary" /> 
-            Add Lab Batch to {selectedClassForBatch?.name}
-          </div>
-        }
+        title={`Add Lab Batch to ${selectedClassForBatch?.name || ''}`}
       >
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-muted-foreground mb-1">Sub-Batch Name</label>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+              Sub-Batch Name
+            </label>
             <input 
-              className="w-full px-3 py-2.5 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary" 
+              className="w-full px-3 py-2 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary text-sm" 
               placeholder="e.g. Batch A1 (Roll 1-30)" 
               value={newBatchName} 
               onChange={(e) => setNewBatchName(e.target.value)} 
             />
-            <p className="text-xs text-muted-foreground mt-1.5">
+            <p className="text-[11px] text-muted-foreground mt-1.5">
               Used for splitting practical laboratory sessions, tutorials, or project batches.
             </p>
           </div>
-          <button 
-            onClick={createSubBatch} 
-            disabled={modalLoading || !newBatchName.trim()}
-            className="w-full py-2.5 bg-primary hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold rounded-lg transition-colors mt-6 shadow-xs"
-          >
-            {modalLoading ? 'Adding...' : 'Add Lab Batch'}
-          </button>
+          <div className="pt-3 flex gap-3">
+            <Button variant="outline" className="flex-1" onClick={() => setShowBatchModal(false)}>
+              Cancel
+            </Button>
+            <Button 
+              variant="primary" 
+              className="flex-1" 
+              isLoading={modalLoading} 
+              disabled={!newBatchName.trim()} 
+              onClick={createSubBatch}
+            >
+              Add Lab Batch
+            </Button>
+          </div>
         </div>
       </Modal>
     </div>

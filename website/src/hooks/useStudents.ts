@@ -16,11 +16,18 @@ export function useStudents() {
   const [subBatches, setSubBatches] = useState<{ id: string; name: string; class_id: string }[]>([])
   const [devices, setDevices] = useState<{ usn: string; mac_address: string }[]>([])
   const [searchQuery, setSearchQuery] = useState('')
+  const [selectedClassFilter, setSelectedClassFilter] = useState<string>('')
   
+  // Single Student Modal State
   const [showModal, setShowModal] = useState(false)
   const [modalLoading, setModalLoading] = useState(false)
   const [modalError, setModalError] = useState<string | null>(null)
   const [newStudent, setNewStudent] = useState<StudentInput>({ usn: '', name: '', class_id: '', sub_batch_id: '' })
+
+  // Bulk CSV Import Modal State
+  const [showCsvModal, setShowCsvModal] = useState(false)
+  const [csvLoading, setCsvLoading] = useState(false)
+  const [csvError, setCsvError] = useState<string | null>(null)
 
   const loadData = useCallback(async () => {
     try {
@@ -62,6 +69,76 @@ export function useStudents() {
     loadData()
   }, [newStudent, loadData, toast])
 
+  const importCsv = useCallback(async (targetClassId: string, csvText: string) => {
+    setCsvLoading(true)
+    setCsvError(null)
+
+    try {
+      const lines = csvText.split(/\r?\n/).map(l => l.trim()).filter(Boolean)
+      if (lines.length === 0) {
+        setCsvError('The CSV file is empty.')
+        setCsvLoading(false)
+        return
+      }
+
+      // Detect header row
+      let startIndex = 0
+      const firstLine = lines[0].toLowerCase()
+      if (firstLine.includes('usn') || firstLine.includes('roll') || firstLine.includes('name')) {
+        startIndex = 1
+      }
+
+      const availableBatches = subBatches.filter(b => b.class_id === targetClassId)
+      const parsedStudents: StudentInput[] = []
+
+      for (let i = startIndex; i < lines.length; i++) {
+        const parts = lines[i].split(',').map(p => p.trim().replace(/^["']|["']$/g, ''))
+        if (parts.length < 2) continue
+
+        const usn = parts[0].toUpperCase()
+        const name = parts[1]
+        const rawBatch = parts[2] ? parts[2].toLowerCase() : null
+
+        let subBatchId: string | null = null
+        if (rawBatch) {
+          const matchedBatch = availableBatches.find(b => 
+            b.name.toLowerCase() === rawBatch || 
+            b.name.toLowerCase().includes(rawBatch)
+          )
+          if (matchedBatch) subBatchId = matchedBatch.id
+        }
+
+        if (usn && name) {
+          parsedStudents.push({
+            usn,
+            name,
+            class_id: targetClassId || null,
+            sub_batch_id: subBatchId
+          })
+        }
+      }
+
+      if (parsedStudents.length === 0) {
+        setCsvError('No valid student rows found in the CSV. Format: USN, Name, OptionalBatch')
+        setCsvLoading(false)
+        return
+      }
+
+      const { error } = await studentsService.createBatch(parsedStudents)
+      if (error) {
+        setCsvError(error.message)
+      } else {
+        toast.success(`Successfully enrolled ${parsedStudents.length} students`)
+        setShowCsvModal(false)
+        loadData()
+      }
+    } catch (e) {
+      setCsvError((e as Error).message || 'Failed to parse CSV file.')
+    } finally {
+      setCsvLoading(false)
+    }
+  }, [subBatches, loadData, toast])
+
   const deleteStudent = useCallback(async (usn: string) => {
     const confirmed = await confirm({
       title: 'Delete Student Record',
@@ -101,26 +178,33 @@ export function useStudents() {
   }, [confirm, loadData, toast])
 
   const filteredStudents = useMemo(() => {
+    let result = students
+    if (selectedClassFilter) {
+      result = result.filter(s => s.class_id === selectedClassFilter)
+    }
     const q = searchQuery.toLowerCase().trim()
-    if (!q) return students
-    return students.filter(
+    if (!q) return result
+    return result.filter(
       (s) =>
         s.usn.toLowerCase().includes(q) ||
         s.name.toLowerCase().includes(q) ||
         s.classes?.name?.toLowerCase().includes(q) ||
         s.sub_batches?.name?.toLowerCase().includes(q)
     )
-  }, [students, searchQuery])
+  }, [students, selectedClassFilter, searchQuery])
 
   return {
     user,
     loading,
     students: filteredStudents,
+    rawTotalCount: students.length,
     classes,
     subBatches,
     devices,
     searchQuery,
     setSearchQuery,
+    selectedClassFilter,
+    setSelectedClassFilter,
     showModal,
     setShowModal,
     modalLoading,
@@ -129,6 +213,12 @@ export function useStudents() {
     newStudent,
     setNewStudent,
     createStudent,
+    showCsvModal,
+    setShowCsvModal,
+    csvLoading,
+    csvError,
+    setCsvError,
+    importCsv,
     deleteStudent,
     unlinkDevice,
     refreshStudents: loadData

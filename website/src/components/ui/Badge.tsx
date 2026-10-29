@@ -1,7 +1,7 @@
 import React from 'react'
 
 export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
-  variant?: 'default' | 'secondary' | 'success' | 'warning' | 'destructive' | 'outline'
+  variant?: 'default' | 'primary' | 'secondary' | 'success' | 'warning' | 'destructive' | 'outline'
   size?: 'sm' | 'md'
 }
 
@@ -22,6 +22,8 @@ export const Badge: React.FC<BadgeProps> = ({
 
   const variantStyles = {
     default:
+      'bg-primary/10 text-primary border border-primary/20',
+    primary:
       'bg-primary/10 text-primary border border-primary/20',
     secondary:
       'bg-secondary text-secondary-foreground border border-border',

@@ -1,6 +1,12 @@
-import { Users, Clock, Layers, Smartphone, AlertCircle, GraduationCap, BookOpen, Tag, Plus, Loader2 } from 'lucide-react'
+import { 
+  Users, Clock, Layers, Smartphone, GraduationCap, 
+  BookOpen, Plus, Radio, ArrowRight 
+} from 'lucide-react'
 import StatCard from '../components/StatCard'
 import Modal from '../components/Modal'
+import { Button } from '../components/ui/Button'
+import { Badge } from '../components/ui/Badge'
+import { Card, CardHeader, CardTitle, CardContent } from '../components/ui/Card'
 import { useDashboard } from '../hooks/useDashboard'
 
 export default function Dashboard() {
@@ -8,11 +14,15 @@ export default function Dashboard() {
     user,
     loading,
     stats,
+    activeSessions,
     isModalOpen,
     setIsModalOpen,
     subjects,
+    subBatches,
     selectedSubjectId,
     setSelectedSubjectId,
+    selectedSubBatchId,
+    setSelectedSubBatchId,
     modalLoading,
     modalError,
     startSession,
@@ -23,125 +33,211 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6 page-enter">
-      <div className="bg-card border border-border p-6 rounded-2xl shadow-sm">
-        <h1 className="text-2xl font-bold text-foreground tracking-tight">Dashboard</h1>
-        <p className="text-muted-foreground mt-1">Welcome back, {user?.name}</p>
+      {/* Header Banner */}
+      <div className="bg-card border border-border p-6 rounded-xl shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2">
+            <h1 className="text-2xl font-bold text-foreground tracking-tight">Academic Dashboard</h1>
+            <Badge variant="secondary" size="sm" className="capitalize">{user?.role}</Badge>
+          </div>
+          <p className="text-muted-foreground mt-1 text-sm">
+            Welcome back, {user?.name}. Institutional attendance overview and operations.
+          </p>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <Button
+            variant="primary"
+            icon={<Plus className="w-4 h-4" />}
+            onClick={() => setIsModalOpen(true)}
+          >
+            Start Session
+          </Button>
+          <Button
+            variant="outline"
+            icon={<BookOpen className="w-4 h-4" />}
+            onClick={() => navigate('/attendance-book')}
+          >
+            Attendance Register
+          </Button>
+        </div>
       </div>
 
-      <div className={`grid grid-cols-1 md:grid-cols-2 ${user?.role === 'admin' ? 'lg:grid-cols-3' : 'lg:grid-cols-2'} gap-4`}>
-        {user?.role === 'admin' && (
+      {/* Active Live Sessions Banner */}
+      {activeSessions.length > 0 && (
+        <Card className="border-emerald-500/30 bg-emerald-500/5 dark:bg-emerald-950/10 shadow-xs">
+          <CardHeader className="py-3 px-5 border-b border-emerald-500/20 flex flex-row items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <span className="relative flex h-2.5 w-2.5">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+              </span>
+              <CardTitle className="text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+                {activeSessions.length} Live Attendance {activeSessions.length === 1 ? 'Session' : 'Sessions'} in Progress
+              </CardTitle>
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => navigate('/sessions')}
+              className="text-xs text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10"
+            >
+              View Roster <ArrowRight className="w-3.5 h-3.5 ml-1" />
+            </Button>
+          </CardHeader>
+          <CardContent className="p-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              {activeSessions.map((sess) => (
+                <div 
+                  key={sess.id}
+                  onClick={() => navigate('/sessions')}
+                  className="bg-card border border-border/80 rounded-lg p-3 hover:border-emerald-500/40 transition-colors cursor-pointer flex items-center justify-between"
+                >
+                  <div className="min-w-0 pr-3">
+                    <div className="flex items-center gap-1.5 mb-1">
+                      <span className="text-[11px] font-mono font-bold text-primary px-1.5 py-0.5 rounded bg-primary/10 border border-primary/20">
+                        {sess.subjects?.code || 'SUBJ'}
+                      </span>
+                      {sess.sub_batches?.name && (
+                        <Badge variant="secondary" size="sm">
+                          {sess.sub_batches.name}
+                        </Badge>
+                      )}
+                    </div>
+                    <p className="text-xs font-semibold text-foreground truncate">{sess.subjects?.name}</p>
+                    <p className="text-[11px] text-muted-foreground">{sess.subjects?.classes?.name || 'Class'}</p>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <span className="text-base font-bold text-foreground">
+                      {sess.attendance?.[0]?.count || 0}
+                    </span>
+                    <span className="text-[10px] text-muted-foreground block">marked</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* KPI Stats Grid */}
+      <div className={`grid grid-cols-1 sm:grid-cols-2 ${user?.role === 'admin' ? 'lg:grid-cols-3 xl:grid-cols-6' : 'lg:grid-cols-3 xl:grid-cols-5'} gap-4`}>
+        {user?.role === 'admin' ? (
           <>
             <StatCard 
               icon={Users} 
-              label="Total Teachers" 
+              label="Faculty" 
               value={stats.teachers} 
               bgClass="bg-primary/10" 
               colorClass="text-primary" 
-            />
-            <StatCard 
-              icon={Smartphone} 
-              label="Registered Devices" 
-              value={stats.devices} 
-              bgClass="bg-amber-500/10" 
-              colorClass="text-amber-500" 
-            />
-            <StatCard 
-              icon={GraduationCap} 
-              label="Total Students" 
-              value={stats.students} 
-              bgClass="bg-emerald-500/10" 
-              colorClass="text-emerald-500" 
+              onClick={() => navigate('/teachers')}
             />
             <StatCard 
               icon={Layers} 
-              label="Total Subjects" 
-              value={stats.subjects} 
+              label="Classes &amp; Batches" 
+              value={stats.classes} 
               bgClass="bg-blue-500/10" 
               colorClass="text-blue-500" 
-            />
-            <StatCard 
-              icon={Clock} 
-              label="Total Sessions" 
-              value={stats.sessions} 
-              bgClass="bg-purple-500/10" 
-              colorClass="text-purple-500" 
-            />
-          </>
-        )}
-        
-        {user?.role === 'teacher' && (
-          <>
-            <StatCard 
-              icon={Plus} 
-              label="Quick Action" 
-              value="New Manual Session" 
-              bgClass="bg-primary/10" 
-              colorClass="text-primary border-primary/20" 
-              onClick={() => setIsModalOpen(true)}
+              onClick={() => navigate('/classes')}
             />
             <StatCard 
               icon={BookOpen} 
-              label="View records" 
+              label="Courses" 
+              value={stats.subjects} 
+              bgClass="bg-emerald-500/10" 
+              colorClass="text-emerald-500" 
+              onClick={() => navigate('/subjects')}
+            />
+            <StatCard 
+              icon={GraduationCap} 
+              label="Students" 
+              value={stats.students} 
+              bgClass="bg-amber-500/10" 
+              colorClass="text-amber-500" 
+              onClick={() => navigate('/students')}
+            />
+            <StatCard 
+              icon={Smartphone} 
+              label="Devices Bound" 
+              value={stats.devices} 
+              bgClass="bg-indigo-500/10" 
+              colorClass="text-indigo-500" 
+              onClick={() => navigate('/devices')}
+            />
+            <StatCard 
+              icon={Clock} 
+              label="All Sessions" 
+              value={stats.sessions} 
+              bgClass="bg-purple-500/10" 
+              colorClass="text-purple-500" 
+              onClick={() => navigate('/sessions')}
+            />
+          </>
+        ) : (
+          <>
+            <StatCard 
+              icon={BookOpen} 
+              label="Course Roster" 
               value="Attendance Book" 
-              bgClass="bg-blue-500/10" 
-              colorClass="text-blue-500" 
+              bgClass="bg-primary/10" 
+              colorClass="text-primary" 
               onClick={() => navigate('/attendance-book')}
             />
             <StatCard 
               icon={Layers} 
-              label="Manage" 
+              label="Active Courses" 
               value="My Subjects" 
-              bgClass="bg-primary/10" 
-              colorClass="text-primary" 
+              bgClass="bg-blue-500/10" 
+              colorClass="text-blue-500" 
               onClick={() => navigate('/subjects')}
             />
             <StatCard 
-              icon={Tag} 
-              label="View" 
+              icon={Clock} 
+              label="History" 
+              value="My Sessions" 
+              bgClass="bg-purple-500/10" 
+              colorClass="text-purple-500" 
+              onClick={() => navigate('/sessions')}
+            />
+            <StatCard 
+              icon={Radio} 
+              label="Appliance NFC" 
               value="RFID Tags" 
               bgClass="bg-amber-500/10" 
               colorClass="text-amber-500" 
               onClick={() => navigate('/rfid')}
             />
             <StatCard 
-              icon={Clock} 
-              label="Manage" 
-              value="My Sessions" 
-              bgClass="bg-purple-500/10" 
-              colorClass="text-purple-500" 
-              onClick={() => navigate('/sessions')}
+              icon={Plus} 
+              label="Instant Session" 
+              value="+ Start New" 
+              bgClass="bg-emerald-500/10" 
+              colorClass="text-emerald-500" 
+              onClick={() => setIsModalOpen(true)}
             />
           </>
         )}
       </div>
 
-      <div className="bg-card border border-border p-6 rounded-2xl shadow-sm hover:border-primary/50 transition-colors">
-        <h2 className="text-lg font-bold text-foreground mb-2 flex items-center gap-2">
-          <AlertCircle className="w-5 h-5 text-primary" />
-          System Status
-        </h2>
-        <p className="text-muted-foreground text-sm">
-          The Attendance Portal backend is fully operational. All data is automatically synchronized with connected Raspberry Pi appliances.
-        </p>
-      </div>
-
-      {/* Start Session Modal */}
-      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="Start New Manual Session">
+      {/* Start Session Modal with Sub-Batch Support */}
+      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="Launch Live Attendance Session">
         <div className="space-y-4">
           {modalError && (
-            <div className="bg-red-500/10 border border-red-500/20 text-red-400 p-3 rounded-lg text-sm">
+            <div className="bg-destructive/10 border border-destructive/20 text-destructive p-3 rounded-lg text-xs font-medium">
               {modalError}
             </div>
           )}
           
           <div>
-            <label className="block text-sm font-medium text-foreground mb-1.5">
-              Select Subject
+            <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
+              Subject / Course
             </label>
             <select
               value={selectedSubjectId}
-              onChange={(e) => setSelectedSubjectId(e.target.value)}
-              className="block w-full px-3 py-2.5 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary focus:border-primary sm:text-sm"
+              onChange={(e) => {
+                setSelectedSubjectId(e.target.value)
+                setSelectedSubBatchId('')
+              }}
+              className="block w-full px-3 py-2 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary focus:border-primary text-sm"
             >
               {subjects.map(sub => (
                 <option key={sub.id} value={sub.id}>
@@ -151,21 +247,49 @@ export default function Dashboard() {
             </select>
           </div>
 
-          <div className="pt-4 flex gap-3">
-            <button
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
+              Target Sub-Batch (Optional for Labs)
+            </label>
+            <select
+              value={selectedSubBatchId}
+              onChange={(e) => setSelectedSubBatchId(e.target.value)}
+              className="block w-full px-3 py-2 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary focus:border-primary text-sm"
+            >
+              <option value="">— Entire Class (All Students) —</option>
+              {(() => {
+                const selSub = subjects.find(s => s.id === selectedSubjectId)
+                return subBatches
+                  .filter(b => b.class_id === selSub?.class_id)
+                  .map(b => (
+                    <option key={b.id} value={b.id}>
+                      {b.name}
+                    </option>
+                  ))
+              })()}
+            </select>
+            <p className="text-[11px] text-muted-foreground mt-1">
+              Select a lab practical group to restrict attendance to enrolled batch members.
+            </p>
+          </div>
+
+          <div className="pt-3 flex gap-3">
+            <Button
+              variant="outline"
+              className="flex-1"
               onClick={() => setIsModalOpen(false)}
-              className="flex-1 px-4 py-2 bg-secondary hover:bg-secondary/80 text-secondary-foreground text-sm font-medium rounded-lg transition-colors border border-border"
             >
               Cancel
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="primary"
+              className="flex-1"
+              isLoading={modalLoading}
+              disabled={!selectedSubjectId}
               onClick={startSession}
-              disabled={modalLoading || !selectedSubjectId}
-              className="flex-1 px-4 py-2 bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-medium rounded-lg transition-all flex justify-center items-center gap-2 disabled:opacity-50 shadow-sm"
             >
-              {modalLoading && <Loader2 className="w-4 h-4 animate-spin" />}
-              Start Now
-            </button>
+              Start Session
+            </Button>
           </div>
         </div>
       </Modal>

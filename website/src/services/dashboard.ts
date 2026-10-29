@@ -9,6 +9,21 @@ export interface DashboardStats {
   sessions: number
 }
 
+export interface ActiveSessionItem {
+  id: string
+  started_at: string
+  sub_batch_id?: string | null
+  subjects?: {
+    name: string
+    code: string
+    classes?: { name: string } | null
+  } | null
+  sub_batches?: {
+    name: string
+  } | null
+  attendance?: { count: number }[]
+}
+
 export const dashboardService = {
   async getAdminStats(): Promise<DashboardStats> {
     const [t, c, sub, s, d, sess] = await Promise.all([
@@ -30,15 +45,29 @@ export const dashboardService = {
     }
   },
 
-  async getTeacherSubjects(teacherId: string) {
-    return supabase.from('subjects').select('id, name, classes(name)').eq('teacher_id', teacherId)
+  async getActiveSessions() {
+    return supabase
+      .from('sessions')
+      .select('id, started_at, sub_batch_id, subjects(name, code, classes(name)), sub_batches(name), attendance(count)')
+      .eq('is_active', true)
+      .order('started_at', { ascending: false })
   },
 
-  async startSession(subjectId: string) {
-    return supabase.from('sessions').insert({
+  async getTeacherSubjects(teacherId: string) {
+    return supabase.from('subjects').select('id, name, class_id, classes(name)').eq('teacher_id', teacherId)
+  },
+
+  async getSubBatches() {
+    return supabase.from('sub_batches').select('id, name, class_id')
+  },
+
+  async startSession(subjectId: string, subBatchId?: string | null) {
+    const payload: { subject_id: string; is_active: boolean; sub_batch_id?: string | null } = {
       subject_id: subjectId,
       is_active: true
-    })
+    }
+    if (subBatchId) payload.sub_batch_id = subBatchId
+    return supabase.from('sessions').insert(payload)
   }
 }
 

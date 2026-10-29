@@ -2,6 +2,8 @@ import { Plus, Trash2, Search, Tag, ChevronDown, Loader2 } from 'lucide-react'
 import DataTable from '../components/DataTable'
 import type { Column } from '../components/DataTable'
 import Modal from '../components/Modal'
+import { Button } from '../components/ui/Button'
+import { Badge } from '../components/ui/Badge'
 import { useRfidTags } from '../hooks/useRfidTags'
 import type { RfidItem } from '../services/rfid'
 
@@ -36,26 +38,47 @@ export default function RfidTags() {
   }
 
   const columns: Column<RfidItem>[] = [
-    { header: 'Tag UID', accessor: (t) => <span className="font-mono text-emerald-400 font-medium">{t.tag_id}</span> },
-    { header: 'Label', accessor: (t) => <span className="text-foreground">{t.label}</span> },
-    { header: 'Subject', accessor: (t) => t.subjects?.name || '—' },
-    { header: 'Class', accessor: (t) => formatSubjectClass(t.subjects) },
     { 
-      header: 'Batch', 
-      accessor: (t) => t.sub_batches?.name ? (
-        <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-primary/10 text-primary border border-primary/20">
-          {t.sub_batches.name}
+      header: 'Card UID', 
+      accessor: (t) => (
+        <span className="font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded">
+          {t.tag_id}
         </span>
+      ) 
+    },
+    { 
+      header: 'Card Label', 
+      accessor: (t) => <span className="font-medium text-foreground text-sm">{t.label}</span> 
+    },
+    { 
+      header: 'Mapped Subject', 
+      accessor: (t) => <span className="text-sm text-foreground">{t.subjects?.name || '—'}</span> 
+    },
+    { 
+      header: 'Class / Section', 
+      accessor: (t) => <span className="text-xs text-muted-foreground">{formatSubjectClass(t.subjects)}</span> 
+    },
+    { 
+      header: 'Target Batch', 
+      accessor: (t) => t.sub_batches?.name ? (
+        <Badge variant="default" size="sm">{t.sub_batches.name}</Badge>
       ) : (
         <span className="text-muted-foreground text-xs">All Batches</span>
       ) 
     },
-    { header: 'Teacher', accessor: (t) => t.subjects?.users?.name || '—' },
+    { 
+      header: 'Faculty Instructor', 
+      accessor: (t) => <span className="text-xs text-muted-foreground">{t.subjects?.users?.name || '—'}</span> 
+    },
     { 
       header: '', 
       accessor: (t) => (
         user?.role === 'admin' ? (
-          <button onClick={() => deleteTag(t.tag_id)} className="text-muted-foreground hover:text-red-400 transition-colors p-1 rounded hover:bg-red-500/10 float-right">
+          <button 
+            onClick={() => deleteTag(t.tag_id)} 
+            className="text-muted-foreground hover:text-destructive transition-colors p-1.5 rounded hover:bg-destructive/10 float-right"
+            title="Unmap RFID Tag"
+          >
             <Trash2 className="w-4 h-4" />
           </button>
         ) : null
@@ -65,40 +88,50 @@ export default function RfidTags() {
 
   if (loading) return (
     <div className="flex justify-center py-20">
-      <Loader2 className="w-8 h-8 animate-spin text-indigo-500" />
+      <Loader2 className="w-8 h-8 animate-spin text-primary" />
     </div>
   )
 
   return (
     <div className="space-y-6 page-enter">
+      {/* Title & Actions */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-foreground tracking-tight">RFID Tags</h1>
-          <p className="text-muted-foreground mt-1">Map physical RFID cards to subjects</p>
+          <div className="flex items-center gap-2">
+            <h1 className="text-2xl font-bold text-foreground tracking-tight">RFID Card Mappings</h1>
+            <Badge variant="secondary" size="sm">{tags.length} Cards</Badge>
+          </div>
+          <p className="text-muted-foreground mt-1 text-sm">
+            Map physical NFC cards to academic courses for instant tap-to-start attendance on the Raspberry Pi
+          </p>
         </div>
-        <button
+        <Button
+          variant="primary"
+          icon={<Plus className="w-4 h-4" />}
           onClick={() => { setShowModal(true); setModalError(null); }}
-          className="flex items-center gap-2 px-4 py-2 bg-indigo-500 hover:bg-indigo-600 text-foreground text-sm font-semibold rounded-lg transition-colors shrink-0"
         >
-          <Plus className="w-4 h-4" /> Map Tag
-        </button>
+          Map RFID Card
+        </Button>
       </div>
 
+      {/* Search Input */}
       <div className="relative max-w-md">
         <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
         <input
           type="text"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Search tags..."
-          className="w-full pl-9 pr-3 py-2 bg-card border border-border backdrop-blur-md rounded-lg text-foreground placeholder-zinc-500 text-sm focus:ring-2 focus:ring-primary focus:border-primary transition-colors"
+          placeholder="Search tags, UIDs, labels..."
+          className="w-full pl-9 pr-3 py-2 bg-background border border-border rounded-lg text-foreground placeholder:text-muted-foreground/60 text-sm focus:ring-2 focus:ring-primary focus:border-primary transition-colors"
         />
       </div>
 
-      <div className="bg-card border border-border backdrop-blur-md rounded-2xl overflow-hidden">
-        <DataTable data={tags} columns={columns} keyExtractor={(t) => t.tag_id} emptyMessage="No RFID tags mapped" />
+      {/* Data Table */}
+      <div className="bg-card border border-border rounded-xl overflow-hidden shadow-xs">
+        <DataTable data={tags} columns={columns} keyExtractor={(t) => t.tag_id} emptyMessage="No RFID tags mapped yet" />
       </div>
 
+      {/* Map Tag Modal */}
       <Modal
         isOpen={showModal}
         onClose={() => setShowModal(false)}
@@ -107,28 +140,48 @@ export default function RfidTags() {
       >
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-muted-foreground mb-1">Tag UID</label>
-            <input className="w-full px-3 py-2.5 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary font-mono uppercase" placeholder="A1B2C3D4" value={newTag.tag_id} onChange={(e) => setNewTag({ ...newTag, tag_id: e.target.value })} />
+            <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+              RFID Card UID
+            </label>
+            <input 
+              className="w-full px-3 py-2 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary text-sm font-mono" 
+              placeholder="e.g. 742918471928" 
+              value={newTag.tag_id} 
+              onChange={(e) => setNewTag({ ...newTag, tag_id: e.target.value.trim() })} 
+            />
+            <p className="text-[11px] text-muted-foreground mt-1">
+              Use <code>python3 pi-appliance/scripts/read_tag.py</code> on your Pi to read any card UID.
+            </p>
           </div>
+
           <div>
-            <label className="block text-sm font-medium text-muted-foreground mb-1">Subject</label>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+              Select Course / Subject
+            </label>
             <div className="relative">
               <select 
-                className="w-full px-3 py-2.5 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary appearance-none pr-8" 
+                className="w-full px-3 py-2 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary appearance-none pr-8 text-sm" 
                 value={newTag.subject_id} 
                 onChange={(e) => setNewTag({ ...newTag, subject_id: e.target.value, sub_batch_id: '' })}
               >
                 <option value="">— Select Subject —</option>
-                {subjects.map((s) => <option key={s.id} value={s.id}>{s.name} ({formatSubjectClass(s)} - {s.users?.name})</option>)}
+                {subjects.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} ({formatSubjectClass(s)} - {s.users?.name})
+                  </option>
+                ))}
               </select>
-              <ChevronDown className="w-4 h-4 text-muted-foreground absolute right-3 top-3 pointer-events-none" />
+              <ChevronDown className="w-4 h-4 text-muted-foreground absolute right-3 top-2.5 pointer-events-none" />
             </div>
           </div>
+
           <div>
-            <label className="block text-sm font-medium text-muted-foreground mb-1">Target Lab Batch (Optional)</label>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+              Target Lab Batch (Optional)
+            </label>
             <div className="relative">
               <select 
-                className="w-full px-3 py-2.5 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary appearance-none pr-8 disabled:opacity-50" 
+                className="w-full px-3 py-2 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary appearance-none pr-8 text-sm disabled:opacity-50" 
                 value={newTag.sub_batch_id} 
                 disabled={!newTag.subject_id}
                 onChange={(e) => setNewTag({ ...newTag, sub_batch_id: e.target.value })}
@@ -144,22 +197,41 @@ export default function RfidTags() {
                     .map((b) => <option key={b.id} value={b.id}>{b.name}</option>)
                 })()}
               </select>
-              <ChevronDown className="w-4 h-4 text-muted-foreground absolute right-3 top-3 pointer-events-none" />
+              <ChevronDown className="w-4 h-4 text-muted-foreground absolute right-3 top-2.5 pointer-events-none" />
             </div>
             <p className="text-[11px] text-muted-foreground mt-1">
               {!newTag.subject_id 
                 ? 'Select a subject first to view its available lab batches.' 
-                : 'If selected, this card will launch an attendance session specifically for this lab batch.'}
+                : 'If selected, tapping this card will launch an attendance session specifically for this lab batch.'}
             </p>
           </div>
+
           <div>
-            <label className="block text-sm font-medium text-muted-foreground mb-1">Display Label</label>
-            <input className="w-full px-3 py-2.5 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary" placeholder="Dr. Jane — OS Lab" value={newTag.label} onChange={(e) => setNewTag({ ...newTag, label: e.target.value })} />
+            <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+              Card Display Label
+            </label>
+            <input 
+              className="w-full px-3 py-2 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary text-sm" 
+              placeholder="e.g. Dr. Jane — OS Lab" 
+              value={newTag.label} 
+              onChange={(e) => setNewTag({ ...newTag, label: e.target.value })} 
+            />
           </div>
-          <button onClick={createTag} disabled={modalLoading || !newTag.tag_id || !newTag.subject_id || !newTag.label}
-            className="w-full py-2.5 bg-indigo-500 hover:bg-indigo-600 disabled:opacity-50 disabled:cursor-not-allowed text-foreground font-semibold rounded-lg transition-colors mt-6">
-            {modalLoading ? 'Mapping...' : 'Map RFID Tag'}
-          </button>
+
+          <div className="pt-3 flex gap-3">
+            <Button variant="outline" className="flex-1" onClick={() => setShowModal(false)}>
+              Cancel
+            </Button>
+            <Button 
+              variant="primary" 
+              className="flex-1" 
+              isLoading={modalLoading} 
+              disabled={!newTag.tag_id || !newTag.subject_id || !newTag.label} 
+              onClick={createTag}
+            >
+              Map RFID Tag
+            </Button>
+          </div>
         </div>
       </Modal>
     </div>

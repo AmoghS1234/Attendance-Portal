@@ -20,21 +20,22 @@ export default function Layout() {
 
   const adminLinks = [
     { path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { path: '/teachers', label: 'Teachers', icon: Users },
-    { path: '/classes', label: 'Classes', icon: Layers },
-    { path: '/subjects', label: 'Subjects', icon: BookOpen },
-    { path: '/students', label: 'Students', icon: GraduationCap },
-    { path: '/devices', label: 'Devices', icon: Smartphone },
-    { path: '/rfid', label: 'RFID Tags', icon: Tag },
-    { path: '/sessions', label: 'Sessions', icon: Clock },
+    { path: '/attendance-book', label: 'Attendance Book', icon: BookOpen },
+    { path: '/teachers', label: 'Faculty & Staff', icon: Users },
+    { path: '/classes', label: 'Classes & Batches', icon: Layers },
+    { path: '/subjects', label: 'Course Catalog', icon: BookOpen },
+    { path: '/students', label: 'Student Directory', icon: GraduationCap },
+    { path: '/sessions', label: 'Live Sessions', icon: Clock },
+    { path: '/devices', label: 'Registered Devices', icon: Smartphone },
+    { path: '/rfid', label: 'RFID Cards', icon: Tag },
   ]
 
   const teacherLinks = [
     { path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { path: '/attendance-book', label: 'Attendance Book', icon: BookOpen },
-    { path: '/subjects', label: 'My Subjects', icon: BookOpen },
-    { path: '/rfid', label: 'RFID Tags', icon: Tag },
+    { path: '/attendance-book', label: 'Attendance Register', icon: BookOpen },
+    { path: '/subjects', label: 'My Courses', icon: BookOpen },
     { path: '/sessions', label: 'My Sessions', icon: Clock },
+    { path: '/rfid', label: 'My RFID Cards', icon: Tag },
   ]
 
   const links = user?.role === 'admin' ? adminLinks : teacherLinks
@@ -62,21 +63,24 @@ export default function Layout() {
 
       {/* Sidebar */}
       <aside className={`
-        fixed inset-y-0 left-0 z-50 w-64 bg-card/80 border-r border-border backdrop-blur-2xl transform transition-transform duration-300 ease-in-out md:translate-x-0 md:sticky md:top-0 h-dvh flex flex-col shadow-2xl
+        fixed inset-y-0 left-0 z-50 w-64 bg-card border-r border-border transform transition-transform duration-300 ease-in-out md:translate-x-0 md:sticky md:top-0 h-dvh flex flex-col shadow-xs
 
         ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'}
       `}>
-        <div className="p-6 hidden md:flex items-center justify-between gap-3">
+        <div className="p-5 border-b border-border hidden md:flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-lg bg-primary flex items-center justify-center shrink-0 shadow-xs">
               <Activity className="w-5 h-5 text-primary-foreground" />
             </div>
-            <span className="font-bold text-lg text-foreground tracking-tight">Portal</span>
+            <div>
+              <span className="font-bold text-base text-foreground tracking-tight block leading-tight">Attendance</span>
+              <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">Portal Suite</span>
+            </div>
           </div>
           <ThemeToggle />
         </div>
 
-        <nav className="flex-1 px-4 space-y-1 overflow-y-auto mt-6 md:mt-0">
+        <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto mt-6 md:mt-0">
           {links.map((link) => {
             const isActive = location.pathname === link.path
             return (
@@ -97,18 +101,23 @@ export default function Layout() {
           })}
         </nav>
 
-        <div className="p-4 border-t border-border mt-auto">
-          <div className="flex items-center justify-between px-2">
-            <div>
-              <p className="text-sm font-medium text-foreground truncate max-w-[120px]">{user.name}</p>
-              <p className="text-xs text-muted-foreground capitalize">{user.role}</p>
+        <div className="p-3 border-t border-border mt-auto bg-card">
+          <div className="flex items-center justify-between p-2 rounded-lg bg-secondary/40 border border-border/50">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-full bg-primary/10 text-primary font-bold text-xs flex items-center justify-center shrink-0 border border-primary/20">
+                {user.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-foreground truncate">{user.name}</p>
+                <p className="text-[11px] text-muted-foreground capitalize">{user.role}</p>
+              </div>
             </div>
             <button 
               onClick={handleLogout}
-              className="p-2 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-lg transition-colors"
+              className="p-1.5 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-md transition-colors shrink-0"
               title="Logout"
             >
-              <LogOut className="w-5 h-5" />
+              <LogOut className="w-4 h-4" />
             </button>
           </div>
         </div>

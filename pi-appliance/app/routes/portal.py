@@ -131,7 +131,9 @@ def submit():
             import time
             import subprocess
             def deauth():
-                time.sleep(2)
+                # 1s gives the client browser enough time to receive and render success.html
+                # while quickly recycling the Wi-Fi station slot for the next student
+                time.sleep(1)
                 try:
                     interface = Config.WIFI_INTERFACE
                     # Try both deauthenticate and disassociate to ensure the device is kicked

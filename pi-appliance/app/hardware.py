@@ -119,16 +119,22 @@ def display_update(text):
         sys.stdout.flush()
 
 
-def wait_for_rfid():
-    """Block until an RFID tag is scanned. Returns tag UID as string."""
+def wait_for_rfid(timeout=None):
+    """Block until an RFID tag is scanned. Returns tag UID as string.
+    Uses read_id_no_block to read raw serial UID without requiring sector key authentication.
+    """
     if HAS_HARDWARE and _reader:
         try:
-            id, text = _reader.read()
-            # Beep or visual feedback could go here
-            return str(id).strip()
+            start_time = time.time()
+            while True:
+                id = _reader.read_id_no_block()
+                if id:
+                    return str(id).strip()
+                if timeout and (time.time() - start_time) > timeout:
+                    return None
+                time.sleep(0.04)
         except Exception as e:
-            print(f"RFID Error: {e}")
-            time.sleep(1)
+            print(f"[RFID ERROR] {e}")
             return None
     else:
         # Simulation

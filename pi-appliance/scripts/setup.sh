@@ -136,6 +136,17 @@ systemctl daemon-reload
 systemctl enable attendance.service
 echo "  ✓ Installed and enabled attendance.service at $SERVICE_FILE"
 
+# Restart or start the service to ensure fresh code and sync run
+if systemctl is-active --quiet attendance.service; then
+    echo "  • Restarting attendance.service to apply fresh code..."
+    systemctl restart attendance.service
+    echo "  ✓ Service restarted."
+else
+    echo "  • Starting attendance.service..."
+    systemctl start attendance.service || true
+    echo "  ✓ Service started."
+fi
+
 echo ""
 echo "══════════════════════════════════════════════════════════════════════════════"
 echo "  🎉 Setup & Initialization Completed Successfully!"

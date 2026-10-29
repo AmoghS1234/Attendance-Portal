@@ -23,23 +23,23 @@ export default function DataTable<T>({ data, columns, emptyMessage = 'No records
   }
 
   return (
-    <div>
+    <div className="bg-card border border-border rounded-xl overflow-hidden shadow-xs">
       <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm text-foreground whitespace-nowrap bg-card border border-border rounded-xl overflow-hidden shadow-sm">
-          <thead className="bg-secondary/50 text-xs uppercase text-muted-foreground font-semibold border-b border-border backdrop-blur-md">
+        <table className="w-full text-left text-sm text-foreground whitespace-nowrap">
+          <thead className="bg-secondary/60 text-[11px] uppercase tracking-wider text-muted-foreground font-semibold border-b border-border">
             <tr>
               {columns.map((col, i) => (
-                <th key={i} className={`px-6 py-4 ${col.className || ''}`}>
+                <th key={i} className={`px-4 py-3 font-semibold ${col.className || ''}`}>
                   {col.header}
                 </th>
               ))}
             </tr>
           </thead>
-          <tbody>
+          <tbody className="divide-y divide-border/60">
             {data.map((item) => (
-              <tr key={keyExtractor(item)} className="border-b border-border hover:bg-muted/50 transition-colors">
+              <tr key={keyExtractor(item)} className="hover:bg-muted/40 transition-colors">
                 {columns.map((col, i) => (
-                  <td key={i} className={`px-6 py-4 ${col.className || ''}`}>
+                  <td key={i} className={`px-4 py-3 ${col.className || ''}`}>
                     {col.accessor(item)}
                   </td>
                 ))}
@@ -48,8 +48,9 @@ export default function DataTable<T>({ data, columns, emptyMessage = 'No records
           </tbody>
         </table>
       </div>
-      <div className="px-6 py-3 border border-t-0 border-border rounded-b-xl text-xs text-muted-foreground bg-secondary/20 backdrop-blur-md">
-        {data.length} {data.length === 1 ? 'record' : 'records'}
+      <div className="px-4 py-2.5 border-t border-border text-xs text-muted-foreground bg-secondary/30 flex items-center justify-between">
+        <span>Showing {data.length} {data.length === 1 ? 'entry' : 'entries'}</span>
+        <span className="font-mono text-[11px] text-muted-foreground/70">Institutional Ledger</span>
       </div>
     </div>
   )

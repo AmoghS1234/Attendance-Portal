@@ -41,26 +41,25 @@ export default function Login() {
 
   return (
     <div className="min-h-screen bg-background flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8 text-foreground relative overflow-hidden">
-      {/* Background decoration */}
-      <div className="absolute top-[-20%] left-[-10%] w-[50%] h-[50%] bg-primary/10 blur-[120px] rounded-full pointer-events-none" />
-      <div className="absolute bottom-[-20%] right-[-10%] w-[50%] h-[50%] bg-purple-500/10 blur-[120px] rounded-full pointer-events-none" />
+      {/* Subtle institutional background gradient */}
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_80%_at_50%_-20%,rgba(15,23,42,0.08),rgba(255,255,255,0))] dark:bg-[radial-gradient(ellipse_80%_80%_at_50%_-20%,rgba(248,250,252,0.06),rgba(0,0,0,0))] pointer-events-none" />
 
       <div className="sm:mx-auto sm:w-full sm:max-w-md relative z-10">
         <div className="flex justify-center items-center gap-3">
-          <div className="w-12 h-12 rounded-xl bg-primary flex items-center justify-center shadow-lg">
-            <Activity className="w-7 h-7 text-primary-foreground" />
+          <div className="w-11 h-11 rounded-xl bg-primary text-primary-foreground flex items-center justify-center shadow-xs">
+            <Activity className="w-6 h-6" />
           </div>
         </div>
-        <h2 className="mt-6 text-center text-3xl font-bold tracking-tight text-foreground">
+        <h2 className="mt-5 text-center text-2xl font-bold tracking-tight text-foreground">
           Attendance Portal
         </h2>
-        <p className="mt-2 text-center text-sm text-muted-foreground">
-          Sign in to view and manage attendance
+        <p className="mt-1.5 text-center text-xs text-muted-foreground uppercase tracking-wider font-semibold">
+          Institutional Access &amp; Compliance Suite
         </p>
       </div>
 
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md relative z-10">
-        <div className="bg-card border border-border backdrop-blur-2xl py-8 px-4 shadow-sm sm:rounded-2xl sm:px-10">
+      <div className="mt-6 sm:mx-auto sm:w-full sm:max-w-md relative z-10">
+        <div className="bg-card border border-border py-8 px-4 shadow-sm sm:rounded-xl sm:px-8">
           
           {/* Tab Switcher */}
           <div className="flex rounded-xl bg-secondary p-1 mb-6 border border-border">

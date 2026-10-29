@@ -66,8 +66,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             },
             info: {
               icon: Info,
-              bg: 'bg-blue-950/90 border-blue-500/30 text-blue-200',
-              iconColor: 'text-blue-400',
+              bg: 'bg-slate-900/95 border-slate-700 text-slate-100 shadow-xl',
+              iconColor: 'text-slate-300',
             },
           }[t.type]
 

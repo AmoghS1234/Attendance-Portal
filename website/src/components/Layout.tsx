@@ -7,6 +7,11 @@ import {
 import { useAuth } from '../contexts/AuthContext'
 import { ThemeToggle } from './ThemeToggle'
 
+interface NavSection {
+  title: string
+  links: { path: string; label: string; icon: React.ElementType }[]
+}
+
 export default function Layout() {
   const { user, logout } = useAuth()
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
@@ -18,29 +23,60 @@ export default function Layout() {
     navigate('/login')
   }
 
-  const adminLinks = [
-    { path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { path: '/attendance-book', label: 'Attendance Book', icon: BookOpen },
-    { path: '/teachers', label: 'Faculty & Staff', icon: Users },
-    { path: '/classes', label: 'Classes & Batches', icon: Layers },
-    { path: '/subjects', label: 'Course Catalog', icon: BookOpen },
-    { path: '/students', label: 'Student Directory', icon: GraduationCap },
-    { path: '/sessions', label: 'Live Sessions', icon: Clock },
-    { path: '/devices', label: 'Registered Devices', icon: Smartphone },
-    { path: '/rfid', label: 'RFID Cards', icon: Tag },
-    { path: '/audit-logs', label: 'Audit Trail', icon: ShieldCheck },
+  const adminSections: NavSection[] = [
+    {
+      title: 'Academics & Records',
+      links: [
+        { path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+        { path: '/attendance-book', label: 'Attendance Book', icon: BookOpen },
+        { path: '/subjects', label: 'Course Catalog', icon: BookOpen },
+        { path: '/classes', label: 'Classes & Batches', icon: Layers },
+        { path: '/students', label: 'Student Directory', icon: GraduationCap },
+      ]
+    },
+    {
+      title: 'Field & Appliances',
+      links: [
+        { path: '/sessions', label: 'Live Sessions', icon: Clock },
+        { path: '/devices', label: 'Registered Devices', icon: Smartphone },
+        { path: '/rfid', label: 'RFID Cards', icon: Tag },
+      ]
+    },
+    {
+      title: 'Governance',
+      links: [
+        { path: '/teachers', label: 'Faculty & Staff', icon: Users },
+        { path: '/audit-logs', label: 'Audit Trail', icon: ShieldCheck },
+      ]
+    }
   ]
 
-  const teacherLinks = [
-    { path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { path: '/attendance-book', label: 'Attendance Register', icon: BookOpen },
-    { path: '/subjects', label: 'My Courses', icon: BookOpen },
-    { path: '/sessions', label: 'My Sessions', icon: Clock },
-    { path: '/rfid', label: 'My RFID Cards', icon: Tag },
-    { path: '/audit-logs', label: 'My Audit Trail', icon: ShieldCheck },
+  const teacherSections: NavSection[] = [
+    {
+      title: 'My Workspace',
+      links: [
+        { path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+        { path: '/attendance-book', label: 'Attendance Register', icon: BookOpen },
+      ]
+    },
+    {
+      title: 'Courses & Sessions',
+      links: [
+        { path: '/subjects', label: 'My Courses', icon: BookOpen },
+        { path: '/sessions', label: 'My Sessions', icon: Clock },
+        { path: '/rfid', label: 'My RFID Cards', icon: Tag },
+      ]
+    },
+    {
+      title: 'Compliance',
+      links: [
+        { path: '/audit-logs', label: 'My Audit Trail', icon: ShieldCheck },
+      ]
+    }
   ]
 
-  const links = user?.role === 'admin' ? adminLinks : teacherLinks
+  const sections = user?.role === 'admin' ? adminSections : teacherSections
+  const allLinks = sections.flatMap(s => s.links)
 
   if (!user) return <div className="min-h-dvh flex items-center justify-center"><div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary"></div></div>
 
@@ -71,42 +107,48 @@ export default function Layout() {
       `}>
         <div className="p-5 border-b border-border hidden md:flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-primary flex items-center justify-center shrink-0 shadow-xs">
-              <Activity className="w-5 h-5 text-primary-foreground" />
+            <div className="w-9 h-9 rounded-lg bg-primary text-primary-foreground flex items-center justify-center shrink-0 shadow-xs font-mono font-bold text-xs">
+              AS
             </div>
             <div>
               <span className="font-bold text-base text-foreground tracking-tight block leading-tight">Attendance</span>
               <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">Portal Suite</span>
             </div>
           </div>
-          <ThemeToggle />
         </div>
 
-        <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto mt-6 md:mt-0">
-          {links.map((link) => {
-            const isActive = location.pathname === link.path
-            return (
-              <Link
-                key={link.path}
-                to={link.path}
-                onClick={() => setIsMobileMenuOpen(false)}
-                className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 ${
-                  isActive 
-                    ? 'bg-primary text-primary-foreground shadow-sm hover:bg-primary/90' 
-                    : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                }`}
-              >
-                <link.icon className={`w-5 h-5 transition-colors ${isActive ? 'text-primary-foreground' : 'text-muted-foreground'}`} />
-                {link.label}
-              </Link>
-            )
-          })}
+        <nav className="flex-1 px-3 py-4 space-y-4 overflow-y-auto mt-6 md:mt-0">
+          {sections.map((section) => (
+            <div key={section.title} className="space-y-1">
+              <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/80 mb-1.5">
+                {section.title}
+              </p>
+              {section.links.map((link) => {
+                const isActive = location.pathname === link.path
+                return (
+                  <Link
+                    key={link.path}
+                    to={link.path}
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition-all duration-150 ${
+                      isActive 
+                        ? 'bg-primary text-primary-foreground shadow-xs' 
+                        : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
+                    }`}
+                  >
+                    <link.icon className="w-4 h-4 shrink-0" />
+                    <span>{link.label}</span>
+                  </Link>
+                )
+              })}
+            </div>
+          ))}
         </nav>
 
         <div className="p-3 border-t border-border mt-auto bg-card">
           <div className="flex items-center justify-between p-2 rounded-lg bg-secondary/40 border border-border/50">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-full bg-primary/10 text-primary font-bold text-xs flex items-center justify-center shrink-0 border border-primary/20">
+              <div className="w-8 h-8 rounded-full bg-primary text-primary-foreground font-bold text-xs flex items-center justify-center shrink-0">
                 {user.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
               </div>
               <div className="min-w-0">
@@ -134,7 +176,27 @@ export default function Layout() {
       )}
 
       {/* Main Content */}
-      <main className="flex-1 flex flex-col min-w-0 h-dvh overflow-y-auto">
+      <main className="flex-1 flex flex-col min-w-0 h-dvh overflow-y-auto bg-background">
+        {/* Institutional Top Bar (Desktop) */}
+        <header className="hidden md:flex items-center justify-between px-8 py-3 border-b border-border bg-card/60 backdrop-blur-md sticky top-0 z-20">
+          <div className="flex items-center gap-2 text-xs">
+            <span className="font-semibold text-muted-foreground">College Portal</span>
+            <span className="text-muted-foreground/40">/</span>
+            <span className="font-semibold text-foreground">
+              {allLinks.find(l => l.path === location.pathname)?.label || 'Dashboard'}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              <span>Appliance Sync Online</span>
+            </div>
+            <div className="h-4 w-px bg-border" />
+            <ThemeToggle />
+          </div>
+        </header>
+
         <div className="flex-1 p-4 sm:p-8 max-w-7xl mx-auto w-full">
           <Outlet />
         </div>

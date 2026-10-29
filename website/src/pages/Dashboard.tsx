@@ -127,48 +127,36 @@ export default function Dashboard() {
               icon={Users} 
               label="Faculty" 
               value={stats.teachers} 
-              bgClass="bg-primary/10" 
-              colorClass="text-primary" 
               onClick={() => navigate('/teachers')}
             />
             <StatCard 
               icon={Layers} 
               label="Classes &amp; Batches" 
               value={stats.classes} 
-              bgClass="bg-blue-500/10" 
-              colorClass="text-blue-500" 
               onClick={() => navigate('/classes')}
             />
             <StatCard 
               icon={BookOpen} 
               label="Courses" 
               value={stats.subjects} 
-              bgClass="bg-emerald-500/10" 
-              colorClass="text-emerald-500" 
               onClick={() => navigate('/subjects')}
             />
             <StatCard 
               icon={GraduationCap} 
               label="Students" 
               value={stats.students} 
-              bgClass="bg-amber-500/10" 
-              colorClass="text-amber-500" 
               onClick={() => navigate('/students')}
             />
             <StatCard 
               icon={Smartphone} 
               label="Devices Bound" 
               value={stats.devices} 
-              bgClass="bg-indigo-500/10" 
-              colorClass="text-indigo-500" 
               onClick={() => navigate('/devices')}
             />
             <StatCard 
               icon={Clock} 
               label="All Sessions" 
               value={stats.sessions} 
-              bgClass="bg-purple-500/10" 
-              colorClass="text-purple-500" 
               onClick={() => navigate('/sessions')}
             />
           </>
@@ -178,40 +166,30 @@ export default function Dashboard() {
               icon={BookOpen} 
               label="Course Roster" 
               value="Attendance Book" 
-              bgClass="bg-primary/10" 
-              colorClass="text-primary" 
               onClick={() => navigate('/attendance-book')}
             />
             <StatCard 
               icon={Layers} 
               label="Active Courses" 
               value="My Subjects" 
-              bgClass="bg-blue-500/10" 
-              colorClass="text-blue-500" 
               onClick={() => navigate('/subjects')}
             />
             <StatCard 
               icon={Clock} 
               label="History" 
               value="My Sessions" 
-              bgClass="bg-purple-500/10" 
-              colorClass="text-purple-500" 
               onClick={() => navigate('/sessions')}
             />
             <StatCard 
               icon={Radio} 
               label="Appliance NFC" 
               value="RFID Tags" 
-              bgClass="bg-amber-500/10" 
-              colorClass="text-amber-500" 
               onClick={() => navigate('/rfid')}
             />
             <StatCard 
               icon={Plus} 
               label="Instant Session" 
-              value="+ Start New" 
-              bgClass="bg-emerald-500/10" 
-              colorClass="text-emerald-500" 
+              value="Start Live" 
               onClick={() => setIsModalOpen(true)}
             />
           </>

@@ -1,4 +1,4 @@
-import { supabase, signupClient } from '../lib/supabase'
+import { supabase, createIsolatedSignupClient } from '../lib/supabase'
 
 export interface TeacherItem {
   id: string
@@ -32,8 +32,9 @@ export const teachersService = {
   },
 
   async create(input: TeacherInput) {
-    // 1. Create auth user via isolated client
-    const { data: authData, error: authErr } = await signupClient.auth.signUp({
+    // 1. Create auth user via ephemeral isolated client
+    const isolatedClient = createIsolatedSignupClient()
+    const { data: authData, error: authErr } = await isolatedClient.auth.signUp({
       email: input.email.trim(),
       password: input.password,
     })

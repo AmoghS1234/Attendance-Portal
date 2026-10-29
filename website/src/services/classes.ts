@@ -26,6 +26,10 @@ export const classesService = {
     return supabase.from('classes').insert({ name: name.trim() })
   },
 
+  async update(id: string, name: string) {
+    return supabase.from('classes').update({ name: name.trim() }).eq('id', id)
+  },
+
   async delete(id: string) {
     // Unassign students from class before deleting
     await supabase.from('students').update({ class_id: null }).eq('class_id', id)
@@ -42,6 +46,10 @@ export const classesService = {
 
   async createSubBatch(classId: string, name: string) {
     return supabase.from('sub_batches').insert({ class_id: classId, name: name.trim() })
+  },
+
+  async updateSubBatch(subBatchId: string, name: string) {
+    return supabase.from('sub_batches').update({ name: name.trim() }).eq('id', subBatchId)
   },
 
   async deleteSubBatch(subBatchId: string) {

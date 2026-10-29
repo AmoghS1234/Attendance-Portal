@@ -1,4 +1,4 @@
-import { Plus, Trash2, Search, Tag, ChevronDown, Loader2 } from 'lucide-react'
+import { Plus, Trash2, Search, Tag, ChevronDown, Loader2, Pencil } from 'lucide-react'
 import DataTable from '../components/DataTable'
 import type { Column } from '../components/DataTable'
 import Modal from '../components/Modal'
@@ -24,7 +24,13 @@ export default function RfidTags() {
     newTag,
     setNewTag,
     createTag,
-    deleteTag
+    deleteTag,
+    showEditModal,
+    setShowEditModal,
+    editTagForm,
+    setEditTagForm,
+    openEditModal,
+    saveEditTag
   } = useRfidTags()
 
   const formatSubjectClass = (sub?: { classes?: { name: string } | null; subject_classes?: { classes?: { name: string } | null }[] } | null) => {
@@ -72,13 +78,22 @@ export default function RfidTags() {
       header: '', 
       accessor: (t) => (
         user?.role === 'admin' ? (
-          <button 
-            onClick={() => deleteTag(t.tag_id)} 
-            className="text-muted-foreground hover:text-destructive transition-colors p-1.5 rounded hover:bg-destructive/10 float-right"
-            title="Unmap RFID Tag"
-          >
-            <Trash2 className="w-4 h-4" />
-          </button>
+          <div className="flex items-center justify-end gap-1">
+            <button 
+              onClick={() => openEditModal(t)} 
+              className="text-muted-foreground hover:text-primary transition-colors p-1.5 rounded hover:bg-muted"
+              title="Edit Tag Mapping"
+            >
+              <Pencil className="w-4 h-4" />
+            </button>
+            <button 
+              onClick={() => deleteTag(t.tag_id)} 
+              className="text-muted-foreground hover:text-destructive transition-colors p-1.5 rounded hover:bg-destructive/10"
+              title="Unmap RFID Tag"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          </div>
         ) : null
       ) 
     }
@@ -228,6 +243,102 @@ export default function RfidTags() {
               onClick={createTag}
             >
               Map RFID Tag
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Edit RFID Tag Modal */}
+      <Modal
+        isOpen={showEditModal}
+        onClose={() => setShowEditModal(false)}
+        title="Edit RFID Card Mapping"
+        subtitle="Update the card label, mapped academic course, or specific lab batch"
+        error={modalError}
+      >
+        <div className="space-y-4">
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+              Card UID (Hardware ID)
+            </label>
+            <input 
+              className="w-full px-3 py-2 bg-muted/50 border border-input rounded-lg text-foreground font-mono text-sm cursor-not-allowed opacity-80" 
+              value={editTagForm.tag_id} 
+              disabled
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+              Select Academic Subject *
+            </label>
+            <div className="relative">
+              <select 
+                className="w-full px-3 py-2 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary appearance-none pr-8 text-sm" 
+                value={editTagForm.subject_id} 
+                onChange={(e) => setEditTagForm({ ...editTagForm, subject_id: e.target.value, sub_batch_id: '' })}
+              >
+                <option value="">— Select Academic Subject —</option>
+                {subjects.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} ({formatSubjectClass(s)}) {s.users?.name ? `— Prof. ${s.users.name}` : ''}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="w-4 h-4 text-muted-foreground absolute right-3 top-2.5 pointer-events-none" />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+              Practical Lab Sub-Batch (Optional)
+            </label>
+            <div className="relative">
+              <select 
+                className="w-full px-3 py-2 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary appearance-none pr-8 text-sm disabled:opacity-50" 
+                value={editTagForm.sub_batch_id} 
+                disabled={!editTagForm.subject_id}
+                onChange={(e) => setEditTagForm({ ...editTagForm, sub_batch_id: e.target.value })}
+              >
+                <option value="">— Entire Class (All Batches) —</option>
+                {(() => {
+                  const selSub = subjects.find(s => s.id === editTagForm.subject_id)
+                  const allowedClassIds = new Set<string>()
+                  if (selSub?.class_id) allowedClassIds.add(selSub.class_id)
+                  selSub?.subject_classes?.forEach(sc => { if (sc.class_id) allowedClassIds.add(sc.class_id) })
+                  return subBatches
+                    .filter(b => allowedClassIds.has(b.class_id))
+                    .map((b) => <option key={b.id} value={b.id}>{b.name}</option>)
+                })()}
+              </select>
+              <ChevronDown className="w-4 h-4 text-muted-foreground absolute right-3 top-2.5 pointer-events-none" />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+              Card Display Label *
+            </label>
+            <input 
+              className="w-full px-3 py-2 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary text-sm" 
+              placeholder="e.g. Dr. Jane — OS Lab" 
+              value={editTagForm.label} 
+              onChange={(e) => setEditTagForm({ ...editTagForm, label: e.target.value })} 
+            />
+          </div>
+
+          <div className="pt-3 flex gap-3">
+            <Button variant="outline" className="flex-1" onClick={() => setShowEditModal(false)}>
+              Cancel
+            </Button>
+            <Button 
+              variant="primary" 
+              className="flex-1" 
+              isLoading={modalLoading} 
+              disabled={!editTagForm.subject_id || !editTagForm.label.trim()} 
+              onClick={saveEditTag}
+            >
+              Save Changes
             </Button>
           </div>
         </div>

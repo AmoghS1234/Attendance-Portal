@@ -62,6 +62,13 @@ export const teachersService = {
 
   async delete(id: string) {
     return supabase.from('users').delete().eq('id', id)
+  },
+
+  async update(id: string, updates: { name: string; username: string }) {
+    return supabase.from('users').update({
+      name: updates.name.trim(),
+      username: updates.username.trim()
+    }).eq('id', id)
   }
 }
 

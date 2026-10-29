@@ -24,6 +24,16 @@ export function useClasses() {
   const [selectedClassForBatch, setSelectedClassForBatch] = useState<ClassItem | null>(null)
   const [newBatchName, setNewBatchName] = useState('')
 
+  // Editing state for Class
+  const [editingClass, setEditingClass] = useState<ClassItem | null>(null)
+  const [editClassName, setEditClassName] = useState('')
+  const [showEditClassModal, setShowEditClassModal] = useState(false)
+
+  // Editing state for Sub-batch
+  const [editingBatch, setEditingBatch] = useState<SubBatchItem | null>(null)
+  const [editBatchName, setEditBatchName] = useState('')
+  const [showEditBatchModal, setShowEditBatchModal] = useState(false)
+
   const loadData = useCallback(async () => {
     try {
       const [c, s, sb] = await Promise.all([
@@ -125,6 +135,60 @@ export function useClasses() {
     }
   }, [confirm, loadData, toast])
 
+  const openEditClassModal = useCallback((c: ClassItem) => {
+    setEditingClass(c)
+    setEditClassName(c.name)
+    setModalError(null)
+    setShowEditClassModal(true)
+  }, [])
+
+  const saveEditClass = useCallback(async () => {
+    if (!editingClass || !editClassName.trim()) return
+    setModalLoading(true)
+    setModalError(null)
+
+    const { error } = await classesService.update(editingClass.id, editClassName)
+    if (error) {
+      setModalError(error.message)
+      setModalLoading(false)
+      return
+    }
+
+    setShowEditClassModal(false)
+    setEditingClass(null)
+    setEditClassName('')
+    setModalLoading(false)
+    toast.success('Class updated successfully')
+    loadData()
+  }, [editingClass, editClassName, loadData, toast])
+
+  const openEditBatchModal = useCallback((b: SubBatchItem) => {
+    setEditingBatch(b)
+    setEditBatchName(b.name)
+    setModalError(null)
+    setShowEditBatchModal(true)
+  }, [])
+
+  const saveEditBatch = useCallback(async () => {
+    if (!editingBatch || !editBatchName.trim()) return
+    setModalLoading(true)
+    setModalError(null)
+
+    const { error } = await classesService.updateSubBatch(editingBatch.id, editBatchName)
+    if (error) {
+      setModalError(error.message)
+      setModalLoading(false)
+      return
+    }
+
+    setShowEditBatchModal(false)
+    setEditingBatch(null)
+    setEditBatchName('')
+    setModalLoading(false)
+    toast.success('Lab batch updated successfully')
+    loadData()
+  }, [editingBatch, editBatchName, loadData, toast])
+
   const filteredClasses = useMemo(() => {
     const q = searchQuery.toLowerCase().trim()
     if (!q) return classes
@@ -155,6 +219,20 @@ export function useClasses() {
     setNewBatchName,
     createSubBatch,
     deleteSubBatch,
+    editingClass,
+    editClassName,
+    setEditClassName,
+    showEditClassModal,
+    setShowEditClassModal,
+    openEditClassModal,
+    saveEditClass,
+    editingBatch,
+    editBatchName,
+    setEditBatchName,
+    showEditBatchModal,
+    setShowEditBatchModal,
+    openEditBatchModal,
+    saveEditBatch,
     refreshClasses: loadData
   }
 }

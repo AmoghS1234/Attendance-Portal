@@ -22,6 +22,11 @@ export function useRfidTags() {
   const [modalError, setModalError] = useState<string | null>(null)
   const [newTag, setNewTag] = useState({ tag_id: '', subject_id: '', sub_batch_id: '', label: '' })
 
+  // Edit Tag State
+  const [showEditModal, setShowEditModal] = useState(false)
+  const [editingTag, setEditingTag] = useState<RfidItem | null>(null)
+  const [editTagForm, setEditTagForm] = useState({ tag_id: '', subject_id: '', sub_batch_id: '', label: '' })
+
   const loadData = useCallback(async () => {
     try {
       const [tagRes, subRes, batchRes] = await Promise.all([
@@ -96,6 +101,52 @@ export function useRfidTags() {
     }
   }, [confirm, loadData, toast])
 
+  const openEditModal = useCallback((t: RfidItem) => {
+    setEditingTag(t)
+    setEditTagForm({
+      tag_id: t.tag_id,
+      subject_id: t.subject_id,
+      sub_batch_id: t.sub_batch_id || '',
+      label: t.label
+    })
+    setModalError(null)
+    setShowEditModal(true)
+  }, [])
+
+  const saveEditTag = useCallback(async () => {
+    if (!editingTag || !editTagForm.label.trim() || !editTagForm.subject_id) {
+      setModalError('Please provide a label and select a subject.')
+      return
+    }
+
+    setModalLoading(true)
+    setModalError(null)
+
+    const { error } = await rfidService.mapTag(
+      editingTag.tag_id,
+      editTagForm.subject_id,
+      editTagForm.label,
+      editTagForm.sub_batch_id || null
+    )
+
+    if (error) {
+      setModalError(error.message)
+      setModalLoading(false)
+      return
+    }
+
+    setShowEditModal(false)
+    setEditingTag(null)
+    setModalLoading(false)
+    toast.success('RFID Card updated successfully')
+    auditService.logAction('TAG_UPDATED', 'rfid_tag', editingTag.tag_id, {
+      subject_id: editTagForm.subject_id,
+      label: editTagForm.label,
+      sub_batch_id: editTagForm.sub_batch_id || null
+    })
+    loadData()
+  }, [editingTag, editTagForm, loadData, toast])
+
   const filteredTags = useMemo(() => {
     const q = searchQuery.toLowerCase().trim()
     if (!q) return tags
@@ -125,6 +176,13 @@ export function useRfidTags() {
     setNewTag,
     createTag,
     deleteTag,
+    showEditModal,
+    setShowEditModal,
+    editingTag,
+    editTagForm,
+    setEditTagForm,
+    openEditModal,
+    saveEditTag,
     refreshTags: loadData
   }
 }

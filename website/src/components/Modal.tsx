@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { X, AlertCircle } from 'lucide-react'
 
 interface ModalProps {
@@ -9,6 +9,7 @@ interface ModalProps {
   error?: string | null
   children: ReactNode
   maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl'
+  footer?: ReactNode
 }
 
 export default function Modal({ 
@@ -18,8 +19,18 @@ export default function Modal({
   subtitle,
   error, 
   children,
-  maxWidth = 'md'
+  maxWidth = 'md',
+  footer
 }: ModalProps) {
+  useEffect(() => {
+    if (!isOpen) return
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [isOpen, onClose])
+
   if (!isOpen) return null
 
   const maxWidthClass = {
@@ -31,52 +42,62 @@ export default function Modal({
   }[maxWidth]
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-background/80 backdrop-blur-sm p-4 sm:p-6 flex items-center justify-center min-h-screen">
+    <div className="fixed inset-0 z-50 overflow-y-auto">
       {/* Click outside backdrop handler */}
       <div 
-        className="fixed inset-0" 
+        className="fixed inset-0 bg-background/80 backdrop-blur-sm transition-opacity" 
         onClick={onClose}
         aria-hidden="true" 
       />
 
-      {/* Modal Dialog Card */}
-      <div 
-        className={`relative bg-card border border-border rounded-2xl w-full ${maxWidthClass} shadow-2xl flex flex-col max-h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-3.5rem)] z-10 my-auto animate-in fade-in zoom-in-95 duration-150`}
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-      >
-        {/* Sticky Header */}
-        <div className="flex items-start justify-between p-5 sm:p-6 pb-4 border-b border-border/80 shrink-0">
-          <div className="pr-4">
-            {typeof title === 'string' ? (
-              <h3 className="text-lg font-bold text-foreground tracking-tight">{title}</h3>
-            ) : (
-              title
-            )}
-            {subtitle && (
-              <p className="text-xs text-muted-foreground mt-1">{subtitle}</p>
-            )}
+      {/* Centering wrapper that safely handles vertical overflow without clipping the top */}
+      <div className="min-h-full flex p-3 sm:p-6">
+        {/* Modal Dialog Card */}
+        <div 
+          className={`relative m-auto bg-card border border-border rounded-2xl w-full ${maxWidthClass} shadow-2xl flex flex-col max-h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-3rem)] z-10 animate-in fade-in zoom-in-95 duration-150`}
+          onClick={(e) => e.stopPropagation()}
+          role="dialog"
+          aria-modal="true"
+        >
+          {/* Sticky Header */}
+          <div className="flex items-start justify-between p-5 sm:p-6 pb-4 border-b border-border/80 shrink-0 bg-card rounded-t-2xl">
+            <div className="pr-4">
+              {typeof title === 'string' ? (
+                <h3 className="text-lg font-bold text-foreground tracking-tight">{title}</h3>
+              ) : (
+                title
+              )}
+              {subtitle && (
+                <p className="text-xs text-muted-foreground mt-1 leading-normal">{subtitle}</p>
+              )}
+            </div>
+            <button
+              onClick={onClose}
+              className="text-muted-foreground hover:text-foreground hover:bg-muted p-1.5 rounded-lg transition-colors shrink-0 -mr-1 -mt-1"
+              title="Close dialog (Esc)"
+              aria-label="Close dialog"
+            >
+              <X className="w-5 h-5" />
+            </button>
           </div>
-          <button
-            onClick={onClose}
-            className="text-muted-foreground hover:text-foreground hover:bg-muted p-1.5 rounded-lg transition-colors shrink-0 -mr-1 -mt-1"
-            title="Close dialog"
-            aria-label="Close dialog"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
 
-        {/* Scrollable Content with min-h-0 for proper flexbox shrinking */}
-        <div className="overflow-y-auto flex-1 min-h-0 p-5 sm:p-6 space-y-4 custom-scrollbar">
-          {error && (
-            <div className="bg-destructive/10 border border-destructive/20 text-destructive text-xs sm:text-sm p-3.5 rounded-lg flex items-start gap-2.5 shrink-0">
-              <AlertCircle className="w-4 h-4 text-destructive shrink-0 mt-0.5" />
-              <span className="font-medium">{error}</span>
+          {/* Scrollable Content with min-h-0 for proper flexbox shrinking */}
+          <div className="overflow-y-auto flex-1 min-h-0 p-5 sm:p-6 space-y-4 custom-scrollbar">
+            {error && (
+              <div className="bg-destructive/10 border border-destructive/20 text-destructive text-xs sm:text-sm p-3.5 rounded-lg flex items-start gap-2.5 shrink-0">
+                <AlertCircle className="w-4 h-4 text-destructive shrink-0 mt-0.5" />
+                <span className="font-medium">{error}</span>
+              </div>
+            )}
+            {children}
+          </div>
+
+          {/* Optional Sticky Footer */}
+          {footer && (
+            <div className="p-4 sm:p-5 border-t border-border/80 shrink-0 bg-secondary/20 rounded-b-2xl">
+              {footer}
             </div>
           )}
-          {children}
         </div>
       </div>
     </div>

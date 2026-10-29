@@ -1,4 +1,4 @@
-import { Plus, Trash2, Search, UserPlus, Loader2, Mail } from 'lucide-react'
+import { Plus, Trash2, Search, UserPlus, Loader2, Mail, Pencil } from 'lucide-react'
 import DataTable from '../components/DataTable'
 import type { Column } from '../components/DataTable'
 import Modal from '../components/Modal'
@@ -21,7 +21,13 @@ export default function Teachers() {
     newTeacher,
     setNewTeacher,
     createTeacher,
-    deleteTeacher
+    deleteTeacher,
+    showEditModal,
+    setShowEditModal,
+    editTeacherForm,
+    setEditTeacherForm,
+    openEditModal,
+    saveEditTeacher
   } = useTeachers()
 
   const columns: Column<TeacherItem>[] = [
@@ -54,13 +60,22 @@ export default function Teachers() {
     { 
       header: '', 
       accessor: (t) => (
-        <button 
-          onClick={() => deleteTeacher(t.id)} 
-          className="text-muted-foreground hover:text-destructive transition-colors p-1.5 rounded hover:bg-destructive/10 float-right"
-          title="Delete Teacher"
-        >
-          <Trash2 className="w-4 h-4" />
-        </button>
+        <div className="flex items-center justify-end gap-1">
+          <button 
+            onClick={() => openEditModal(t)} 
+            className="text-muted-foreground hover:text-primary transition-colors p-1.5 rounded hover:bg-muted"
+            title="Edit Faculty Member"
+          >
+            <Pencil className="w-4 h-4" />
+          </button>
+          <button 
+            onClick={() => deleteTeacher(t.id, t.name)} 
+            className="text-muted-foreground hover:text-destructive transition-colors p-1.5 rounded hover:bg-destructive/10"
+            title="Delete Teacher"
+          >
+            <Trash2 className="w-4 h-4" />
+          </button>
+        </div>
       ) 
     }
   ]
@@ -180,6 +195,56 @@ export default function Teachers() {
               onClick={createTeacher}
             >
               Create Account
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Edit Teacher Modal */}
+      <Modal
+        isOpen={showEditModal}
+        onClose={() => setShowEditModal(false)}
+        title="Edit Faculty Member"
+        subtitle="Update name or system username for this faculty member"
+        error={modalError}
+      >
+        <div className="space-y-4">
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+              Full Name *
+            </label>
+            <input 
+              className="w-full px-3 py-2 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary text-sm" 
+              placeholder="e.g. Dr. Jane Smith" 
+              value={editTeacherForm.name} 
+              onChange={(e) => setEditTeacherForm({ ...editTeacherForm, name: e.target.value })} 
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+              Username *
+            </label>
+            <input 
+              className="w-full px-3 py-2 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary text-sm font-mono" 
+              placeholder="e.g. janesmith" 
+              value={editTeacherForm.username} 
+              onChange={(e) => setEditTeacherForm({ ...editTeacherForm, username: e.target.value.toLowerCase().replace(/\s+/g, '') })} 
+            />
+          </div>
+
+          <div className="pt-3 flex gap-3">
+            <Button variant="outline" className="flex-1" onClick={() => setShowEditModal(false)}>
+              Cancel
+            </Button>
+            <Button 
+              variant="primary" 
+              className="flex-1" 
+              isLoading={modalLoading} 
+              disabled={!editTeacherForm.name.trim() || !editTeacherForm.username.trim()} 
+              onClick={saveEditTeacher}
+            >
+              Save Changes
             </Button>
           </div>
         </div>

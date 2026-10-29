@@ -1,4 +1,4 @@
-import { Plus, Trash2, Search, Loader2, X } from 'lucide-react'
+import { Plus, Trash2, Search, Loader2, X, Pencil } from 'lucide-react'
 import DataTable from '../components/DataTable'
 import type { Column } from '../components/DataTable'
 import Modal from '../components/Modal'
@@ -31,13 +31,36 @@ export default function Classes() {
     newBatchName,
     setNewBatchName,
     createSubBatch,
-    deleteSubBatch
+    deleteSubBatch,
+    editClassName,
+    setEditClassName,
+    showEditClassModal,
+    setShowEditClassModal,
+    openEditClassModal,
+    saveEditClass,
+    editBatchName,
+    setEditBatchName,
+    showEditBatchModal,
+    setShowEditBatchModal,
+    openEditBatchModal,
+    saveEditBatch
   } = useClasses()
 
   const columns: Column<ClassItem>[] = [
     { 
       header: 'Class / Section', 
-      accessor: (c) => <span className="font-semibold text-foreground text-sm">{c.name}</span> 
+      accessor: (c) => (
+        <div className="flex items-center gap-2">
+          <span className="font-semibold text-foreground text-sm">{c.name}</span>
+          <button
+            onClick={() => openEditClassModal(c)}
+            className="text-muted-foreground hover:text-primary transition-colors p-1 rounded hover:bg-muted"
+            title="Rename Class / Section"
+          >
+            <Pencil className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )
     },
     { 
       header: 'Lab Sub-Batches', 
@@ -51,6 +74,13 @@ export default function Classes() {
                 className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-primary/10 text-primary border border-primary/20"
               >
                 {b.name}
+                <button
+                  onClick={() => openEditBatchModal(b)}
+                  className="hover:text-foreground p-0.5 rounded transition-colors"
+                  title={`Rename ${b.name}`}
+                >
+                  <Pencil className="w-2.5 h-2.5" />
+                </button>
                 <button
                   onClick={() => deleteSubBatch(b.id, b.name)}
                   className="hover:text-red-400 p-0.5 rounded transition-colors"
@@ -208,6 +238,78 @@ export default function Classes() {
               onClick={createSubBatch}
             >
               Add Lab Batch
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Edit Class Modal */}
+      <Modal
+        isOpen={showEditClassModal}
+        onClose={() => setShowEditClassModal(false)}
+        title="Rename Class / Section"
+        error={modalError}
+      >
+        <div className="space-y-4">
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+              Class / Section Name
+            </label>
+            <input 
+              className="w-full px-3 py-2 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary text-sm" 
+              placeholder="e.g. 5th Sem CSE - Section A" 
+              value={editClassName} 
+              onChange={(e) => setEditClassName(e.target.value)} 
+            />
+          </div>
+          <div className="pt-3 flex gap-3">
+            <Button variant="outline" className="flex-1" onClick={() => setShowEditClassModal(false)}>
+              Cancel
+            </Button>
+            <Button 
+              variant="primary" 
+              className="flex-1" 
+              isLoading={modalLoading} 
+              disabled={!editClassName.trim()} 
+              onClick={saveEditClass}
+            >
+              Save Changes
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Edit Sub-Batch Modal */}
+      <Modal
+        isOpen={showEditBatchModal}
+        onClose={() => setShowEditBatchModal(false)}
+        title="Rename Lab Sub-Batch"
+        error={modalError}
+      >
+        <div className="space-y-4">
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+              Sub-Batch Name
+            </label>
+            <input 
+              className="w-full px-3 py-2 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary text-sm" 
+              placeholder="e.g. Batch A1 (Roll 1-30)" 
+              value={editBatchName} 
+              onChange={(e) => setEditBatchName(e.target.value)} 
+            />
+          </div>
+          <div className="pt-3 flex gap-3">
+            <Button variant="outline" className="flex-1" onClick={() => setShowEditBatchModal(false)}>
+              Cancel
+            </Button>
+            <Button 
+              variant="primary" 
+              className="flex-1" 
+              isLoading={modalLoading} 
+              disabled={!editBatchName.trim()} 
+              onClick={saveEditBatch}
+            >
+              Save Changes
             </Button>
           </div>
         </div>

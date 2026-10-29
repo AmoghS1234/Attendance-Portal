@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useCallback, type ReactNode } from 'react'
+import { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from 'react'
 import { AlertTriangle, X } from 'lucide-react'
 
 export interface ConfirmOptions {
@@ -38,23 +38,34 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
     if (resolver) resolver(false)
   }, [resolver])
 
+  useEffect(() => {
+    if (!isOpen) return
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') handleCancel()
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [isOpen, handleCancel])
+
   return (
     <ConfirmContext.Provider value={{ confirm }}>
       {children}
       {isOpen && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-background/80 backdrop-blur-sm p-4 sm:p-6 flex items-center justify-center min-h-screen">
+        <div className="fixed inset-0 z-50 overflow-y-auto">
           <div
-            className="fixed inset-0 animate-in fade-in duration-150"
+            className="fixed inset-0 bg-background/80 backdrop-blur-sm transition-opacity animate-in fade-in duration-150"
             onClick={handleCancel}
             aria-hidden="true"
           />
-          <div className="relative bg-card border border-border rounded-2xl p-6 w-full max-w-md shadow-2xl z-10 my-auto animate-in zoom-in-95 duration-150">
-            <button
-              onClick={handleCancel}
-              className="absolute top-4 right-4 text-muted-foreground hover:text-foreground transition-colors"
-            >
-              <X className="w-5 h-5" />
-            </button>
+          <div className="min-h-full flex p-3 sm:p-6">
+            <div className="relative m-auto bg-card border border-border rounded-2xl p-6 w-full max-w-md shadow-2xl z-10 animate-in zoom-in-95 duration-150">
+              <button
+                onClick={handleCancel}
+                className="absolute top-4 right-4 text-muted-foreground hover:text-foreground transition-colors"
+                title="Cancel (Esc)"
+              >
+                <X className="w-5 h-5" />
+              </button>
 
             <div className="flex items-start gap-4 mb-4">
               <div
@@ -96,6 +107,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                 {options.confirmText || 'Confirm'}
               </button>
             </div>
+          </div>
           </div>
         </div>
       )}

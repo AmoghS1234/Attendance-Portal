@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Plus, Trash2, Search, GraduationCap, ChevronDown, Unlink, Loader2, Upload, FileSpreadsheet, Download, FileText, CheckCircle2, AlertTriangle, X } from 'lucide-react'
+import { Plus, Trash2, Search, GraduationCap, ChevronDown, Unlink, Loader2, Upload, FileSpreadsheet, Download, FileText, CheckCircle2, AlertTriangle, X, Pencil, Users } from 'lucide-react'
 import DataTable from '../components/DataTable'
 import type { Column } from '../components/DataTable'
 import Modal from '../components/Modal'
@@ -23,6 +23,8 @@ export default function Students() {
     setSearchQuery,
     selectedClassFilter,
     setSelectedClassFilter,
+    selectedBatchFilter,
+    setSelectedBatchFilter,
     showModal,
     setShowModal,
     modalLoading,
@@ -31,6 +33,13 @@ export default function Students() {
     newStudent,
     setNewStudent,
     createStudent,
+    showEditModal,
+    setShowEditModal,
+    editingStudent,
+    editStudentForm,
+    setEditStudentForm,
+    openEditModal,
+    saveEditStudent,
     showCsvModal,
     setShowCsvModal,
     csvLoading,
@@ -39,12 +48,29 @@ export default function Students() {
     importStudentsBatch,
     deleteStudent,
     unlinkDevice,
+    selectedUsns,
+    toggleSelectStudent,
+    toggleSelectAll,
+    clearSelection,
+    bulkAssignSection,
+    bulkDeleteSelected,
+    bulkLoading,
   } = useStudents()
 
   const [csvTargetClass, setCsvTargetClass] = useState('')
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [parsedResult, setParsedResult] = useState<ParsedStudentResult | null>(null)
   const [isParsing, setIsParsing] = useState(false)
+
+  // Sub-batches matching current class filter
+  const availableBatchesForFilter = selectedClassFilter && selectedClassFilter !== 'UNASSIGNED'
+    ? subBatches.filter(b => b.class_id === selectedClassFilter)
+    : subBatches
+
+  // Sub-batches for single student edit form
+  const editFormBatches = editStudentForm.class_id
+    ? subBatches.filter(b => b.class_id === editStudentForm.class_id)
+    : []
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -84,7 +110,34 @@ export default function Students() {
     setCsvTargetClass('')
   }
 
+  const allVisibleUsns = students.map(s => s.usn)
+  const isAllSelected = allVisibleUsns.length > 0 && allVisibleUsns.every(u => selectedUsns.includes(u))
+
   const columns: Column<Student>[] = [
+    ...(user?.role === 'admin' ? [{
+      header: (
+        <div className="flex items-center">
+          <input
+            type="checkbox"
+            checked={isAllSelected}
+            onChange={() => toggleSelectAll(allVisibleUsns)}
+            className="rounded border-input text-primary focus:ring-primary cursor-pointer w-4 h-4"
+            title="Select all visible students"
+          />
+        </div>
+      ),
+      accessor: (s: Student) => (
+        <div className="flex items-center" onClick={(e) => e.stopPropagation()}>
+          <input
+            type="checkbox"
+            checked={selectedUsns.includes(s.usn)}
+            onChange={() => toggleSelectStudent(s.usn)}
+            className="rounded border-input text-primary focus:ring-primary cursor-pointer w-4 h-4"
+          />
+        </div>
+      ),
+      className: 'w-10 pl-4 pr-1',
+    }] : []),
     { 
       header: 'USN', 
       accessor: (s) => <span className="font-mono text-xs font-semibold text-primary">{s.usn}</span> 
@@ -132,6 +185,15 @@ export default function Students() {
       header: '', 
       accessor: (s) => (
         <div className="flex items-center justify-end gap-1">
+          {user?.role === 'admin' && (
+            <button 
+              onClick={() => openEditModal(s)} 
+              title="Edit Student Profile & Section" 
+              className="text-muted-foreground hover:text-primary transition-colors p-1.5 rounded hover:bg-primary/10"
+            >
+              <Pencil className="w-4 h-4" />
+            </button>
+          )}
           {user?.role === 'admin' && devices.find(d => d.usn === s.usn) && (
             <button 
               onClick={() => unlinkDevice(s.usn)} 
@@ -199,8 +261,9 @@ export default function Students() {
       </div>
 
       {/* Filter & Search Bar */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-        <div className="relative flex-1 max-w-md">
+      <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-3">
+        {/* Search */}
+        <div className="relative flex-1">
           <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
@@ -211,10 +274,15 @@ export default function Students() {
           />
         </div>
 
-        <div className="relative w-full sm:w-60">
+        {/* Class Filter */}
+        <div className="relative w-full sm:w-56">
           <select
             value={selectedClassFilter}
-            onChange={(e) => setSelectedClassFilter(e.target.value)}
+            onChange={(e) => {
+              setSelectedClassFilter(e.target.value)
+              // Reset batch filter if it doesn't belong to the newly selected class
+              setSelectedBatchFilter('')
+            }}
             className="w-full appearance-none pl-3 pr-8 py-2 bg-background border border-border rounded-lg text-foreground text-sm font-medium focus:ring-2 focus:ring-primary focus:border-primary transition-colors"
           >
             <option value="">All Classes / Sections</option>
@@ -227,12 +295,205 @@ export default function Students() {
           </select>
           <ChevronDown className="w-4 h-4 text-muted-foreground absolute right-2.5 top-2.5 pointer-events-none" />
         </div>
+
+        {/* Lab Batch Filter */}
+        <div className="relative w-full sm:w-52">
+          <select
+            value={selectedBatchFilter}
+            onChange={(e) => setSelectedBatchFilter(e.target.value)}
+            className="w-full appearance-none pl-3 pr-8 py-2 bg-background border border-border rounded-lg text-foreground text-sm font-medium focus:ring-2 focus:ring-primary focus:border-primary transition-colors"
+          >
+            <option value="">All Lab Batches</option>
+            <option value="NO_BATCH">No Sub-Batch (Unassigned)</option>
+            {availableBatchesForFilter.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name} {!selectedClassFilter && b.classes?.name ? `(${b.classes.name})` : ''}
+              </option>
+            ))}
+          </select>
+          <ChevronDown className="w-4 h-4 text-muted-foreground absolute right-2.5 top-2.5 pointer-events-none" />
+        </div>
       </div>
+
+      {/* Bulk Management Bar (Visible when students are checked) */}
+      {selectedUsns.length > 0 && user?.role === 'admin' && (
+        <div className="bg-primary/10 border border-primary/25 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3 animate-in fade-in duration-150">
+          <div className="flex items-center gap-2">
+            <span className="font-semibold text-xs text-primary flex items-center gap-1.5">
+              <Users className="w-4 h-4" />
+              {selectedUsns.length} {selectedUsns.length === 1 ? 'student' : 'students'} selected
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Quick Bulk Assign to Class */}
+            <div className="relative">
+              <select
+                disabled={bulkLoading}
+                onChange={(e) => {
+                  const val = e.target.value
+                  if (val === '') return
+                  bulkAssignSection(val === '__UNASSIGN__' ? null : val)
+                  e.target.value = ''
+                }}
+                defaultValue=""
+                className="appearance-none pl-3 pr-8 py-1.5 bg-background border border-primary/30 rounded-lg text-foreground text-xs font-medium focus:ring-2 focus:ring-primary cursor-pointer"
+              >
+                <option value="" disabled>Move to Section...</option>
+                <option value="__UNASSIGN__">Mark Unassigned (Remove Section)</option>
+                {classes.map(c => (
+                  <option key={c.id} value={c.id}>
+                    Assign to {c.name}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="w-3.5 h-3.5 text-muted-foreground absolute right-2.5 top-2 pointer-events-none" />
+            </div>
+
+            {/* Bulk Delete */}
+            <Button
+              variant="outline"
+              size="sm"
+              isLoading={bulkLoading}
+              onClick={bulkDeleteSelected}
+              className="text-destructive hover:bg-destructive/10 border-destructive/30 text-xs py-1.5"
+            >
+              <Trash2 className="w-3.5 h-3.5 mr-1" /> Delete Selected
+            </Button>
+
+            {/* Deselect All */}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={clearSelection}
+              className="text-xs text-muted-foreground hover:text-foreground py-1.5"
+            >
+              Clear
+            </Button>
+          </div>
+        </div>
+      )}
 
       {/* Data Table */}
       <div className="bg-card border border-border rounded-xl overflow-hidden shadow-xs">
         <DataTable data={students} columns={columns} keyExtractor={(s) => s.usn} emptyMessage="No students match the current filters" />
       </div>
+
+      {/* Edit Student Modal */}
+      <Modal
+        isOpen={showEditModal}
+        onClose={() => setShowEditModal(false)}
+        title={
+          <div className="flex items-center gap-2">
+            <Pencil className="w-5 h-5 text-primary" />
+            <span>Edit Student Profile</span>
+          </div>
+        }
+        subtitle="Update student full name, section allocation, or lab sub-batch"
+        error={modalError}
+      >
+        <div className="space-y-4">
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+              University Seat Number (USN)
+            </label>
+            <div className="px-3 py-2 bg-muted/60 border border-border rounded-lg text-foreground font-mono text-sm font-semibold select-all">
+              {editingStudent?.usn}
+            </div>
+            <p className="text-[11px] text-muted-foreground mt-1">
+              USN is the primary institutional identifier.
+            </p>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+              Student Full Name *
+            </label>
+            <input 
+              className="w-full px-3 py-2 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary text-sm" 
+              placeholder="e.g. Aarav Sharma" 
+              value={editStudentForm.name} 
+              onChange={(e) => setEditStudentForm({ ...editStudentForm, name: e.target.value })} 
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+              Class / Section
+            </label>
+            <div className="relative">
+              <select 
+                className="w-full px-3 py-2 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary appearance-none pr-8 text-sm" 
+                value={editStudentForm.class_id || ''} 
+                onChange={(e) => setEditStudentForm({ ...editStudentForm, class_id: e.target.value, sub_batch_id: '' })}
+              >
+                <option value="">— Unassigned (No Section) —</option>
+                {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+              <ChevronDown className="w-4 h-4 text-muted-foreground absolute right-3 top-2.5 pointer-events-none" />
+            </div>
+          </div>
+
+          {editStudentForm.class_id && (
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+                Lab Sub-Batch (Optional)
+              </label>
+              <div className="relative">
+                <select 
+                  className="w-full px-3 py-2 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary appearance-none pr-8 text-sm" 
+                  value={editStudentForm.sub_batch_id || ''} 
+                  onChange={(e) => setEditStudentForm({ ...editStudentForm, sub_batch_id: e.target.value })}
+                >
+                  <option value="">— None (Entire Section) —</option>
+                  {editFormBatches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+                </select>
+                <ChevronDown className="w-4 h-4 text-muted-foreground absolute right-3 top-2.5 pointer-events-none" />
+              </div>
+            </div>
+          )}
+
+          {/* Device Binding Status */}
+          {editingStudent && (
+            <div className="bg-secondary/40 border border-border rounded-xl p-3.5 flex items-center justify-between">
+              <div>
+                <span className="text-xs font-semibold text-foreground block">Hardware Device Binding</span>
+                {devices.find(d => d.usn === editingStudent.usn) ? (
+                  <span className="font-mono text-xs text-emerald-600 dark:text-emerald-400 font-semibold">
+                    MAC: {devices.find(d => d.usn === editingStudent.usn)?.mac_address}
+                  </span>
+                ) : (
+                  <span className="text-xs text-muted-foreground">No device bound yet</span>
+                )}
+              </div>
+              {devices.find(d => d.usn === editingStudent.usn) && (
+                <button
+                  type="button"
+                  onClick={() => unlinkDevice(editingStudent.usn)}
+                  className="text-xs font-semibold text-amber-500 hover:text-amber-600 px-2.5 py-1 rounded border border-amber-500/30 hover:bg-amber-500/10 transition-colors"
+                >
+                  Unlink Device
+                </button>
+              )}
+            </div>
+          )}
+
+          <div className="pt-3 flex gap-3 border-t border-border/60">
+            <Button variant="outline" className="flex-1" onClick={() => setShowEditModal(false)}>
+              Cancel
+            </Button>
+            <Button 
+              variant="primary" 
+              className="flex-1" 
+              isLoading={modalLoading} 
+              disabled={!editStudentForm.name.trim()} 
+              onClick={saveEditStudent}
+            >
+              Save Changes
+            </Button>
+          </div>
+        </div>
+      </Modal>
 
       {/* Add Single Student Modal */}
       <Modal

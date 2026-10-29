@@ -17,6 +17,11 @@ export function useTeachers() {
   const [modalError, setModalError] = useState<string | null>(null)
   const [newTeacher, setNewTeacher] = useState<TeacherInput>({ email: '', password: '', name: '', username: '' })
 
+  // Edit Teacher State
+  const [showEditModal, setShowEditModal] = useState(false)
+  const [editingTeacher, setEditingTeacher] = useState<TeacherItem | null>(null)
+  const [editTeacherForm, setEditTeacherForm] = useState({ name: '', username: '' })
+
   const loadData = useCallback(async () => {
     try {
       const { data } = await teachersService.getAll()
@@ -72,6 +77,36 @@ export function useTeachers() {
     }
   }, [confirm, loadData, toast])
 
+  const openEditModal = useCallback((t: TeacherItem) => {
+    setEditingTeacher(t)
+    setEditTeacherForm({ name: t.name, username: t.username })
+    setModalError(null)
+    setShowEditModal(true)
+  }, [])
+
+  const saveEditTeacher = useCallback(async () => {
+    if (!editingTeacher || !editTeacherForm.name.trim() || !editTeacherForm.username.trim()) {
+      setModalError('Please fill in both name and username.')
+      return
+    }
+
+    setModalLoading(true)
+    setModalError(null)
+
+    const { error } = await teachersService.update(editingTeacher.id, editTeacherForm)
+    if (error) {
+      setModalError(error.message)
+      setModalLoading(false)
+      return
+    }
+
+    setShowEditModal(false)
+    setEditingTeacher(null)
+    setModalLoading(false)
+    toast.success('Faculty details updated successfully')
+    loadData()
+  }, [editingTeacher, editTeacherForm, loadData, toast])
+
   const filteredTeachers = useMemo(() => {
     const q = searchQuery.toLowerCase().trim()
     if (!q) return teachers
@@ -98,6 +133,13 @@ export function useTeachers() {
     setNewTeacher,
     createTeacher,
     deleteTeacher,
+    showEditModal,
+    setShowEditModal,
+    editingTeacher,
+    editTeacherForm,
+    setEditTeacherForm,
+    openEditModal,
+    saveEditTeacher,
     refreshTeachers: loadData
   }
 }

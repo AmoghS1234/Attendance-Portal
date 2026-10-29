@@ -75,6 +75,38 @@ export function useStudents() {
     loadData()
   }, [newStudent, loadData, toast])
 
+  const importStudentsBatch = useCallback(async (studentsToImport: StudentInput[]) => {
+    setCsvLoading(true)
+    setCsvError(null)
+
+    try {
+      if (studentsToImport.length === 0) {
+        setCsvError('No valid students to import.')
+        setCsvLoading(false)
+        return false
+      }
+
+      const { error } = await studentsService.createBatch(studentsToImport)
+      if (error) {
+        setCsvError(error.message)
+        return false
+      } else {
+        toast.success(`Successfully enrolled ${studentsToImport.length} students`)
+        auditService.logAction('BULK_STUDENT_ENROLLED', 'students', null, {
+          count: studentsToImport.length,
+        })
+        setShowCsvModal(false)
+        await loadData()
+        return true
+      }
+    } catch (e) {
+      setCsvError((e as Error).message || 'Failed to import students.')
+      return false
+    } finally {
+      setCsvLoading(false)
+    }
+  }, [loadData, toast])
+
   const importCsv = useCallback(async (targetClassId: string, csvText: string) => {
     setCsvLoading(true)
     setCsvError(null)
@@ -130,23 +162,13 @@ export function useStudents() {
         return
       }
 
-      const { error } = await studentsService.createBatch(parsedStudents)
-      if (error) {
-        setCsvError(error.message)
-      } else {
-        toast.success(`Successfully enrolled ${parsedStudents.length} students`)
-        auditService.logAction('BULK_STUDENT_ENROLLED', 'class', targetClassId, {
-          count: parsedStudents.length,
-        })
-        setShowCsvModal(false)
-        loadData()
-      }
+      await importStudentsBatch(parsedStudents)
     } catch (e) {
       setCsvError((e as Error).message || 'Failed to parse CSV file.')
     } finally {
       setCsvLoading(false)
     }
-  }, [subBatches, loadData, toast])
+  }, [subBatches, importStudentsBatch])
 
   const deleteStudent = useCallback(async (usn: string) => {
     const confirmed = await confirm({
@@ -190,7 +212,9 @@ export function useStudents() {
 
   const filteredStudents = useMemo(() => {
     let result = students
-    if (selectedClassFilter) {
+    if (selectedClassFilter === 'UNASSIGNED') {
+      result = result.filter(s => !s.class_id)
+    } else if (selectedClassFilter) {
       result = result.filter(s => s.class_id === selectedClassFilter)
     }
     const q = searchQuery.toLowerCase().trim()
@@ -230,6 +254,7 @@ export function useStudents() {
     csvError,
     setCsvError,
     importCsv,
+    importStudentsBatch,
     deleteStudent,
     unlinkDevice,
     refreshStudents: loadData

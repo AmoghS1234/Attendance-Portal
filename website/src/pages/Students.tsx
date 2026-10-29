@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Plus, Trash2, Search, GraduationCap, ChevronDown, Unlink, Loader2, Upload, FileSpreadsheet, Download } from 'lucide-react'
+import { Plus, Trash2, Search, GraduationCap, ChevronDown, Unlink, Loader2, Upload, FileSpreadsheet, Download, FileText, CheckCircle2, AlertTriangle, X } from 'lucide-react'
 import DataTable from '../components/DataTable'
 import type { Column } from '../components/DataTable'
 import Modal from '../components/Modal'
@@ -7,6 +7,8 @@ import { Button } from '../components/ui/Button'
 import { Badge } from '../components/ui/Badge'
 import { useStudents } from '../hooks/useStudents'
 import type { Student } from '../services/students'
+import { parseStudentSpreadsheet, downloadSampleStudentSpreadsheet } from '../lib/excel'
+import type { ParsedStudentResult } from '../lib/excel'
 
 export default function Students() {
   const {
@@ -34,36 +36,52 @@ export default function Students() {
     csvLoading,
     csvError,
     setCsvError,
-    importCsv,
+    importStudentsBatch,
     deleteStudent,
     unlinkDevice,
   } = useStudents()
 
   const [csvTargetClass, setCsvTargetClass] = useState('')
-  const [csvFileContent, setCsvFileContent] = useState('')
-  const [csvFileName, setCsvFileName] = useState('')
+  const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const [parsedResult, setParsedResult] = useState<ParsedStudentResult | null>(null)
+  const [isParsing, setIsParsing] = useState(false)
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
-    setCsvFileName(file.name)
-    const reader = new FileReader()
-    reader.onload = (event) => {
-      const text = event.target?.result as string
-      setCsvFileContent(text || '')
+    setSelectedFile(file)
+    setCsvError(null)
+    setIsParsing(true)
+    try {
+      const res = await parseStudentSpreadsheet(file, csvTargetClass, classes, subBatches)
+      setParsedResult(res)
+    } catch (err: unknown) {
+      setCsvError((err as Error).message || 'Failed to parse spreadsheet file')
+      setParsedResult(null)
+    } finally {
+      setIsParsing(false)
     }
-    reader.readAsText(file)
   }
 
-  const downloadSampleCsv = () => {
-    const sample = "USN,Name,Batch\n1RV22CS001,Aarav Sharma,Batch A1\n1RV22CS002,Diya Patel,Batch A1\n1RV22CS003,Karthik Reddy,Batch A2\n1RV22CS004,Ananya Gupta,Batch A2"
-    const blob = new Blob([sample], { type: 'text/csv' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = "sample_students_import.csv"
-    a.click()
-    URL.revokeObjectURL(url)
+  const handleTargetClassChange = async (targetClass: string) => {
+    setCsvTargetClass(targetClass)
+    if (!selectedFile) return
+    setIsParsing(true)
+    try {
+      const res = await parseStudentSpreadsheet(selectedFile, targetClass, classes, subBatches)
+      setParsedResult(res)
+    } catch (err: unknown) {
+      setCsvError((err as Error).message || 'Failed to update student section allocations')
+    } finally {
+      setIsParsing(false)
+    }
+  }
+
+  const resetImportModal = () => {
+    setCsvError(null)
+    setSelectedFile(null)
+    setParsedResult(null)
+    setCsvTargetClass('')
   }
 
   const columns: Column<Student>[] = [
@@ -78,7 +96,9 @@ export default function Students() {
     { 
       header: 'Class / Section', 
       accessor: (s) => s.classes?.name ? (
-        <span className="text-xs text-muted-foreground font-medium">{s.classes.name}</span>
+        <span className="text-xs text-foreground font-semibold bg-secondary/80 px-2 py-0.5 rounded border border-border">
+          {s.classes.name}
+        </span>
       ) : (
         <Badge variant="warning" size="sm">Unassigned</Badge>
       ) 
@@ -161,14 +181,11 @@ export default function Students() {
               variant="outline"
               icon={<FileSpreadsheet className="w-4 h-4" />}
               onClick={() => {
-                setCsvError(null)
-                setCsvFileContent('')
-                setCsvFileName('')
-                setCsvTargetClass(classes[0]?.id || '')
+                resetImportModal()
                 setShowCsvModal(true)
               }}
             >
-              Import CSV
+              Import Spreadsheet / CSV
             </Button>
             <Button
               variant="primary"
@@ -201,6 +218,7 @@ export default function Students() {
             className="w-full appearance-none pl-3 pr-8 py-2 bg-background border border-border rounded-lg text-foreground text-sm font-medium focus:ring-2 focus:ring-primary focus:border-primary transition-colors"
           >
             <option value="">All Classes / Sections</option>
+            <option value="UNASSIGNED">Unassigned Students</option>
             {classes.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
@@ -221,12 +239,13 @@ export default function Students() {
         isOpen={showModal}
         onClose={() => setShowModal(false)}
         title={<div className="flex items-center gap-2"><GraduationCap className="w-5 h-5 text-primary" /> Enroll Student</div>}
+        subtitle="Add a student record. Class section and lab sub-batch are completely optional."
         error={modalError}
       >
         <div className="space-y-4">
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
-              University Seat Number (USN)
+              University Seat Number (USN) *
             </label>
             <input 
               className="w-full px-3 py-2 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary text-sm font-mono uppercase" 
@@ -238,7 +257,7 @@ export default function Students() {
 
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
-              Student Full Name
+              Student Full Name *
             </label>
             <input 
               className="w-full px-3 py-2 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary text-sm" 
@@ -250,7 +269,7 @@ export default function Students() {
 
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
-              Assign Class / Section
+              Class / Section (Optional)
             </label>
             <div className="relative">
               <select 
@@ -258,11 +277,14 @@ export default function Students() {
                 value={newStudent.class_id || ''} 
                 onChange={(e) => setNewStudent({ ...newStudent, class_id: e.target.value, sub_batch_id: '' })}
               >
-                <option value="">— Select Class —</option>
+                <option value="">— Unassigned (Assign Later) —</option>
                 {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
               <ChevronDown className="w-4 h-4 text-muted-foreground absolute right-3 top-2.5 pointer-events-none" />
             </div>
+            <p className="text-[11px] text-muted-foreground mt-1">
+              You can leave this unassigned if you haven't assigned this student to a section yet.
+            </p>
           </div>
 
           {newStudent.class_id && (
@@ -276,7 +298,7 @@ export default function Students() {
                   value={newStudent.sub_batch_id || ''} 
                   onChange={(e) => setNewStudent({ ...newStudent, sub_batch_id: e.target.value })}
                 >
-                  <option value="">— Entire Class (No Sub-Batch) —</option>
+                  <option value="">— Entire Section (No Specific Sub-Batch) —</option>
                   {subBatches.filter(b => b.class_id === newStudent.class_id).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
                 </select>
                 <ChevronDown className="w-4 h-4 text-muted-foreground absolute right-3 top-2.5 pointer-events-none" />
@@ -292,7 +314,7 @@ export default function Students() {
               variant="primary" 
               className="flex-1" 
               isLoading={modalLoading} 
-              disabled={!newStudent.usn || !newStudent.name} 
+              disabled={!newStudent.usn.trim() || !newStudent.name.trim()} 
               onClick={createStudent}
             >
               Enroll Student
@@ -301,100 +323,197 @@ export default function Students() {
         </div>
       </Modal>
 
-      {/* Bulk CSV Import Modal */}
+      {/* Bulk Spreadsheet / CSV Import Modal */}
       <Modal
         isOpen={showCsvModal}
         onClose={() => setShowCsvModal(false)}
         title={
           <div className="flex items-center gap-2">
             <FileSpreadsheet className="w-5 h-5 text-primary" />
-            <span>Bulk Import Students from CSV</span>
+            <span>Bulk Import Students (Excel / CSV)</span>
           </div>
         }
-        subtitle="Upload a roster CSV to quickly enroll students into a section"
-        maxWidth="lg"
+        subtitle="Upload an Excel spreadsheet (.xlsx, .xls) or CSV roster. Section and batch assignments are completely optional."
+        maxWidth="xl"
         error={csvError}
       >
         <div className="space-y-4">
-          <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
-              Target Class / Section
+          {/* Target Section Assignment (Optional) */}
+          <div className="bg-secondary/30 border border-border/80 rounded-xl p-4 space-y-2">
+            <label className="block text-xs font-semibold uppercase tracking-wider text-foreground">
+              Class / Section Assignment (Optional)
             </label>
             <div className="relative">
               <select
                 value={csvTargetClass}
-                onChange={(e) => setCsvTargetClass(e.target.value)}
+                onChange={(e) => handleTargetClassChange(e.target.value)}
                 className="w-full px-3 py-2 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary appearance-none pr-8 text-sm"
               >
-                {classes.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
+                <option value="">— Unassigned (Do not assign section right now) —</option>
+                <option value="__FILE__">Auto-detect from file's "Class" / "Section" column</option>
+                <optgroup label="Or enroll all students in:">
+                  {classes.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </optgroup>
               </select>
               <ChevronDown className="w-4 h-4 text-muted-foreground absolute right-3 top-2.5 pointer-events-none" />
             </div>
-            <p className="text-[11px] text-muted-foreground mt-1">
-              All students in the CSV will be enrolled into this class.
+            <p className="text-[11px] text-muted-foreground">
+              {csvTargetClass === '' && "Students will be imported into the directory without any class. You can assign them anytime later."}
+              {csvTargetClass === '__FILE__' && "Each row will be assigned according to the 'Class' or 'Section' column in your spreadsheet."}
+              {csvTargetClass !== '' && csvTargetClass !== '__FILE__' && "All students in this upload will be enrolled directly into this section."}
             </p>
           </div>
 
+          {/* Upload Area */}
           <div>
-            <div className="flex items-center justify-between mb-1">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-1.5">
               <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Select CSV File
+                Select Roster Spreadsheet (.xlsx, .xls, .csv)
               </label>
-              <button
-                type="button"
-                onClick={downloadSampleCsv}
-                className="text-[11px] font-semibold text-primary hover:underline flex items-center gap-1"
-              >
-                <Download className="w-3 h-3" /> Download Sample
-              </button>
+              <div className="flex items-center gap-2 text-[11px]">
+                <span className="text-muted-foreground">Sample templates:</span>
+                <button
+                  type="button"
+                  onClick={() => downloadSampleStudentSpreadsheet('xlsx')}
+                  className="font-semibold text-primary hover:underline flex items-center gap-1"
+                >
+                  <Download className="w-3 h-3" /> Excel (.xlsx)
+                </button>
+                <span className="text-muted-foreground">|</span>
+                <button
+                  type="button"
+                  onClick={() => downloadSampleStudentSpreadsheet('csv')}
+                  className="font-semibold text-primary hover:underline flex items-center gap-1"
+                >
+                  <Download className="w-3 h-3" /> CSV
+                </button>
+              </div>
             </div>
 
-            <label className="border-2 border-dashed border-border hover:border-primary/50 rounded-xl p-6 flex flex-col items-center justify-center cursor-pointer transition-colors bg-secondary/20">
-              <Upload className="w-8 h-8 text-muted-foreground mb-2" />
-              <span className="text-sm font-medium text-foreground">
-                {csvFileName ? csvFileName : 'Click to select CSV file'}
-              </span>
-              <span className="text-xs text-muted-foreground mt-1">
-                Columns: USN, Name, Batch (Optional)
-              </span>
-              <input
-                type="file"
-                accept=".csv"
-                className="hidden"
-                onChange={handleFileUpload}
-              />
-            </label>
+            {!selectedFile ? (
+              <label className="border-2 border-dashed border-border hover:border-primary/50 rounded-xl p-6 flex flex-col items-center justify-center cursor-pointer transition-colors bg-secondary/20 group">
+                <Upload className="w-8 h-8 text-muted-foreground group-hover:text-primary transition-colors mb-2" />
+                <span className="text-sm font-semibold text-foreground">
+                  Click to select or drag &amp; drop file
+                </span>
+                <span className="text-xs text-muted-foreground mt-1">
+                  Supports Excel (.xlsx, .xls) and CSV. Columns: USN, Name, Class (optional), Batch (optional)
+                </span>
+                <input
+                  type="file"
+                  accept=".csv, .xlsx, .xls, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.ms-excel"
+                  className="hidden"
+                  onChange={handleFileUpload}
+                />
+              </label>
+            ) : (
+              <div className="flex items-center justify-between p-3 rounded-xl border border-primary/30 bg-primary/5">
+                <div className="flex items-center gap-2.5">
+                  <div className="p-2 rounded-lg bg-primary/10 text-primary">
+                    <FileText className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <span className="text-sm font-semibold text-foreground block">{selectedFile.name}</span>
+                    <span className="text-[11px] text-muted-foreground">
+                      {(selectedFile.size / 1024).toFixed(1)} KB · {isParsing ? 'Parsing...' : `${parsedResult?.validStudents.length || 0} students ready`}
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={resetImportModal}
+                  className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                  title="Remove file"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            )}
           </div>
 
-          {csvFileContent && (
-            <div className="bg-secondary/40 border border-border rounded-lg p-3 max-h-32 overflow-y-auto font-mono text-[11px] text-muted-foreground">
-              {csvFileContent.split('\n').slice(0, 5).map((l, i) => (
-                <div key={i}>{l}</div>
-              ))}
-              {csvFileContent.split('\n').length > 5 && (
-                <div className="text-primary italic mt-1">
-                  ...and {csvFileContent.split('\n').length - 5} more lines
+          {/* Live Preview Section */}
+          {parsedResult && (
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                  <span>Roster Preview ({parsedResult.validStudents.length} of {parsedResult.totalRows} valid)</span>
                 </div>
+                {parsedResult.errors.length > 0 && (
+                  <span className="text-xs font-medium text-amber-500 flex items-center gap-1">
+                    <AlertTriangle className="w-3.5 h-3.5" /> {parsedResult.errors.length} skipped
+                  </span>
+                )}
+              </div>
+
+              {/* Preview Table Container */}
+              <div className="border border-border rounded-xl overflow-hidden max-h-48 overflow-y-auto bg-card text-xs">
+                <table className="w-full text-left">
+                  <thead className="bg-muted text-[11px] font-semibold text-muted-foreground uppercase sticky top-0">
+                    <tr>
+                      <th className="px-3 py-2">USN</th>
+                      <th className="px-3 py-2">Name</th>
+                      <th className="px-3 py-2">Assigned Section</th>
+                      <th className="px-3 py-2">Sub-Batch</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {parsedResult.previewRows.slice(0, 10).map((row, i) => (
+                      <tr key={i} className={row.isValid ? "hover:bg-muted/40" : "bg-destructive/5 text-destructive"}>
+                        <td className="px-3 py-2 font-mono font-semibold">{row.usn}</td>
+                        <td className="px-3 py-2 font-medium">{row.name}</td>
+                        <td className="px-3 py-2">
+                          {row.className ? (
+                            <span className="font-semibold text-foreground bg-secondary px-1.5 py-0.5 rounded text-[11px]">
+                              {row.className}
+                            </span>
+                          ) : (
+                            <span className="text-muted-foreground italic text-[11px]">Unassigned</span>
+                          )}
+                        </td>
+                        <td className="px-3 py-2">
+                          {row.subBatchName ? (
+                            <Badge variant="default" size="sm">{row.subBatchName}</Badge>
+                          ) : (
+                            <span className="text-muted-foreground text-[11px]">—</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {parsedResult.previewRows.length > 10 && (
+                <p className="text-[11px] text-muted-foreground text-center italic">
+                  Showing first 10 students of {parsedResult.previewRows.length} total.
+                </p>
               )}
             </div>
           )}
 
-          <div className="pt-3 flex gap-3">
+          {/* Action Buttons */}
+          <div className="pt-3 flex gap-3 border-t border-border/60">
             <Button variant="outline" className="flex-1" onClick={() => setShowCsvModal(false)}>
               Cancel
             </Button>
             <Button
               variant="primary"
               className="flex-1"
-              isLoading={csvLoading}
-              disabled={!csvFileContent || !csvTargetClass}
-              onClick={() => importCsv(csvTargetClass, csvFileContent)}
+              isLoading={csvLoading || isParsing}
+              disabled={!parsedResult || parsedResult.validStudents.length === 0}
+              onClick={() => {
+                if (parsedResult) {
+                  importStudentsBatch(parsedResult.validStudents)
+                }
+              }}
             >
-              Upload &amp; Enroll
+              {parsedResult && parsedResult.validStudents.length > 0
+                ? `Enroll ${parsedResult.validStudents.length} Students`
+                : 'Upload & Enroll'}
             </Button>
           </div>
         </div>

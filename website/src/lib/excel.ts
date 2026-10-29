@@ -72,3 +72,182 @@ export function exportAttendanceExcel(
   const filename = `Attendance_${subjectCode}_${className}_${new Date().toISOString().split('T')[0]}.xlsx`
   XLSX.writeFile(wb, filename)
 }
+
+import type { StudentInput } from '../services/students'
+
+export interface ParsedStudentItem {
+  usn: string
+  name: string
+  class_id: string | null
+  className?: string
+  sub_batch_id: string | null
+  subBatchName?: string
+  isValid: boolean
+  error?: string
+}
+
+export interface ParsedStudentResult {
+  fileName: string
+  totalRows: number
+  validStudents: StudentInput[]
+  previewRows: ParsedStudentItem[]
+  errors: string[]
+}
+
+export async function parseStudentSpreadsheet(
+  file: File,
+  targetClassId: string,
+  classes: { id: string; name: string }[],
+  subBatches: { id: string; name: string; class_id: string }[]
+): Promise<ParsedStudentResult> {
+  const buffer = await file.arrayBuffer()
+  const wb = XLSX.read(buffer, { type: 'array' })
+  const sheetName = wb.SheetNames[0]
+  if (!sheetName) {
+    throw new Error('Spreadsheet has no sheets.')
+  }
+  const ws = wb.Sheets[sheetName]
+  const rawRows: Record<string, unknown>[] = XLSX.utils.sheet_to_json(ws, { defval: '' })
+
+  if (rawRows.length === 0) {
+    throw new Error('Spreadsheet has no data rows.')
+  }
+
+  const validStudents: StudentInput[] = []
+  const previewRows: ParsedStudentItem[] = []
+  const errors: string[] = []
+
+  const defaultClass = classes.find(c => c.id === targetClassId)
+
+  rawRows.forEach((row, idx) => {
+    const entries = Object.entries(row)
+    let rawUsn = ''
+    let rawName = ''
+    let rawClass = ''
+    let rawBatch = ''
+
+    for (const [k, v] of entries) {
+      const key = k.trim().toLowerCase()
+      const val = String(v ?? '').trim()
+      if (/^(usn|roll|roll\s*no|roll\s*number|reg\s*no|registration|student\s*id|id)$/i.test(key)) {
+        rawUsn = val
+      } else if (/^(name|student\s*name|full\s*name|candidate\s*name)$/i.test(key)) {
+        rawName = val
+      } else if (/^(class|section|class\s*name|grade|department|branch)$/i.test(key)) {
+        rawClass = val
+      } else if (/^(batch|sub\s*batch|sub-batch|lab\s*batch|group|practical)$/i.test(key)) {
+        rawBatch = val
+      }
+    }
+
+    // Positional fallback if headers didn't match
+    if (!rawUsn && entries[0]) rawUsn = String(entries[0][1] ?? '').trim()
+    if (!rawName && entries[1]) rawName = String(entries[1][1] ?? '').trim()
+
+    const cleanUsn = rawUsn.toUpperCase().trim()
+    const cleanName = rawName.trim()
+
+    if (!cleanUsn && !cleanName) {
+      return // skip completely blank row
+    }
+
+    let isValid = true
+    let rowError: string | undefined
+
+    if (!cleanUsn) {
+      isValid = false
+      rowError = `Row ${idx + 2}: Missing USN`
+    } else if (!cleanName) {
+      isValid = false
+      rowError = `Row ${idx + 2}: Missing Student Name`
+    }
+
+    // Determine Class ID
+    let resolvedClassId: string | null = null
+    let resolvedClassName: string | undefined
+
+    if (targetClassId && targetClassId !== '__FILE__') {
+      resolvedClassId = targetClassId
+      resolvedClassName = defaultClass?.name
+    } else if (rawClass) {
+      const match = classes.find(c => c.name.toLowerCase() === rawClass.toLowerCase())
+      if (match) {
+        resolvedClassId = match.id
+        resolvedClassName = match.name
+      } else {
+        resolvedClassName = `${rawClass} (Unmatched)`
+      }
+    }
+
+    // Determine Sub-Batch ID if batch column is present
+    let resolvedSubBatchId: string | null = null
+    let resolvedSubBatchName: string | undefined
+
+    if (rawBatch) {
+      const matchBatch = subBatches.find(sb => {
+        const matchesClass = resolvedClassId ? sb.class_id === resolvedClassId : true
+        return matchesClass && (
+          sb.name.toLowerCase() === rawBatch.toLowerCase() ||
+          sb.name.toLowerCase().includes(rawBatch.toLowerCase())
+        )
+      })
+      if (matchBatch) {
+        resolvedSubBatchId = matchBatch.id
+        resolvedSubBatchName = matchBatch.name
+      } else {
+        resolvedSubBatchName = rawBatch
+      }
+    }
+
+    if (isValid) {
+      validStudents.push({
+        usn: cleanUsn,
+        name: cleanName,
+        class_id: resolvedClassId,
+        sub_batch_id: resolvedSubBatchId,
+      })
+    } else if (rowError) {
+      errors.push(rowError)
+    }
+
+    previewRows.push({
+      usn: cleanUsn || '—',
+      name: cleanName || '—',
+      class_id: resolvedClassId,
+      className: resolvedClassName,
+      sub_batch_id: resolvedSubBatchId,
+      subBatchName: resolvedSubBatchName,
+      isValid,
+      error: rowError,
+    })
+  })
+
+  return {
+    fileName: file.name,
+    totalRows: previewRows.length,
+    validStudents,
+    previewRows,
+    errors,
+  }
+}
+
+export function downloadSampleStudentSpreadsheet(format: 'csv' | 'xlsx' = 'xlsx') {
+  const sampleData = [
+    { 'USN': '1RV22CS001', 'Name': 'Aarav Sharma', 'Class': 'ISE-5A', 'Batch': 'Batch A1' },
+    { 'USN': '1RV22CS002', 'Name': 'Diya Patel', 'Class': 'ISE-5A', 'Batch': 'Batch A1' },
+    { 'USN': '1RV22CS003', 'Name': 'Karthik Reddy', 'Class': 'ISE-5B', 'Batch': '' },
+    { 'USN': '1RV22CS004', 'Name': 'Ananya Gupta', 'Class': '', 'Batch': '' },
+  ]
+
+  const wb = XLSX.utils.book_new()
+  const ws = XLSX.utils.json_to_sheet(sampleData)
+  ws['!cols'] = [{ wch: 15 }, { wch: 22 }, { wch: 12 }, { wch: 12 }]
+  XLSX.utils.book_append_sheet(wb, ws, 'Students')
+
+  const fileName = `sample_students_roster.${format}`
+  if (format === 'csv') {
+    XLSX.writeFile(wb, fileName, { bookType: 'csv' })
+  } else {
+    XLSX.writeFile(wb, fileName, { bookType: 'xlsx' })
+  }
+}

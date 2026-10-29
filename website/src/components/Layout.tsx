@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, Suspense } from 'react'
 import { Link, useLocation, useNavigate, Outlet } from 'react-router-dom'
 import { 
   Activity, Users, GraduationCap, Layers, Smartphone, 
@@ -198,7 +198,14 @@ export default function Layout() {
         </header>
 
         <div className="flex-1 p-4 sm:p-8 max-w-7xl mx-auto w-full">
-          <Outlet />
+          <Suspense fallback={
+            <div className="min-h-[50vh] flex flex-col items-center justify-center space-y-3">
+              <div className="w-8 h-8 border-2 border-primary/20 border-t-primary rounded-full animate-spin" />
+              <span className="text-xs font-mono tracking-wider text-muted-foreground uppercase">Loading view...</span>
+            </div>
+          }>
+            <Outlet />
+          </Suspense>
         </div>
       </main>
 

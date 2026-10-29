@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import { Outlet, Navigate } from 'react-router-dom'
 import { Activity, LogOut } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
@@ -44,7 +45,14 @@ export default function StudentLayout() {
 
       {/* Main Content */}
       <main className="flex-1 p-4 sm:p-8 max-w-5xl mx-auto w-full">
-        <Outlet />
+        <Suspense fallback={
+          <div className="min-h-[50vh] flex flex-col items-center justify-center space-y-3">
+            <div className="w-8 h-8 border-2 border-primary/20 border-t-primary rounded-full animate-spin" />
+            <span className="text-xs font-mono tracking-wider text-muted-foreground uppercase">Loading portal...</span>
+          </div>
+        }>
+          <Outlet />
+        </Suspense>
       </main>
     </div>
   )

@@ -1,22 +1,34 @@
+import { lazy, Suspense } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { useAuth } from './contexts/AuthContext'
 import { ThemeProvider } from './contexts/ThemeContext'
 import { ToastProvider } from './contexts/ToastContext'
 import { ConfirmProvider } from './contexts/ConfirmContext'
-import Login from './pages/Login'
-import Dashboard from './pages/Dashboard'
-import Teachers from './pages/Teachers'
-import Classes from './pages/Classes'
-import Subjects from './pages/Subjects'
-import Students from './pages/Students'
-import Devices from './pages/Devices'
-import RfidTags from './pages/RfidTags'
-import Sessions from './pages/Sessions'
-import AttendanceBook from './pages/AttendanceBook'
-import AuditLogs from './pages/AuditLogs'
-import StudentDashboard from './pages/StudentDashboard'
 import Layout from './components/Layout'
 import StudentLayout from './components/StudentLayout'
+
+// Lazy-loaded route pages for code splitting & minimal initial bundle footprint
+const Login = lazy(() => import('./pages/Login'))
+const Dashboard = lazy(() => import('./pages/Dashboard'))
+const Teachers = lazy(() => import('./pages/Teachers'))
+const Classes = lazy(() => import('./pages/Classes'))
+const Subjects = lazy(() => import('./pages/Subjects'))
+const Students = lazy(() => import('./pages/Students'))
+const Devices = lazy(() => import('./pages/Devices'))
+const RfidTags = lazy(() => import('./pages/RfidTags'))
+const Sessions = lazy(() => import('./pages/Sessions'))
+const AttendanceBook = lazy(() => import('./pages/AttendanceBook'))
+const AuditLogs = lazy(() => import('./pages/AuditLogs'))
+const StudentDashboard = lazy(() => import('./pages/StudentDashboard'))
+
+function PageFallback() {
+  return (
+    <div className="min-h-[50vh] flex flex-col items-center justify-center space-y-3">
+      <div className="w-8 h-8 border-2 border-primary/20 border-t-primary rounded-full animate-spin" />
+      <span className="text-xs font-mono tracking-wider text-muted-foreground uppercase">Loading module...</span>
+    </div>
+  )
+}
 
 function App() {
   const { user, loading } = useAuth()
@@ -33,36 +45,38 @@ function App() {
     <ThemeProvider>
       <ToastProvider>
         <ConfirmProvider>
-          <Routes>
-            <Route path="/" element={<Navigate to={user ? (user.role === 'student' ? '/student' : '/dashboard') : '/login'} replace />} />
-            <Route path="/login" element={<Login />} />
-            
-            {/* Protected routes wrapped in Layout */}
-            {user && user.role !== 'student' && (
-              <Route element={<Layout />}>
-                <Route path="/dashboard" element={<Dashboard />} />
-                <Route path="/teachers" element={<Teachers />} />
-                <Route path="/classes" element={<Classes />} />
-                <Route path="/subjects" element={<Subjects />} />
-                <Route path="/students" element={<Students />} />
-                <Route path="/devices" element={<Devices />} />
-                <Route path="/rfid" element={<RfidTags />} />
-                <Route path="/sessions" element={<Sessions />} />
-                <Route path="/attendance-book" element={<AttendanceBook />} />
-                <Route path="/audit-logs" element={<AuditLogs />} />
-              </Route>
-            )}
+          <Suspense fallback={<PageFallback />}>
+            <Routes>
+              <Route path="/" element={<Navigate to={user ? (user.role === 'student' ? '/student' : '/dashboard') : '/login'} replace />} />
+              <Route path="/login" element={<Login />} />
+              
+              {/* Protected routes wrapped in Layout */}
+              {user && user.role !== 'student' && (
+                <Route element={<Layout />}>
+                  <Route path="/dashboard" element={<Dashboard />} />
+                  <Route path="/teachers" element={<Teachers />} />
+                  <Route path="/classes" element={<Classes />} />
+                  <Route path="/subjects" element={<Subjects />} />
+                  <Route path="/students" element={<Students />} />
+                  <Route path="/devices" element={<Devices />} />
+                  <Route path="/rfid" element={<RfidTags />} />
+                  <Route path="/sessions" element={<Sessions />} />
+                  <Route path="/attendance-book" element={<AttendanceBook />} />
+                  <Route path="/audit-logs" element={<AuditLogs />} />
+                </Route>
+              )}
 
-            {/* Student Protected Routes */}
-            {user && user.role === 'student' && (
-              <Route element={<StudentLayout />}>
-                <Route path="/student" element={<StudentDashboard />} />
-              </Route>
-            )}
-            
-            {/* Fallback */}
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+              {/* Student Protected Routes */}
+              {user && user.role === 'student' && (
+                <Route element={<StudentLayout />}>
+                  <Route path="/student" element={<StudentDashboard />} />
+                </Route>
+              )}
+              
+              {/* Fallback */}
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </Suspense>
         </ConfirmProvider>
       </ToastProvider>
     </ThemeProvider>

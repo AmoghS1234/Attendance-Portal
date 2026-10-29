@@ -33,48 +33,48 @@
 
 @layer base {
   :root {
-    --background: #f8fafc; /* Crisp executive slate-50 canvas */
+    --background: #f8fafc; /* Crisp executive porcelain canvas */
     --foreground: #0f172a; /* Deep Slate-900 typography */
     --card: #ffffff; /* Pure white card surface */
     --card-foreground: #0f172a;
     --popover: #ffffff;
     --popover-foreground: #0f172a;
-    --primary: #0f172a; /* Deep Carbon / Slate-900 authoritative tone */
+    --primary: #4338ca; /* Authoritative Royal Indigo */
     --primary-foreground: #ffffff;
     --secondary: #f1f5f9; /* Slate-100 */
     --secondary-foreground: #0f172a;
-    --muted: #f1f5f9;
+    --muted: #f8fafc;
     --muted-foreground: #64748b; /* Slate-500 */
-    --accent: #f1f5f9;
-    --accent-foreground: #0f172a;
-    --destructive: #dc2626; /* Crimson Red-600 */
+    --accent: #eef2ff; /* Indigo-50 */
+    --accent-foreground: #3730a3; /* Indigo-800 */
+    --destructive: #e11d48; /* Precision Rose-600 */
     --destructive-foreground: #ffffff;
-    --border: #e2e8f0; /* Slate-200 */
+    --border: #e2e8f0; /* Slate-200 hairline border */
     --input: #e2e8f0;
-    --ring: #0f172a;
-    --radius: 0.5rem;
+    --ring: #6366f1;
+    --radius: 0.625rem;
   }
 
   .dark {
-    --background: #090d16; /* Deep obsidian charcoal canvas */
+    --background: #080c14; /* Deep midnight obsidian canvas */
     --foreground: #f8fafc; /* Slate-50 typography */
     --card: #0f172a; /* Rich Slate-900 surface */
     --card-foreground: #f8fafc;
     --popover: #0f172a;
     --popover-foreground: #f8fafc;
-    --primary: #f8fafc; /* Crisp contrast on dark */
-    --primary-foreground: #090d16;
-    --secondary: #1e293b; /* Slate-800 */
+    --primary: #6366f1; /* Luminous Electric Indigo */
+    --primary-foreground: #ffffff;
+    --secondary: #172033; /* Dark Slate-800 */
     --secondary-foreground: #f8fafc;
-    --muted: #1e293b;
+    --muted: #131c2e;
     --muted-foreground: #94a3b8; /* Slate-400 */
-    --accent: #1e293b;
-    --accent-foreground: #f8fafc;
-    --destructive: #ef4444; /* Clean Red */
+    --accent: #1e1b4b; /* Indigo-950 */
+    --accent-foreground: #c7d2fe; /* Indigo-200 */
+    --destructive: #f43f5e; /* Crisp Rose-500 */
     --destructive-foreground: #ffffff;
-    --border: #1e293b; /* Slate-800 hairline divider */
-    --input: #1e293b;
-    --ring: #94a3b8;
+    --border: #1e293d; /* Slate hairline divider with subtle blue undertone */
+    --input: #1e293d;
+    --ring: #818cf8;
   }
 }
 

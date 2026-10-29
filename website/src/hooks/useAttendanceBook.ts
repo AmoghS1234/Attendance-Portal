@@ -19,6 +19,8 @@ export function useAttendanceBook() {
   const [matrixLoading, setMatrixLoading] = useState(false)
   const [editMode, setEditMode] = useState(false)
   const [showDefaultersOnly, setShowDefaultersOnly] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [selectedBatchFilter, setSelectedBatchFilter] = useState('ALL')
   const [toggling, setToggling] = useState<string | null>(null) // "sessionId-usn"
 
   const loadSubjects = useCallback(async () => {
@@ -263,10 +265,56 @@ export function useAttendanceBook() {
     return studentStats.filter((s) => s.isDefaulter).length
   }, [studentStats])
 
+  const excellentCount = useMemo(() => {
+    return studentStats.filter((s) => s.percentage >= 85).length
+  }, [studentStats])
+
+  const goodCount = useMemo(() => {
+    return studentStats.filter((s) => s.percentage >= 75 && s.percentage < 85).length
+  }, [studentStats])
+
+  const classAverage = useMemo(() => {
+    if (!studentStats.length) return 0
+    const sum = studentStats.reduce((acc, st) => acc + st.percentage, 0)
+    return Math.round((sum / studentStats.length) * 10) / 10
+  }, [studentStats])
+
+  const availableBatches = useMemo(() => {
+    if (!matrix) return []
+    const batchMap = new Map<string, string>()
+    matrix.students.forEach((st) => {
+      if (st.sub_batch_id && st.sub_batches?.name) {
+        batchMap.set(st.sub_batch_id, st.sub_batches.name)
+      }
+    })
+    return Array.from(batchMap.entries()).map(([id, name]) => ({ id, name }))
+  }, [matrix])
+
   const displayedStudents = useMemo(() => {
-    if (!showDefaultersOnly) return studentStats
-    return studentStats.filter((s) => s.isDefaulter)
-  }, [studentStats, showDefaultersOnly])
+    let list = studentStats
+
+    if (showDefaultersOnly) {
+      list = list.filter((s) => s.isDefaulter)
+    }
+
+    if (selectedBatchFilter !== 'ALL') {
+      if (selectedBatchFilter === 'NO_BATCH') {
+        list = list.filter((s) => !s.sub_batch_id)
+      } else {
+        list = list.filter((s) => s.sub_batch_id === selectedBatchFilter)
+      }
+    }
+
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase().trim()
+      list = list.filter((s) =>
+        s.name.toLowerCase().includes(q) ||
+        s.usn.toLowerCase().includes(q)
+      )
+    }
+
+    return list
+  }, [studentStats, showDefaultersOnly, selectedBatchFilter, searchQuery])
 
   return {
     user,
@@ -282,7 +330,16 @@ export function useAttendanceBook() {
     showDefaultersOnly,
     setShowDefaultersOnly,
     defaultersCount,
+    excellentCount,
+    goodCount,
+    classAverage,
+    searchQuery,
+    setSearchQuery,
+    selectedBatchFilter,
+    setSelectedBatchFilter,
+    availableBatches,
     displayedStudents,
+    studentStats,
     toggling,
     toggleAttendance,
     deleteSession,

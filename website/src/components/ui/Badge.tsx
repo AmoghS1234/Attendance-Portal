@@ -22,9 +22,9 @@ export const Badge: React.FC<BadgeProps> = ({
 
   const variantStyles = {
     default:
-      'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700',
+      'bg-secondary text-secondary-foreground border border-border/80',
     primary:
-      'bg-slate-900/10 dark:bg-slate-100/10 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700',
+      'bg-primary/10 text-primary border border-primary/25 font-semibold',
     secondary:
       'bg-secondary text-secondary-foreground border border-border',
     success:

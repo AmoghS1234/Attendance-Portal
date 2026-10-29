@@ -1,9 +1,12 @@
-import { BookOpen, Download, Printer, ChevronDown, Loader2, Pencil, PencilOff, Trash2, AlertTriangle, Users } from 'lucide-react'
+import { 
+  BookOpen, Download, Printer, ChevronDown, Loader2, Pencil, PencilOff, 
+  Trash2, AlertTriangle, Users, Search, X, TrendingUp, Calendar, CheckCircle2
+} from 'lucide-react'
 import { useAttendanceBook } from '../hooks/useAttendanceBook'
+import { Badge } from '../components/ui/Badge'
 
 export default function AttendanceBook() {
   const {
-    user,
     loading,
     matrixLoading,
     subjects,
@@ -16,7 +19,14 @@ export default function AttendanceBook() {
     showDefaultersOnly,
     setShowDefaultersOnly,
     defaultersCount,
+    classAverage,
+    searchQuery,
+    setSearchQuery,
+    selectedBatchFilter,
+    setSelectedBatchFilter,
+    availableBatches,
     displayedStudents,
+    studentStats,
     toggling,
     toggleAttendance,
     deleteSession,
@@ -34,15 +44,33 @@ export default function AttendanceBook() {
   }
 
   const getPercentageColor = (pct: number) => {
-    if (pct >= 85) return 'text-emerald-500 dark:text-emerald-400'
-    if (pct >= 75) return 'text-amber-500 dark:text-amber-400'
-    return 'text-red-500 dark:text-red-400'
+    if (pct >= 85) return 'text-emerald-600 dark:text-emerald-400 font-bold'
+    if (pct >= 75) return 'text-amber-600 dark:text-amber-400 font-bold'
+    return 'text-rose-600 dark:text-rose-400 font-bold'
   }
 
-  const getPercentageBg = (pct: number) => {
-    if (pct >= 85) return 'bg-emerald-500/10 border-emerald-500/20'
-    if (pct >= 75) return 'bg-amber-500/10 border-amber-500/20'
-    return 'bg-red-500/10 border-red-500/20'
+  const getPercentageBadge = (pct: number) => {
+    const rounded = Math.round(pct)
+    if (pct >= 85) {
+      return (
+        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
+          {rounded}%
+        </span>
+      )
+    }
+    if (pct >= 75) {
+      return (
+        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/25">
+          {rounded}%
+        </span>
+      )
+    }
+    return (
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/25">
+        <AlertTriangle className="w-3 h-3 shrink-0" />
+        {rounded}%
+      </span>
+    )
   }
 
   if (loading) return (
@@ -51,14 +79,15 @@ export default function AttendanceBook() {
     </div>
   )
 
-  const totalStudents = matrix?.students.length || 0
+  const totalStudents = studentStats.length
+  const totalSessions = matrix?.sessions.length || 0
 
   return (
     <div className="space-y-6 page-enter">
       {/* Printable Institutional Header (Hidden on screen, visible during window.print()) */}
       <div className="hidden print:block mb-6 border-b pb-4">
         <div className="text-center">
-          <h1 className="text-xl font-bold tracking-tight uppercase">Department of Computer Science & Engineering</h1>
+          <h1 className="text-xl font-bold tracking-tight uppercase">Department of Computer Science &amp; Engineering</h1>
           <h2 className="text-sm font-semibold text-gray-700 mt-1">Official Course Attendance Register</h2>
         </div>
         <div className="grid grid-cols-2 text-xs mt-4 gap-2 border p-3 rounded">
@@ -68,156 +97,356 @@ export default function AttendanceBook() {
             <p><span className="font-semibold">Class / Section:</span> {formatSubjectClass(currentSubject)}</p>
           </div>
           <div className="text-right">
-            <p><span className="font-semibold">Total Sessions:</span> {matrix?.sessions.length || 0}</p>
+            <p><span className="font-semibold">Total Sessions:</span> {totalSessions}</p>
             <p><span className="font-semibold">Enrolled Students:</span> {totalStudents}</p>
             <p><span className="font-semibold">Generated Date:</span> {new Date().toLocaleDateString()}</p>
           </div>
         </div>
       </div>
 
-      {/* Screen Control Header */}
-      <div className="print:hidden bg-card border border-border p-5 rounded-2xl shadow-sm">
+      {/* Screen Control Hero Card */}
+      <div className="print:hidden bg-card border border-border/80 p-5 sm:p-6 rounded-2xl shadow-xs space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-foreground tracking-tight flex items-center gap-2">
-              <BookOpen className="w-6 h-6 text-primary" />
-              Attendance Register
-            </h1>
-            <p className="text-muted-foreground mt-1 text-sm">
-              {currentSubject ? `${currentSubject.code} · ${currentSubject.name} · ${formatSubjectClass(currentSubject)}` : 'Select a subject'}
-              {matrix && matrix.sessions.length > 0 && ` · ${matrix.sessions.length} sessions · ${totalStudents} students`}
-            </p>
+            <div className="flex items-center gap-2">
+              <span className="p-2 rounded-xl bg-primary/10 text-primary border border-primary/20">
+                <BookOpen className="w-5 h-5" />
+              </span>
+              <div>
+                <h1 className="text-xl sm:text-2xl font-bold text-foreground tracking-tight">
+                  Attendance Register
+                </h1>
+                <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
+                  Institutional course attendance book, automated matrix calculations, and defaulter tracking
+                </p>
+              </div>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+          {/* Action Toolbar */}
+          <div className="flex flex-wrap items-center gap-2.5">
+            {/* Subject Selector */}
             <div className="relative">
               <select
                 value={selectedSubject}
                 onChange={(e) => setSelectedSubject(e.target.value)}
-                className="appearance-none pl-3 pr-8 py-2 bg-background border border-input rounded-lg text-foreground text-sm font-medium focus:ring-2 focus:ring-primary focus:border-primary transition-colors min-w-[200px]"
+                className="appearance-none pl-3.5 pr-9 py-2 bg-background border border-input rounded-xl text-foreground text-xs sm:text-sm font-semibold focus:ring-2 focus:ring-primary focus:border-primary transition-all min-w-[220px] shadow-2xs"
               >
                 {subjects.map(s => (
                   <option key={s.id} value={s.id}>
-                    {s.code} — {s.name} ({formatSubjectClass(s)})
+                    {s.code} · {s.name} ({formatSubjectClass(s)})
                   </option>
                 ))}
               </select>
-              <ChevronDown className="w-4 h-4 text-muted-foreground absolute right-2.5 top-2.5 pointer-events-none" />
+              <ChevronDown className="w-4 h-4 text-muted-foreground absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
 
+            {/* Edit Mode Toggle Button */}
             <button
               onClick={() => setEditMode(!editMode)}
-              className={`flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-all duration-200 shrink-0 border ${
+              className={`flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl transition-all border shadow-2xs cursor-pointer ${
                 editMode 
-                  ? 'bg-primary/10 text-primary border-primary/30' 
+                  ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30 ring-2 ring-amber-500/20' 
                   : 'bg-secondary text-secondary-foreground border-border hover:bg-secondary/80'
               }`}
             >
               {editMode ? <PencilOff className="w-3.5 h-3.5" /> : <Pencil className="w-3.5 h-3.5" />}
-              {editMode ? 'Exit Edit' : 'Edit Cells'}
+              {editMode ? 'Exit Edit' : 'Edit Attendance'}
             </button>
 
+            {/* Export Excel Button */}
             <button
               onClick={exportExcel}
-              disabled={!matrix || matrix.sessions.length === 0}
-              className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold rounded-lg transition-colors shrink-0"
-              title="Download Excel Spreadsheet"
+              disabled={!matrix || totalSessions === 0}
+              className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold rounded-xl transition-all shadow-xs cursor-pointer"
+              title="Download Excel Spreadsheet Report"
             >
-              <Download className="w-3.5 h-3.5" /> Excel
+              <Download className="w-3.5 h-3.5" /> Excel Report
             </button>
 
+            {/* Print Formal Register Button */}
             <button
               onClick={printRegister}
-              disabled={!matrix || matrix.sessions.length === 0}
-              className="flex items-center gap-1.5 px-3.5 py-2 bg-secondary hover:bg-secondary/80 border border-border text-foreground text-xs font-semibold rounded-lg transition-colors shrink-0"
-              title="Print formal register"
+              disabled={!matrix || totalSessions === 0}
+              className="flex items-center gap-1.5 px-3.5 py-2 bg-secondary hover:bg-secondary/80 disabled:opacity-40 border border-border text-foreground text-xs font-semibold rounded-xl transition-all shadow-2xs cursor-pointer"
+              title="Print formal signed institutional ledger"
             >
-              <Printer className="w-3.5 h-3.5" /> Print
+              <Printer className="w-3.5 h-3.5" /> Print Register
             </button>
           </div>
         </div>
 
-        {/* Defaulter Alert & Filter Strip */}
-        {matrix && matrix.sessions.length > 0 && (
-          <div className="mt-4 pt-4 border-t border-border flex flex-wrap items-center justify-between gap-3 text-xs">
-            <div className="flex items-center gap-2">
-              {defaultersCount > 0 ? (
-                <div className="flex items-center gap-1.5 text-red-500 dark:text-red-400 font-semibold bg-red-500/10 px-2.5 py-1 rounded-md border border-red-500/20">
-                  <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                  <span>{defaultersCount} student{defaultersCount !== 1 ? 's' : ''} with critical attendance shortage (&lt; 75%)</span>
-                </div>
-              ) : (
-                <span className="text-emerald-500 dark:text-emerald-400 font-semibold bg-emerald-500/10 px-2.5 py-1 rounded-md border border-emerald-500/20">
-                  All students meet the 75% attendance threshold
+        {/* Executive Overview KPI Cards */}
+        {matrix && (
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 pt-4 border-t border-border/80">
+            {/* 1. Class Average Attendance */}
+            <div className="bg-secondary/40 border border-border/70 rounded-xl p-3.5 flex flex-col justify-between">
+              <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1">
+                <TrendingUp className="w-3.5 h-3.5 text-primary" /> Class Average
+              </span>
+              <div className="mt-2 flex items-baseline gap-2">
+                <span className={`text-2xl font-bold ${getPercentageColor(classAverage)}`}>
+                  {classAverage}%
                 </span>
-              )}
+                <span className="text-[10px] text-muted-foreground">
+                  (min 75% req.)
+                </span>
+              </div>
             </div>
 
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setShowDefaultersOnly(false)}
-                className={`px-3 py-1 rounded-md transition-colors font-medium flex items-center gap-1.5 ${
-                  !showDefaultersOnly
-                    ? 'bg-primary text-primary-foreground font-semibold shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground bg-muted/40'
-                }`}
-              >
-                <Users className="w-3.5 h-3.5" /> All Students ({totalStudents})
-              </button>
-              <button
-                onClick={() => setShowDefaultersOnly(true)}
-                className={`px-3 py-1 rounded-md transition-colors font-medium flex items-center gap-1.5 ${
-                  showDefaultersOnly
-                    ? 'bg-red-600 text-white font-semibold shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground bg-muted/40'
-                }`}
-              >
-                <AlertTriangle className="w-3.5 h-3.5" /> Shortage Only ({defaultersCount})
-              </button>
+            {/* 2. Total Sessions Recorded */}
+            <div className="bg-secondary/40 border border-border/70 rounded-xl p-3.5 flex flex-col justify-between">
+              <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1">
+                <Calendar className="w-3.5 h-3.5 text-primary" /> Sessions Held
+              </span>
+              <div className="mt-2 flex items-baseline gap-2">
+                <span className="text-2xl font-bold text-foreground">
+                  {totalSessions}
+                </span>
+                <span className="text-[11px] text-muted-foreground">
+                  lectures &amp; labs
+                </span>
+              </div>
+            </div>
+
+            {/* 3. Enrolled Roster */}
+            <div className="bg-secondary/40 border border-border/70 rounded-xl p-3.5 flex flex-col justify-between">
+              <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1">
+                <Users className="w-3.5 h-3.5 text-primary" /> Enrolled Roster
+              </span>
+              <div className="mt-2 flex items-baseline gap-2">
+                <span className="text-2xl font-bold text-foreground">
+                  {totalStudents}
+                </span>
+                <span className="text-[11px] text-muted-foreground truncate" title={formatSubjectClass(currentSubject)}>
+                  {formatSubjectClass(currentSubject)}
+                </span>
+              </div>
+            </div>
+
+            {/* 4. Attendance Shortage Watchlist */}
+            <div className={`border rounded-xl p-3.5 flex flex-col justify-between transition-colors ${
+              defaultersCount > 0 
+                ? 'bg-rose-500/10 border-rose-500/25 text-rose-600 dark:text-rose-400' 
+                : 'bg-emerald-500/10 border-emerald-500/25 text-emerald-600 dark:text-emerald-400'
+            }`}>
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-semibold uppercase tracking-wider flex items-center gap-1">
+                  {defaultersCount > 0 ? (
+                    <>
+                      <AlertTriangle className="w-3.5 h-3.5 text-rose-500" /> Shortage Watchlist
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> 100% Eligible
+                    </>
+                  )}
+                </span>
+                {defaultersCount > 0 && (
+                  <button
+                    onClick={() => setShowDefaultersOnly(!showDefaultersOnly)}
+                    className="text-[10px] font-bold px-2 py-0.5 rounded bg-rose-500 text-white hover:bg-rose-600 transition-colors cursor-pointer"
+                  >
+                    {showDefaultersOnly ? 'Show All' : 'Filter Shortage'}
+                  </button>
+                )}
+              </div>
+              <div className="mt-2 flex items-baseline gap-1.5">
+                <span className="text-2xl font-bold">
+                  {defaultersCount}
+                </span>
+                <span className="text-[11px] opacity-80">
+                  students below 75%
+                </span>
+              </div>
             </div>
           </div>
         )}
       </div>
 
+      {/* Screen Search, Sub-batch Filters & Legend Strip */}
+      {matrix && totalSessions > 0 && (
+        <div className="print:hidden bg-card border border-border/80 p-4 rounded-2xl shadow-xs space-y-3">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            {/* Search Input */}
+            <div className="relative flex-1 max-w-sm">
+              <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search by student name or USN..."
+                className="w-full pl-8 pr-8 py-1.5 bg-background border border-input rounded-xl text-xs sm:text-sm text-foreground placeholder:text-muted-foreground focus:ring-2 focus:ring-primary"
+              />
+              {searchQuery && (
+                <button
+                  onClick={() => setSearchQuery('')}
+                  className="p-1 rounded-md text-muted-foreground hover:text-foreground absolute right-2 top-1/2 -translate-y-1/2"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            {/* Quick Segmented Filters */}
+            <div className="flex flex-wrap items-center gap-2">
+              {/* Lab Batch Filter (if batches exist) */}
+              {availableBatches.length > 0 && (
+                <div className="relative">
+                  <select
+                    value={selectedBatchFilter}
+                    onChange={(e) => setSelectedBatchFilter(e.target.value)}
+                    className="appearance-none pl-2.5 pr-7 py-1.5 bg-background border border-input rounded-lg text-xs font-semibold text-foreground focus:ring-2 focus:ring-primary"
+                  >
+                    <option value="ALL">All Batches ({totalStudents})</option>
+                    {availableBatches.map(b => (
+                      <option key={b.id} value={b.id}>{b.name}</option>
+                    ))}
+                    <option value="NO_BATCH">Unassigned to Batch</option>
+                  </select>
+                  <ChevronDown className="w-3.5 h-3.5 text-muted-foreground absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
+              )}
+
+              {/* All / Defaulters Pill Selector */}
+              <div className="inline-flex items-center p-0.5 rounded-lg bg-secondary border border-border">
+                <button
+                  onClick={() => setShowDefaultersOnly(false)}
+                  className={`px-3 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                    !showDefaultersOnly
+                      ? 'bg-primary text-primary-foreground shadow-2xs'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  All ({totalStudents})
+                </button>
+                <button
+                  onClick={() => setShowDefaultersOnly(true)}
+                  className={`px-3 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                    showDefaultersOnly
+                      ? 'bg-rose-600 text-white shadow-2xs'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  Shortage ({defaultersCount})
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Clean Visual Legend */}
+          <div className="pt-2 border-t border-border/50 flex flex-wrap items-center justify-between gap-3 text-[11px] text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-4">
+              <span className="font-semibold text-foreground">Cell Legend:</span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-4 h-4 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-500/30">P</span>
+                <span>Present</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-4 h-4 rounded text-[10px] font-bold bg-rose-500/15 text-rose-500 flex items-center justify-center border border-rose-500/30">A</span>
+                <span>Absent</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="text-muted-foreground font-mono select-none">—</span>
+                <span>Exempt (Not in practical batch)</span>
+              </span>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <span className="inline-flex items-center gap-1">
+                <span className="w-2 h-2 rounded-full bg-emerald-500" /> &ge; 85% Excellent
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="w-2 h-2 rounded-full bg-amber-500" /> 75–84% Valid
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="w-2 h-2 rounded-full bg-rose-500" /> &lt; 75% Shortage
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Attendance Matrix */}
       {matrixLoading ? (
-        <div className="flex justify-center py-16">
-          <Loader2 className="w-8 h-8 animate-spin text-primary" />
+        <div className="bg-card border border-border rounded-2xl p-16 flex flex-col items-center justify-center shadow-xs">
+          <Loader2 className="w-8 h-8 animate-spin text-primary mb-3" />
+          <p className="text-sm font-semibold text-foreground">Hydrating Attendance Matrix...</p>
+          <p className="text-xs text-muted-foreground mt-0.5">Calculating session enrollments and attendance records</p>
         </div>
-      ) : !matrix || matrix.sessions.length === 0 ? (
-        <div className="bg-card border border-border backdrop-blur-2xl rounded-2xl p-12 text-center shadow-sm">
-          <BookOpen className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-          <p className="text-foreground text-lg font-medium">No sessions recorded yet</p>
-          <p className="text-muted-foreground text-sm mt-1">
-            {currentSubject ? `${currentSubject.code} — ${currentSubject.name}` : 'Select a subject to begin'}
+      ) : !matrix || totalSessions === 0 ? (
+        <div className="bg-card border border-border rounded-2xl p-12 text-center shadow-xs">
+          <BookOpen className="w-12 h-12 text-muted-foreground/60 mx-auto mb-3" />
+          <p className="text-foreground text-base font-bold">No sessions recorded yet</p>
+          <p className="text-muted-foreground text-xs mt-1 max-w-sm mx-auto">
+            {currentSubject ? `${currentSubject.code} · ${currentSubject.name}` : 'Select a course to view records'}
+          </p>
+          <p className="text-muted-foreground/80 text-[11px] mt-2">
+            Tap an RFID card or launch a live session to record attendance into this register.
           </p>
         </div>
       ) : (
-        <div className="bg-card border border-border rounded-2xl overflow-hidden flex flex-col shadow-sm print:border-none print:shadow-none">
-          {user?.role !== 'admin' && editMode && (
-            <div className="print:hidden px-4 py-2 bg-primary/10 border-b border-primary/20 text-xs text-primary font-medium flex items-center justify-center gap-2">
-              <Pencil className="w-3.5 h-3.5" />
-              Edit Mode Active: Click any cell to toggle attendance. Click the trash icon in header to delete a session.
+        <div className="bg-card border border-border/80 rounded-2xl overflow-hidden flex flex-col shadow-xs print:border-none print:shadow-none">
+          {editMode && (
+            <div className="print:hidden px-4 py-2.5 bg-amber-500/10 border-b border-amber-500/20 text-xs text-amber-700 dark:text-amber-400 font-semibold flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Pencil className="w-4 h-4 shrink-0 text-amber-500" />
+                <span>
+                  <strong>Edit Mode Active:</strong> Click any cell to toggle attendance between Present and Absent. Click the red trash icon in a column header to delete a session.
+                </span>
+              </div>
+              <button
+                onClick={() => setEditMode(false)}
+                className="text-xs font-bold underline hover:opacity-80 cursor-pointer"
+              >
+                Done
+              </button>
             </div>
           )}
-          <div className="max-h-[72vh] print:max-h-none overflow-auto relative">
+
+          <div className="max-h-[72vh] print:max-h-none overflow-auto relative custom-scrollbar">
             <table className="w-full text-xs border-collapse">
               <thead className="sticky top-0 z-30 print:static">
-                <tr className="border-b border-border bg-secondary/90 print:bg-gray-100">
-                  <th className="text-center text-muted-foreground font-mono text-[10px] px-3 py-1 sticky left-0 z-40 bg-secondary/90 print:static min-w-[40px]">#</th>
-                  <th className="text-left text-muted-foreground font-mono text-[10px] px-3 py-1 sticky left-[40px] z-40 bg-secondary/90 print:static min-w-[110px]">USN</th>
-                  <th className="text-left text-muted-foreground font-mono text-[10px] px-3 py-1 sticky left-[150px] z-40 bg-secondary/90 print:static min-w-[140px]">Student Name</th>
+                <tr className="border-b border-border bg-card/95 backdrop-blur-md shadow-2xs">
+                  {/* # Index Column */}
+                  <th className="text-center text-muted-foreground font-mono text-[10px] px-3 py-2.5 sticky left-0 z-40 bg-card border-r border-border/70 min-w-[40px]">
+                    #
+                  </th>
+
+                  {/* USN Column */}
+                  <th className="text-left text-muted-foreground font-mono text-[10px] px-3 py-2.5 sticky left-[40px] z-40 bg-card border-r border-border/70 min-w-[120px]">
+                    USN
+                  </th>
+
+                  {/* Student Name Column */}
+                  <th className="text-left text-muted-foreground font-semibold text-[11px] px-3.5 py-2.5 sticky left-[160px] z-40 bg-card border-r border-border/80 min-w-[170px]">
+                    Student Name
+                  </th>
+
+                  {/* Session Columns */}
                   {matrix.sessions.map((sess, i) => (
-                    <th key={sess.id} className="text-center text-muted-foreground font-mono text-[10px] px-1 py-1" title={sess.fullDate}>
+                    <th 
+                      key={sess.id} 
+                      className="text-center px-1.5 py-2 border-r border-border/50 min-w-[56px] transition-colors hover:bg-muted/30" 
+                      title={`${sess.fullDate}${sess.sub_batch_name ? ` · ${sess.sub_batch_name}` : ''}`}
+                    >
                       {editMode ? (
-                        <button onClick={() => deleteSession(sess.id)} className="text-destructive hover:text-destructive/80 p-0.5 rounded hover:bg-destructive/10 transition-colors mx-auto block print:hidden" title="Delete this session">
-                          <Trash2 className="w-3 h-3" />
-                        </button>
+                        <div className="flex flex-col items-center gap-1">
+                          <span className="font-mono text-[10px] font-bold text-foreground">S{i + 1}</span>
+                          <button 
+                            onClick={() => deleteSession(sess.id)} 
+                            className="p-1 rounded-md text-rose-500 hover:text-rose-700 hover:bg-rose-500/10 transition-colors mx-auto block print:hidden cursor-pointer" 
+                            title={`Delete Session S${i + 1} (${sess.date})`}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       ) : (
-                        <div>
-                          <span>S{i + 1}</span>
+                        <div className="space-y-0.5">
+                          <span className="block font-mono text-[10px] font-bold text-foreground">S{i + 1}</span>
+                          <span className="block text-[10px] font-medium text-muted-foreground whitespace-nowrap">{sess.date}</span>
                           {sess.sub_batch_name && (
-                            <span className="block text-[8px] font-sans font-bold text-primary truncate max-w-[40px] mx-auto">
+                            <span className="block text-[8px] font-bold text-primary truncate max-w-[50px] mx-auto bg-primary/10 border border-primary/20 px-1 rounded">
                               {sess.sub_batch_name}
                             </span>
                           )}
@@ -225,115 +454,174 @@ export default function AttendanceBook() {
                       )}
                     </th>
                   ))}
-                  <th className="text-center text-muted-foreground font-mono text-[10px] px-2 py-1" colSpan={3}>Summary</th>
-                </tr>
-                <tr className="border-b border-border bg-secondary/90 print:bg-gray-100">
-                  <th className="text-center text-foreground font-semibold text-xs px-3 py-2 sticky left-0 z-40 bg-secondary/90 print:static"></th>
-                  <th className="text-left text-foreground font-semibold text-xs px-3 py-2 sticky left-[40px] z-40 bg-secondary/90 print:static"></th>
-                  <th className="text-left text-foreground font-semibold text-xs px-3 py-2 sticky left-[150px] z-40 bg-secondary/90 print:static"></th>
-                  {matrix.sessions.map(sess => (
-                    <th key={sess.id} className="text-center text-muted-foreground font-medium px-1 py-2 whitespace-nowrap text-[11px]" title={sess.fullDate}>
-                      {sess.date}
-                    </th>
-                  ))}
-                  <th className="text-center text-foreground font-semibold text-xs px-2 py-2 whitespace-nowrap">P</th>
-                  <th className="text-center text-foreground font-semibold text-xs px-2 py-2 whitespace-nowrap">T</th>
-                  <th className="text-center text-foreground font-semibold text-xs px-2 py-2 whitespace-nowrap">%</th>
+
+                  {/* Summary Headers */}
+                  <th className="text-center text-muted-foreground font-semibold text-[11px] px-2.5 py-2 border-l border-border/70 min-w-[48px]" title="Total Sessions Present">
+                    P
+                  </th>
+                  <th className="text-center text-muted-foreground font-semibold text-[11px] px-2.5 py-2 min-w-[48px]" title="Total Eligible Sessions">
+                    T
+                  </th>
+                  <th className="text-center text-muted-foreground font-semibold text-[11px] px-3 py-2 min-w-[68px]" title="Attendance Percentage">
+                    %
+                  </th>
                 </tr>
               </thead>
-              <tbody>
-                {displayedStudents.map((student, idx) => {
-                  const presentCount = student.present
-                  const total = student.total
-                  const pct = student.percentage
-                  const rowBg = idx % 2 === 0 ? 'bg-transparent' : 'bg-muted/20'
 
-                  return (
-                    <tr key={student.usn} className={`border-b border-border hover:bg-muted/40 transition-colors ${student.isDefaulter ? 'bg-red-500/5' : ''}`}>
-                      <td className={`px-3 py-2 text-muted-foreground text-center ${rowBg} sticky left-0 z-20 border-r border-border print:static`}>{idx + 1}</td>
-                      <td className={`px-3 py-2 font-mono font-medium text-foreground ${rowBg} sticky left-[40px] z-20 border-r border-border print:static`}>{student.usn}</td>
-                      <td className={`px-3 py-2 text-foreground font-medium ${rowBg} sticky left-[150px] z-20 border-r border-border print:static truncate max-w-[160px]`} title={student.name}>
-                        <div className="flex items-center gap-1.5">
-                          <span>{student.name}</span>
-                          {student.isDefaulter && (
-                            <span className="print:hidden text-[9px] px-1 py-0.2 rounded font-bold bg-red-500/10 text-red-500 border border-red-500/20">Shortage</span>
-                          )}
-                        </div>
-                      </td>
-                      {matrix.sessions.map(sess => {
-                        const isApplicable = !sess.sub_batch_id || sess.sub_batch_id === student.sub_batch_id
+              <tbody className="divide-y divide-border/60">
+                {displayedStudents.length === 0 ? (
+                  <tr>
+                    <td colSpan={matrix.sessions.length + 6} className="text-center py-10 text-muted-foreground text-xs">
+                      No students match your filter or search criteria.
+                    </td>
+                  </tr>
+                ) : (
+                  displayedStudents.map((student, idx) => {
+                    const presentCount = student.present
+                    const total = student.total
+                    const pct = student.percentage
+                    const isDefaulter = student.isDefaulter
 
-                        if (!isApplicable) {
+                    return (
+                      <tr 
+                        key={student.usn} 
+                        className={`hover:bg-muted/30 transition-colors ${isDefaulter ? 'bg-rose-500/[0.03]' : ''}`}
+                      >
+                        {/* 1. Index */}
+                        <td className="px-3 py-2 text-muted-foreground text-center font-mono text-[11px] sticky left-0 z-20 bg-card border-r border-border/70 print:static">
+                          {idx + 1}
+                        </td>
+
+                        {/* 2. USN */}
+                        <td className="px-3 py-2 font-mono text-xs font-semibold text-foreground sticky left-[40px] z-20 bg-card border-r border-border/70 print:static">
+                          {student.usn}
+                        </td>
+
+                        {/* 3. Name */}
+                        <td 
+                          className="px-3.5 py-2 text-foreground font-medium sticky left-[160px] z-20 bg-card border-r border-border/80 print:static max-w-[190px] truncate" 
+                          title={student.name}
+                        >
+                          <div className="flex items-center justify-between gap-1.5 min-w-0">
+                            <span className="truncate text-xs">{student.name}</span>
+                            {student.sub_batches?.name && (
+                              <Badge variant="secondary" size="sm" className="text-[9px] px-1.5 py-0 shrink-0">
+                                {student.sub_batches.name}
+                              </Badge>
+                            )}
+                          </div>
+                        </td>
+
+                        {/* Session Cells */}
+                        {matrix.sessions.map((sess) => {
+                          const isApplicable = !sess.sub_batch_id || sess.sub_batch_id === student.sub_batch_id
+
+                          if (!isApplicable) {
+                            return (
+                              <td 
+                                key={sess.id} 
+                                className="text-center px-1 py-1.5 border-r border-border/40 bg-muted/20"
+                                title={`Exempt: Student is not in ${sess.sub_batch_name || 'this batch'}`}
+                              >
+                                <span className="text-muted-foreground/30 font-bold select-none text-xs">
+                                  —
+                                </span>
+                              </td>
+                            )
+                          }
+
+                          const present = matrix.records[sess.id]?.has(student.usn)
+                          const cellKey = `${sess.id}-${student.usn}`
+                          const isToggling = toggling === cellKey
+
                           return (
-                            <td key={sess.id} className="text-center px-0 py-0 border-r border-border/40 bg-muted/10">
-                              <span className="text-muted-foreground/30 font-semibold select-none text-[11px]" title={`Exempt (${sess.sub_batch_name || 'Different Batch'})`}>
-                                —
-                              </span>
+                            <td 
+                              key={sess.id} 
+                              className="text-center px-1 py-1 border-r border-border/40"
+                            >
+                              <button
+                                onClick={() => toggleAttendance(sess.id, student.usn)}
+                                disabled={!editMode || isToggling}
+                                className={`w-7 h-7 mx-auto rounded-lg text-xs font-bold transition-all flex items-center justify-center select-none ${
+                                  !editMode
+                                    ? (present 
+                                        ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25' 
+                                        : 'text-muted-foreground/35 hover:text-muted-foreground')
+                                    : (present
+                                        ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 hover:bg-rose-500/20 hover:text-rose-600 hover:border-rose-500/40 cursor-pointer shadow-2xs'
+                                        : 'bg-secondary text-muted-foreground border border-border hover:bg-emerald-500/20 hover:text-emerald-600 hover:border-emerald-500/30 cursor-pointer shadow-2xs')
+                                }`}
+                                title={
+                                  !editMode 
+                                    ? (present ? 'Present' : 'Absent') 
+                                    : (present ? `Click to mark ${student.usn} absent` : `Click to mark ${student.usn} present`)
+                                }
+                              >
+                                {isToggling ? (
+                                  <Loader2 className="w-3 h-3 animate-spin text-primary" />
+                                ) : (
+                                  present ? 'P' : 'A'
+                                )}
+                              </button>
                             </td>
                           )
-                        }
+                        })}
 
-                        const present = matrix.records[sess.id]?.has(student.usn)
-                        const cellKey = `${sess.id}-${student.usn}`
-                        const isToggling = toggling === cellKey
+                        {/* Summary Present */}
+                        <td className="text-center px-2 py-2 font-bold text-foreground border-l border-border/70 text-xs">
+                          {presentCount}
+                        </td>
 
-                        return (
-                          <td key={sess.id} className="text-center px-0 py-0 border-r border-border/40">
-                            <button
-                              onClick={() => toggleAttendance(sess.id, student.usn)}
-                              disabled={!editMode || isToggling}
-                              className={`w-full py-1.5 px-1 transition-all text-xs font-bold disabled:opacity-80 print:cursor-default ${
-                                !editMode 
-                                  ? (present ? 'text-emerald-500 font-bold' : 'text-muted-foreground/30 font-medium')
-                                  : (present
-                                      ? 'text-emerald-500 hover:bg-muted/80 hover:text-destructive cursor-pointer'
-                                      : 'text-muted-foreground hover:bg-muted/80 hover:text-emerald-500 cursor-pointer'
-                                    )
-                              }`}
-                              title={!editMode ? undefined : (present ? `Mark ${student.usn} absent` : `Mark ${student.usn} present`)}
-                            >
-                              {isToggling ? '·' : present ? 'P' : 'A'}
-                            </button>
-                          </td>
-                        )
-                      })}
-                      <td className="text-center px-2 py-2 font-bold text-foreground">{presentCount}</td>
-                      <td className="text-center px-2 py-2 text-muted-foreground">{total}</td>
-                      <td className="text-center px-2 py-2">
-                        <span className={`inline-block px-1.5 py-0.5 rounded text-[11px] font-bold border ${getPercentageBg(pct)} ${getPercentageColor(pct)}`}>
-                          {Math.round(pct)}%
-                        </span>
-                      </td>
-                    </tr>
-                  )
-                })}
+                        {/* Summary Total */}
+                        <td className="text-center px-2 py-2 text-muted-foreground font-medium text-xs">
+                          {total}
+                        </td>
+
+                        {/* Summary Percentage */}
+                        <td className="text-center px-2 py-2">
+                          {getPercentageBadge(pct)}
+                        </td>
+                      </tr>
+                    )
+                  })
+                )}
               </tbody>
-              <tfoot className="sticky bottom-0 z-30 print:static">
-                <tr className="border-t-2 border-border bg-secondary/95 print:bg-gray-100">
-                  <td className="px-3 py-2 text-xs font-bold text-foreground sticky left-0 z-40 bg-secondary/95 print:static" colSpan={3}>
-                    Per-Session Total Present
+
+              {/* Sticky Summary Aggregate Footer */}
+              <tfoot className="sticky bottom-0 z-30 print:static bg-card/95 backdrop-blur-md border-t-2 border-border shadow-md">
+                <tr>
+                  <td 
+                    className="px-3.5 py-2.5 text-xs font-bold text-foreground sticky left-0 z-40 bg-card border-r border-border/80 print:static" 
+                    colSpan={3}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span>Per-Session Total Present</span>
+                      <span className="text-[10px] text-muted-foreground font-normal hidden sm:inline">
+                        (Showing {displayedStudents.length} of {totalStudents} students)
+                      </span>
+                    </div>
                   </td>
+
+                  {/* Session Present Counts */}
                   {sessionTotals.map((count, i) => (
-                    <td key={i} className="text-center px-1 py-2 text-[11px] font-bold text-foreground">
+                    <td key={i} className="text-center px-1 py-2 text-xs font-bold text-primary border-r border-border/50">
                       {count}
                     </td>
                   ))}
-                  <td className="text-center px-2 py-2 text-xs font-bold text-primary">
+
+                  {/* Overall Aggregates */}
+                  <td className="text-center px-2 py-2 text-xs font-bold text-primary border-l border-border/70">
                     {displayedStudents.reduce((sum, st) => sum + st.present, 0)}
                   </td>
-                  <td className="text-center px-2 py-2 text-xs text-muted-foreground">
-                    {displayedStudents.length * matrix.sessions.length}
+                  <td className="text-center px-2 py-2 text-xs font-semibold text-muted-foreground">
+                    {displayedStudents.reduce((sum, st) => sum + st.total, 0)}
                   </td>
                   <td className="text-center px-2 py-2">
                     {(() => {
                       const totalP = displayedStudents.reduce((sum, st) => sum + st.present, 0)
-                      const totalAll = displayedStudents.length * matrix.sessions.length
+                      const totalAll = displayedStudents.reduce((sum, st) => sum + st.total, 0)
                       const avgPct = totalAll > 0 ? (totalP / totalAll) * 100 : 0
-                      return (
-                        <span className={`inline-block px-1.5 py-0.5 rounded text-[11px] font-bold border ${getPercentageBg(avgPct)} ${getPercentageColor(avgPct)}`}>
-                          {Math.round(avgPct)}%
-                        </span>
-                      )
+                      return getPercentageBadge(avgPct)
                     })()}
                   </td>
                 </tr>

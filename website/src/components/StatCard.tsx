@@ -34,7 +34,7 @@ export default function StatCard({ icon: Icon, label, value, active, onClick }: 
             {value}
           </p>
         </div>
-        <div className="p-2.5 rounded-lg bg-secondary text-foreground border border-border/80 group-hover:bg-primary group-hover:text-primary-foreground transition-colors shrink-0">
+        <div className="p-2.5 rounded-xl bg-primary/10 text-primary border border-primary/20 group-hover:bg-primary group-hover:text-primary-foreground transition-all shrink-0 shadow-2xs">
           <Icon className="w-4 h-4" />
         </div>
       </div>

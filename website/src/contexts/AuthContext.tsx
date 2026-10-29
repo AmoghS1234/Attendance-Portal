@@ -27,10 +27,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserProfile | null>(null)
   const [loading, setLoading] = useState(true)
 
-  useEffect(() => {
-    restoreSession()
-  }, [])
-
   const restoreSession = async () => {
     // Check for student session first (localStorage)
     const studentData = localStorage.getItem('student_session')
@@ -71,6 +67,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     setLoading(false)
   }
+
+  useEffect(() => {
+    Promise.resolve().then(() => {
+      restoreSession()
+    })
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT') {
+        if (localStorage.getItem('student_session')) {
+          return // don't override student session
+        }
+        setUser(null)
+      }
+    })
+
+    return () => {
+      subscription.unsubscribe()
+    }
+  }, [])
 
   const loginStaff = async (email: string, password: string): Promise<string | null> => {
     const { data, error } = await supabase.auth.signInWithPassword({ email, password })

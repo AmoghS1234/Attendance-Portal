@@ -1,84 +1,23 @@
-import { useEffect, useState } from 'react'
 import { Users, Clock, Layers, Smartphone, AlertCircle, GraduationCap, BookOpen, Tag, Plus, Loader2 } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
-import { supabase } from '../lib/supabase'
 import StatCard from '../components/StatCard'
 import Modal from '../components/Modal'
-import { useAuth } from '../contexts/AuthContext'
+import { useDashboard } from '../hooks/useDashboard'
 
 export default function Dashboard() {
-  const { user } = useAuth()
-  const navigate = useNavigate()
-  const [loading, setLoading] = useState(true)
-  
-  // Stats
-  const [stats, setStats] = useState({
-    teachers: 0,
-    classes: 0,
-    subjects: 0,
-    students: 0,
-    devices: 0,
-    sessions: 0
-  })
-
-  // Manual Session State
-  const [isModalOpen, setIsModalOpen] = useState(false)
-  const [subjects, setSubjects] = useState<any[]>([])
-  const [selectedSubjectId, setSelectedSubjectId] = useState('')
-  const [modalLoading, setModalLoading] = useState(false)
-  const [modalError, setModalError] = useState<string | null>(null)
-
-  useEffect(() => {
-    fetchData()
-  }, [])
-
-  const fetchData = async () => {
-    if (!user) return
-
-    if (user.role === 'admin') {
-      const [t, c, sub, s, d, sess] = await Promise.all([
-        supabase.from('users').select('id', { count: 'exact', head: true }).eq('role', 'teacher'),
-        supabase.from('classes').select('id', { count: 'exact', head: true }),
-        supabase.from('subjects').select('id', { count: 'exact', head: true }),
-        supabase.from('students').select('usn', { count: 'exact', head: true }),
-        supabase.from('device_registry').select('usn', { count: 'exact', head: true }),
-        supabase.from('sessions').select('id', { count: 'exact', head: true })
-      ])
-      setStats({
-        teachers: t.count || 0,
-        classes: c.count || 0,
-        subjects: sub.count || 0,
-        students: s.count || 0,
-        devices: d.count || 0,
-        sessions: sess.count || 0
-      })
-    } else if (user.role === 'teacher') {
-      const { data: subData } = await supabase.from('subjects').select('id, name, classes(name)').eq('teacher_id', user.id)
-      if (subData) {
-        setSubjects(subData)
-        if (subData.length > 0) setSelectedSubjectId(subData[0].id)
-      }
-    }
-    setLoading(false)
-  }
-
-  const startSession = async () => {
-    setModalLoading(true)
-    setModalError(null)
-
-    const { error } = await supabase.from('sessions').insert({
-      subject_id: selectedSubjectId,
-      is_active: true
-    })
-
-    if (error) {
-      setModalError(error.message)
-      setModalLoading(false)
-    } else {
-      setIsModalOpen(false)
-      navigate('/attendance-book')
-    }
-  }
+  const {
+    user,
+    loading,
+    stats,
+    isModalOpen,
+    setIsModalOpen,
+    subjects,
+    selectedSubjectId,
+    setSelectedSubjectId,
+    modalLoading,
+    modalError,
+    startSession,
+    navigate
+  } = useDashboard()
 
   if (loading) return null
 
@@ -115,7 +54,7 @@ export default function Dashboard() {
             />
             <StatCard 
               icon={Layers} 
-              label="Total Subjects"
+              label="Total Subjects" 
               value={stats.subjects} 
               bgClass="bg-blue-500/10" 
               colorClass="text-blue-500" 
@@ -206,7 +145,7 @@ export default function Dashboard() {
             >
               {subjects.map(sub => (
                 <option key={sub.id} value={sub.id}>
-                  {sub.name} ({sub.classes?.name})
+                  {sub.name} ({sub.classes?.name || 'Class'})
                 </option>
               ))}
             </select>
@@ -233,4 +172,3 @@ export default function Dashboard() {
     </div>
   )
 }
-

@@ -1,88 +1,46 @@
-import { useEffect, useState } from 'react'
 import { Plus, Trash2, Search, GraduationCap, ChevronDown, Unlink, Loader2 } from 'lucide-react'
-import { supabase } from '../lib/supabase'
 import DataTable from '../components/DataTable'
 import type { Column } from '../components/DataTable'
 import Modal from '../components/Modal'
+import { useStudents } from '../hooks/useStudents'
+import type { Student } from '../services/students'
 
 export default function Students() {
-  const [loading, setLoading] = useState(true)
-  const [students, setStudents] = useState<any[]>([])
-  const [classes, setClasses] = useState<any[]>([])
-  const [devices, setDevices] = useState<any[]>([])
-  const [searchQuery, setSearchQuery] = useState('')
-  
-  const [user, setUser] = useState<any>(null)
-  
-  const [showModal, setShowModal] = useState(false)
-  const [modalLoading, setModalLoading] = useState(false)
-  const [modalError, setModalError] = useState<string | null>(null)
-  const [newStudent, setNewStudent] = useState({ usn: '', name: '', class_id: '' })
+  const {
+    user,
+    loading,
+    students,
+    classes,
+    subBatches,
+    devices,
+    searchQuery,
+    setSearchQuery,
+    showModal,
+    setShowModal,
+    modalLoading,
+    modalError,
+    setModalError,
+    newStudent,
+    setNewStudent,
+    createStudent,
+    deleteStudent,
+    unlinkDevice,
+  } = useStudents()
 
-  useEffect(() => {
-    fetchData()
-  }, [])
-
-  const fetchData = async () => {
-    const { data: { user: authUser } } = await supabase.auth.getUser()
-    if (authUser) {
-      const { data: profile } = await supabase.from('users').select('*').eq('id', authUser.id).single()
-      setUser(profile)
-    }
-
-    const [s, c, d] = await Promise.all([
-      supabase.from('students').select('*, classes(name)').order('usn', { ascending: true }),
-      supabase.from('classes').select('id, name'),
-      supabase.from('device_registry').select('usn, mac_address')
-    ])
-    if (s.data) setStudents(s.data)
-    if (c.data) setClasses(c.data)
-    if (d.data) setDevices(d.data)
-    setLoading(false)
-  }
-
-  const createStudent = async () => {
-    setModalLoading(true)
-    setModalError(null)
-
-    const { error } = await supabase.from('students').insert({
-      usn: newStudent.usn.toUpperCase(),
-      name: newStudent.name,
-      class_id: newStudent.class_id || null,
-    })
-
-    if (error) { setModalError(error.message); setModalLoading(false); return }
-    setShowModal(false)
-    setNewStudent({ usn: '', name: '', class_id: '' })
-    setModalLoading(false)
-    fetchData()
-  }
-
-  const deleteStudent = async (usn: string) => {
-    if (!confirm(`Permanently delete student ${usn}?`)) return
-    await supabase.from('device_registry').delete().eq('usn', usn)
-    const { error } = await supabase.from('students').delete().eq('usn', usn)
-    if (error) alert(error.message)
-    else fetchData()
-  }
-
-  const unlinkDevice = async (usn: string) => {
-    if (!confirm(`Unlink registered device for student ${usn}? They will be able to register a new device next time they mark attendance.`)) return
-    const { error } = await supabase.from('device_registry').delete().eq('usn', usn)
-    if (error) alert(error.message)
-    else fetchData()
-  }
-
-  const filteredStudents = students.filter(s => 
-    s.usn.toLowerCase().includes(searchQuery.toLowerCase()) || 
-    s.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    s.classes?.name?.toLowerCase().includes(searchQuery.toLowerCase())
-  )
-
-  const columns: Column<any>[] = [
+  const columns: Column<Student>[] = [
     { header: 'USN', accessor: (s) => <span className="font-mono text-indigo-300 font-medium">{s.usn}</span> },
     { header: 'Name', accessor: (s) => <span className="text-foreground">{s.name}</span> },
     { header: 'Class', accessor: (s) => s.classes?.name || <span className="text-amber-400 text-xs font-medium bg-amber-400/10 px-2 py-1 rounded">Unassigned</span> },
+    { 
+      header: 'Sub-Batch', 
+      accessor: (s) => s.sub_batches?.name ? (
+        <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-primary/10 text-primary border border-primary/20">
+          {s.sub_batches.name}
+        </span>
+      ) : (
+        <span className="text-muted-foreground text-xs">—</span>
+      ) 
+    },
     { 
       header: 'Device Status', 
       accessor: (s) => {
@@ -150,7 +108,7 @@ export default function Students() {
       </div>
 
       <div className="bg-card border border-border backdrop-blur-md rounded-2xl overflow-hidden">
-        <DataTable data={filteredStudents} columns={columns} keyExtractor={(s) => s.usn} emptyMessage="No students found" />
+        <DataTable data={students} columns={columns} keyExtractor={(s) => s.usn} emptyMessage="No students found" />
       </div>
 
       <Modal
@@ -171,13 +129,25 @@ export default function Students() {
           <div>
             <label className="block text-sm font-medium text-muted-foreground mb-1">Assign to Class</label>
             <div className="relative">
-              <select className="w-full px-3 py-2.5 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary appearance-none pr-8" value={newStudent.class_id} onChange={(e) => setNewStudent({ ...newStudent, class_id: e.target.value })}>
+              <select className="w-full px-3 py-2.5 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary appearance-none pr-8" value={newStudent.class_id || ''} onChange={(e) => setNewStudent({ ...newStudent, class_id: e.target.value, sub_batch_id: '' })}>
                 <option value="">— No Class —</option>
                 {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
               <ChevronDown className="w-4 h-4 text-muted-foreground absolute right-3 top-3 pointer-events-none" />
             </div>
           </div>
+          {newStudent.class_id && (
+            <div>
+              <label className="block text-sm font-medium text-muted-foreground mb-1">Lab Sub-Batch (Optional)</label>
+              <div className="relative">
+                <select className="w-full px-3 py-2.5 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary appearance-none pr-8" value={newStudent.sub_batch_id || ''} onChange={(e) => setNewStudent({ ...newStudent, sub_batch_id: e.target.value })}>
+                  <option value="">— Entire Class (No Sub-Batch) —</option>
+                  {subBatches.filter(b => b.class_id === newStudent.class_id).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+                </select>
+                <ChevronDown className="w-4 h-4 text-muted-foreground absolute right-3 top-3 pointer-events-none" />
+              </div>
+            </div>
+          )}
           <button onClick={createStudent} disabled={modalLoading || !newStudent.usn || !newStudent.name}
             className="w-full py-2.5 bg-indigo-500 hover:bg-indigo-600 disabled:opacity-50 disabled:cursor-not-allowed text-foreground font-semibold rounded-lg transition-colors mt-6">
             {modalLoading ? 'Adding...' : 'Add Student'}

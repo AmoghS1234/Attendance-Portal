@@ -1,82 +1,49 @@
-import { useEffect, useState } from 'react'
 import { Plus, Trash2, Search, BookOpen, ChevronDown, Loader2 } from 'lucide-react'
-import { supabase } from '../lib/supabase'
 import DataTable from '../components/DataTable'
 import type { Column } from '../components/DataTable'
 import Modal from '../components/Modal'
+import { useSubjects } from '../hooks/useSubjects'
+import type { SubjectItem } from '../services/subjects'
 
 export default function Subjects() {
-  const [loading, setLoading] = useState(true)
-  const [subjects, setSubjects] = useState<any[]>([])
-  const [teachers, setTeachers] = useState<any[]>([])
-  const [classes, setClasses] = useState<any[]>([])
-  const [searchQuery, setSearchQuery] = useState('')
-  
-  const [user, setUser] = useState<any>(null)
-  
-  const [showModal, setShowModal] = useState(false)
-  const [modalLoading, setModalLoading] = useState(false)
-  const [modalError, setModalError] = useState<string | null>(null)
-  const [newSubject, setNewSubject] = useState({ name: '', code: '', teacher_id: '', class_id: '' })
+  const {
+    user,
+    loading,
+    subjects,
+    teachers,
+    classes,
+    searchQuery,
+    setSearchQuery,
+    showModal,
+    setShowModal,
+    modalLoading,
+    modalError,
+    setModalError,
+    newSubject,
+    setNewSubject,
+    createSubject,
+    deleteSubject
+  } = useSubjects()
 
-  useEffect(() => {
-    fetchData()
-  }, [])
-
-  const fetchData = async () => {
-    const { data: { user: authUser } } = await supabase.auth.getUser()
-    if (authUser) {
-      const { data: profile } = await supabase.from('users').select('*').eq('id', authUser.id).single()
-      setUser(profile)
-    }
-
-    const [sub, t, c] = await Promise.all([
-      supabase.from('subjects').select('*, users(name), classes(name)').order('created_at', { ascending: false }),
-      supabase.from('users').select('id, name').eq('role', 'teacher'),
-      supabase.from('classes').select('id, name')
-    ])
-    if (sub.data) setSubjects(sub.data)
-    if (t.data) setTeachers(t.data)
-    if (c.data) setClasses(c.data)
-    setLoading(false)
-  }
-
-  const createSubject = async () => {
-    setModalLoading(true)
-    setModalError(null)
-
-    const { error } = await supabase.from('subjects').insert({
-      name: newSubject.name,
-      code: newSubject.code,
-      teacher_id: newSubject.teacher_id,
-      class_id: newSubject.class_id,
-    })
-
-    if (error) { setModalError(error.message); setModalLoading(false); return }
-    setShowModal(false)
-    setNewSubject({ name: '', code: '', teacher_id: '', class_id: '' })
-    setModalLoading(false)
-    fetchData()
-  }
-
-  const deleteSubject = async (id: string) => {
-    if (!confirm('Permanently delete this subject? RFID tags and sessions tied to it will also be deleted.')) return
-    const { error } = await supabase.from('subjects').delete().eq('id', id)
-    if (error) alert(error.message)
-    else fetchData()
-  }
-
-  const filteredSubjects = subjects.filter(s => 
-    s.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
-    s.code?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    s.users?.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    s.classes?.name?.toLowerCase().includes(searchQuery.toLowerCase())
-  )
-
-  const columns: Column<any>[] = [
+  const columns: Column<SubjectItem>[] = [
     { header: 'Subject Code', accessor: (s) => <span className="font-semibold text-primary">{s.code}</span> },
     { header: 'Subject Name', accessor: (s) => <span className="font-medium text-foreground">{s.name}</span> },
-    { header: 'Class', accessor: (s) => s.classes?.name || '—' },
+    { 
+      header: 'Classes / Sections', 
+      accessor: (s) => {
+        const extraNames = s.subject_classes?.map((sc) => sc.classes?.name).filter(Boolean) || []
+        const allNames = [s.classes?.name, ...extraNames].filter(Boolean)
+        return (
+          <div className="flex flex-wrap gap-1">
+            {allNames.map((name, i) => (
+              <span key={i} className="px-2 py-0.5 rounded text-xs font-medium bg-secondary text-foreground border border-border">
+                {name}
+              </span>
+            ))}
+          </div>
+        )
+      } 
+    },
     { header: 'Teacher', accessor: (s) => s.users?.name || '—' },
     { 
       header: '', 
@@ -123,7 +90,7 @@ export default function Subjects() {
       </div>
 
       <div className="bg-card border border-border backdrop-blur-md rounded-2xl overflow-hidden">
-        <DataTable data={filteredSubjects} columns={columns} keyExtractor={(s) => s.id} emptyMessage="No subjects found" />
+        <DataTable data={subjects} columns={columns} keyExtractor={(s) => s.id} emptyMessage="No subjects found" />
       </div>
 
       <Modal
@@ -142,15 +109,46 @@ export default function Subjects() {
             <input className="w-full px-3 py-2.5 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary" placeholder="Operating Systems" value={newSubject.name} onChange={(e) => setNewSubject({ ...newSubject, name: e.target.value })} />
           </div>
           <div>
-            <label className="block text-sm font-medium text-muted-foreground mb-1">Assign Class</label>
+            <label className="block text-sm font-medium text-muted-foreground mb-1">Primary Class / Section</label>
             <div className="relative">
               <select className="w-full px-3 py-2.5 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary appearance-none pr-8" value={newSubject.class_id} onChange={(e) => setNewSubject({ ...newSubject, class_id: e.target.value })}>
-                <option value="">— Select Class —</option>
+                <option value="">— Select Primary Class —</option>
                 {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
               <ChevronDown className="w-4 h-4 text-muted-foreground absolute right-3 top-3 pointer-events-none" />
             </div>
           </div>
+          {newSubject.class_id && (
+            <div>
+              <label className="block text-sm font-medium text-muted-foreground mb-1">Additional Joint Classes (Optional for Multi-Section Lectures)</label>
+              <div className="flex flex-wrap gap-2 mt-1">
+                {classes.filter(c => c.id !== newSubject.class_id).map((c) => {
+                  const isSelected = newSubject.additional_class_ids?.includes(c.id)
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => {
+                        const current = newSubject.additional_class_ids || []
+                        const next = isSelected ? current.filter(id => id !== c.id) : [...current, c.id]
+                        setNewSubject({ ...newSubject, additional_class_ids: next })
+                      }}
+                      className={`px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors ${
+                        isSelected
+                          ? 'bg-primary text-white border-primary'
+                          : 'bg-secondary text-muted-foreground border-border hover:text-foreground'
+                      }`}
+                    >
+                      {isSelected ? '✓ ' : '+ '} {c.name}
+                    </button>
+                  )
+                })}
+              </div>
+              <p className="text-[11px] text-muted-foreground mt-1">
+                Select other sections that attend this joint lecture simultaneously (e.g. CS-A + CS-B).
+              </p>
+            </div>
+          )}
           <div>
             <label className="block text-sm font-medium text-muted-foreground mb-1">Assign Teacher</label>
             <div className="relative">

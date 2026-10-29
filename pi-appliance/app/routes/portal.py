@@ -149,3 +149,15 @@ def submit():
                                error=message, usn=usn,
                                session=session, student_count=count)
 
+
+@portal_bp.route('/override_submit', methods=['POST'])
+def override_submit():
+    """Handle device override submission fallback."""
+    session = get_active_session()
+    if not session:
+        return render_template('portal/inactive.html')
+    count = get_session_count(session['id'])
+    return render_template('portal/index.html',
+                           error="Device override is only available via online web dashboard.",
+                           session=session, student_count=count)
+

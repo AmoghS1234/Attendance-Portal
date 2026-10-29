@@ -1,17 +1,22 @@
 import * as XLSX from 'xlsx'
 
-interface AttendanceRow {
+export interface AttendanceRow {
   usn: string
   name: string
-  sessions: Record<string, boolean> // date string -> present/absent
+  sessions: Record<string, boolean | null> // null means exempt (session was for another sub-batch)
   present: number
   total: number
   percentage: number
 }
 
+export interface ExcelSessionCol {
+  id: string
+  label: string
+}
+
 export function exportAttendanceExcel(
   rows: AttendanceRow[],
-  sessionDates: string[],
+  sessions: ExcelSessionCol[],
   subjectName: string,
   subjectCode: string,
   className: string
@@ -22,13 +27,13 @@ export function exportAttendanceExcel(
   const headerData: (string | number)[][] = [
     ['Attendance Report'],
     [`Subject: ${subjectCode} — ${subjectName}`],
-    [`Class: ${className}`],
+    [`Class / Batches: ${className}`],
     [`Generated: ${new Date().toLocaleDateString()}`],
     [], // Empty row
   ]
 
   // Column headers
-  const colHeaders = ['#', 'USN', 'Name', ...sessionDates, 'Present', 'Total', '%']
+  const colHeaders = ['#', 'USN', 'Name', ...sessions.map((s) => s.label), 'Present', 'Total', '%']
   headerData.push(colHeaders)
 
   // Data rows
@@ -37,7 +42,11 @@ export function exportAttendanceExcel(
       i + 1,
       row.usn,
       row.name,
-      ...sessionDates.map(d => row.sessions[d] ? 'P' : 'A'),
+      ...sessions.map((s) => {
+        const status = row.sessions[s.id]
+        if (status === null) return '—' // Exempt
+        return status ? 'P' : 'A'
+      }),
       row.present,
       row.total,
       Math.round(row.percentage),
@@ -52,7 +61,7 @@ export function exportAttendanceExcel(
     { wch: 4 },  // #
     { wch: 14 }, // USN
     { wch: 22 }, // Name
-    ...sessionDates.map(() => ({ wch: 8 })),
+    ...sessions.map(() => ({ wch: 10 })),
     { wch: 8 },  // Present
     { wch: 6 },  // Total
     { wch: 5 },  // %

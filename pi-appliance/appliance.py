@@ -20,7 +20,7 @@ import os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from app.database import init_db, get_db
-from app.services.sync import pull_initial_metadata, pull_class_metadata, push_attendance, check_connection
+from app.services.sync import pull_initial_metadata, pull_class_metadata, push_attendance
 from app.services.attendance import (
     create_session, end_session, delete_session_data, get_session_count
 )
@@ -52,18 +52,17 @@ def toggle_network(state, ssid=None):
         run_cmd(f"sudo {script} {state} {Config.WIFI_INTERFACE}")
 
 
-def is_wifi_connected():
-    """Check if we have an active WiFi connection."""
-    for _ in range(10):
-        # Ping a domain to ensure both IP routing and DNS are working
+def is_wifi_connected(timeout=1):
+    """Check if we have an active internet connection via fast ICMP ping."""
+    try:
         result = subprocess.run(
-            ["ping", "-c", "1", "-W", "2", "google.com"],
-            capture_output=True
+            ["ping", "-c", "1", "-W", str(timeout), "1.1.1.1"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL
         )
-        if result.returncode == 0:
-            return True
-        time.sleep(1)
-    return False
+        return result.returncode == 0
+    except Exception:
+        return False
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -72,18 +71,35 @@ def is_wifi_connected():
 
 def lookup_rfid(tag_id):
     """Look up an RFID tag in the local database.
-    Returns dict {tag_id, subject_id, label, subject_name, subject_code, class_name} or None."""
+    Returns dict {tag_id, subject_id, sub_batch_id, label, subject_name, subject_code, class_name, sub_batch_name} or None."""
     db = get_db()
     result = db.execute(
-        """SELECT r.tag_id, r.subject_id, r.label, sub.name as subject_name, sub.code as subject_code, c.name as class_name, c.id as class_id
+        """SELECT r.tag_id, r.subject_id, r.sub_batch_id, r.label, sub.name as subject_name, sub.code as subject_code, c.name as class_name, c.id as class_id, sb.name as sub_batch_name
            FROM rfid_tags r
            JOIN subjects sub ON r.subject_id = sub.id
            JOIN classes c ON sub.class_id = c.id
+           LEFT JOIN sub_batches sb ON r.sub_batch_id = sb.id
            WHERE r.tag_id = ?""",
         (tag_id,)
     ).fetchone()
+    if not result:
+        db.close()
+        return None
+
+    res = dict(result)
+    # Check if subject has combined classes
+    joints = db.execute(
+        """SELECT c.name FROM subject_classes sc
+           JOIN classes c ON sc.class_id = c.id
+           WHERE sc.subject_id = ?""",
+        (res['subject_id'],)
+    ).fetchall()
+    if joints:
+        extras = [j['name'] for j in joints if j['name'] != res['class_name']]
+        if extras:
+            res['class_name'] = f"{res['class_name']} + {' + '.join(extras)}"
     db.close()
-    return dict(result) if result else None
+    return res
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -135,25 +151,29 @@ def state_connecting_wifi():
     """Attempt to connect to the teacher's mobile hotspot."""
     display("Connecting WiFi", "Checking...")
     
-    # First, check if we already have a working connection
-    if is_wifi_connected():
-        display("WiFi Connected!", "Already online")
+    # First, quick check if we already have a working connection
+    for _ in range(3):
+        if is_wifi_connected(timeout=1):
+            display("WiFi Connected!", "Already online")
+            time.sleep(1)
+            return "SYNCING"
         time.sleep(1)
-        return "SYNCING"
     
-    # Only reset the network if we're NOT already connected
+    # Reset the network to client/internet mode if not connected
     display("Connecting WiFi", "Resetting network")
     toggle_network("internet")
-    time.sleep(5)  # Let NetworkManager settle after toggle script
+    time.sleep(3)  # Let NetworkManager settle
     
-    if is_wifi_connected():
-        display("WiFi Connected!", "Online")
+    for _ in range(5):
+        if is_wifi_connected(timeout=1):
+            display("WiFi Connected!", "Online")
+            time.sleep(1)
+            return "SYNCING"
         time.sleep(1)
-        return "SYNCING"
-    else:
-        display("WiFi Failed!", "Working Offline")
-        time.sleep(2)
-        return "IDLE"
+        
+    display("WiFi Failed!", "Working Offline")
+    time.sleep(2)
+    return "IDLE"
 
 
 def state_syncing():
@@ -223,7 +243,9 @@ def state_rfid_scanned():
     global _current_tag
     tag = _current_tag
     
-    display(f"{tag['subject_code']} {tag['class_name']}", "[A] OK  [B] X")
+    # Display subject code and batch/class name
+    batch_info = tag['sub_batch_name'] if tag.get('sub_batch_name') else tag['class_name']
+    display(f"{tag['subject_code']} {batch_info}", "[A] OK  [B] X")
     print(f"  [A] Start Attendance  |  [B] Cancel")
     
     key = wait_for_button("Press 'a' to start, 'b' to cancel", valid_keys=["a", "b"])
@@ -242,27 +264,54 @@ def state_attendance_active():
     
     # Deferred class sync
     display("Syncing Class...", f"Class: {tag['class_name']}")
-    success = pull_class_metadata(tag['class_id'])
+    success = pull_class_metadata(tag['class_id'], tag['subject_id'])
     
     if not success:
-        display("Sync Failed!", "[A] Retry [B] X")
-        key = wait_for_button("Press 'a' to retry, 'b' to cancel", valid_keys=["a", "b"])
-        if key == "a":
-            return "ATTENDANCE_ACTIVE"
+        # Check if we have cached students for this class/batch in local SQLite
+        db = get_db()
+        if tag.get('sub_batch_id'):
+            local_students = db.execute(
+                "SELECT COUNT(*) as count FROM students WHERE class_id = ? AND sub_batch_id = ?",
+                (tag['class_id'], tag['sub_batch_id'])
+            ).fetchone()['count']
         else:
-            _current_tag = None
-            return "IDLE"
+            class_ids = [tag['class_id']]
+            joints = db.execute("SELECT class_id FROM subject_classes WHERE subject_id = ?", (tag['subject_id'],)).fetchall()
+            for j in joints:
+                if j['class_id'] not in class_ids:
+                    class_ids.append(j['class_id'])
+            placeholders = ','.join(['?'] * len(class_ids))
+            local_students = db.execute(
+                f"SELECT COUNT(*) as count FROM students WHERE class_id IN ({placeholders})",
+                class_ids
+            ).fetchone()['count']
+        db.close()
+        
+        if local_students > 0:
+            print(f"[OFFLINE] Using cached roster for class {tag['class_name']} ({local_students} students)")
+            display("Offline Mode", f"Cached ({local_students})")
+            time.sleep(1.5)
+        else:
+            display("Sync Failed!", "[A] Retry [B] X")
+            key = wait_for_button("Press 'a' to retry, 'b' to cancel", valid_keys=["a", "b"])
+            if key == "a":
+                return "ATTENDANCE_ACTIVE"
+            else:
+                _current_tag = None
+                return "IDLE"
     
-    # Create session in local DB
-    session_id = create_session(subject_id=tag['subject_id'])
+    # Create session in local DB (linked to optional sub_batch_id)
+    session_id = create_session(subject_id=tag['subject_id'], sub_batch_id=tag.get('sub_batch_id'))
     _current_session_id = session_id
     
     # Switch to hotspot mode
     display("Starting Hotspot...", "Switching network...")
-    # Generate dynamic SSID
-    safe_class_name = "".join(c for c in tag['class_name'] if c.isalnum() or c in [' ', '-', '_'])
-    dynamic_ssid = f"Attendance {safe_class_name}"
-    toggle_network("hotspot", ssid=dynamic_ssid)
+    if Config.USE_DYNAMIC_SSID:
+        safe_class_name = "".join(c for c in tag['class_name'] if c.isalnum() or c in [' ', '-', '_'])
+        hotspot_ssid = f"Attendance {safe_class_name}"[:32]
+    else:
+        hotspot_ssid = Config.SSID
+    toggle_network("hotspot", ssid=hotspot_ssid)
     time.sleep(1)
     
     # Start Flask captive portal
@@ -342,24 +391,24 @@ def state_post_sync():
     
     display("Connecting WiFi", "Uploading...")
     
-    # Try to connect and push
-    max_retries = 10
+    # Try to connect and push with fast retries
+    max_retries = 3
     for attempt in range(max_retries):
-        if is_wifi_connected():
+        if is_wifi_connected(timeout=1):
             success = push_attendance()
             if success:
                 display("SYNCED!", "* Uploaded")
-                time.sleep(3)
+                time.sleep(2)
                 _current_session_id = None
                 _current_tag = None
                 return "IDLE"
         
-        display_update(f"Retrying upload... ({attempt + 1}/{max_retries})")
-        time.sleep(3)
+        display_update(f"Upload retry {attempt + 1}/{max_retries}")
+        time.sleep(2)
     
-    # After max retries, save locally and move on
+    # After retries, keep locally and proceed
     display("Upload pending", "Will sync next boot")
-    time.sleep(3)
+    time.sleep(2)
     _current_session_id = None
     _current_tag = None
     return "IDLE"

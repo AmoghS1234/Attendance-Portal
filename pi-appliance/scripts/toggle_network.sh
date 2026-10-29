@@ -21,7 +21,8 @@ if [ "$STATE" == "hotspot" ]; then
     sed -i "s/^interface=.*/interface=$IFACE/" "$PROJECT_DIR/network/hostapd.conf"
     sed -i "s/^ssid=.*/ssid=$SSID/" "$PROJECT_DIR/network/hostapd.conf"
     sed -i "s/^interface=.*/interface=$IFACE/" "$PROJECT_DIR/network/dnsmasq.conf"
-    sed -i "s/\"wlan0\"/\"$IFACE\"/g" "$PROJECT_DIR/network/captive-portal.nft"
+    sed -i -E "s/iifname \"[^\"]+\"/iifname \"$IFACE\"/g" "$PROJECT_DIR/network/captive-portal.nft"
+    sed -i -E "s/iifname != \"[^\"]+\"/iifname != \"$IFACE\"/g" "$PROJECT_DIR/network/captive-portal.nft"
     
     # 1. Kill Internet (NetworkManager)
     systemctl stop NetworkManager 2>/dev/null || true

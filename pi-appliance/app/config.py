@@ -1,17 +1,45 @@
 import os
+import secrets
 from dotenv import load_dotenv
 
 BASE_DIR = os.path.abspath(os.path.dirname(os.path.dirname(__file__)))
 load_dotenv(os.path.join(BASE_DIR, '.env'))
 
 
+def get_secret_key():
+    """Retrieve secret key from env or load/generate a persistent random key."""
+    env_key = os.environ.get('SECRET_KEY')
+    if env_key:
+        return env_key
+    
+    key_file = os.path.join(BASE_DIR, '.secret_key')
+    if os.path.exists(key_file):
+        try:
+            with open(key_file, 'r') as f:
+                return f.read().strip()
+        except Exception:
+            pass
+            
+    # Generate and store persistent random key
+    new_key = secrets.token_hex(32)
+    try:
+        with open(key_file, 'w') as f:
+            f.write(new_key)
+        os.chmod(key_file, 0o600)
+    except Exception:
+        pass
+    return new_key
+
+
 class Config:
-    SECRET_KEY = os.environ.get('SECRET_KEY', 'attendance-secret-change-in-production')
+    SECRET_KEY = get_secret_key()
 
     # Network
     WIFI_INTERFACE = os.environ.get('WIFI_INTERFACE', 'wlan0')
     AP_IP = '192.168.4.1'
     SSID = 'ATTENDANCE'
+    # Keeping a static SSID prevents iOS/Android from randomizing MAC on every session
+    USE_DYNAMIC_SSID = os.environ.get('USE_DYNAMIC_SSID', 'false').lower() == 'true'
     FLASK_PORT = 5000
 
     # Database

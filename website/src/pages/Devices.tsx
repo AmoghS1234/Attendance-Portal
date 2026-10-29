@@ -1,66 +1,29 @@
-import { useEffect, useState } from 'react'
 import { Plus, Trash2, Search, Smartphone, ChevronDown, Loader2 } from 'lucide-react'
-import { supabase } from '../lib/supabase'
 import DataTable from '../components/DataTable'
 import type { Column } from '../components/DataTable'
 import Modal from '../components/Modal'
+import { useDevices } from '../hooks/useDevices'
+import type { DeviceItem } from '../services/devices'
 
 export default function Devices() {
-  const [loading, setLoading] = useState(true)
-  const [devices, setDevices] = useState<any[]>([])
-  const [students, setStudents] = useState<any[]>([])
-  const [searchQuery, setSearchQuery] = useState('')
-  
-  const [showModal, setShowModal] = useState(false)
-  const [modalLoading, setModalLoading] = useState(false)
-  const [modalError, setModalError] = useState<string | null>(null)
-  const [newDevice, setNewDevice] = useState({ usn: '', mac_address: '' })
+  const {
+    loading,
+    devices,
+    students,
+    searchQuery,
+    setSearchQuery,
+    showModal,
+    setShowModal,
+    modalLoading,
+    modalError,
+    setModalError,
+    newDevice,
+    setNewDevice,
+    registerDevice,
+    deleteDevice
+  } = useDevices()
 
-  useEffect(() => {
-    fetchData()
-  }, [])
-
-  const fetchData = async () => {
-    const [d, s] = await Promise.all([
-      supabase.from('device_registry').select('*, students(name)').order('registered_at', { ascending: false }),
-      supabase.from('students').select('usn, name')
-    ])
-    if (d.data) setDevices(d.data)
-    if (s.data) setStudents(s.data)
-    setLoading(false)
-  }
-
-  const registerDevice = async () => {
-    setModalLoading(true)
-    setModalError(null)
-
-    const { error } = await supabase.from('device_registry').upsert({
-      usn: newDevice.usn.toUpperCase(),
-      mac_address: newDevice.mac_address.toLowerCase(),
-    })
-
-    if (error) { setModalError(error.message); setModalLoading(false); return }
-    setShowModal(false)
-    setNewDevice({ usn: '', mac_address: '' })
-    setModalLoading(false)
-    fetchData()
-  }
-
-  const deleteDevice = async (usn: string) => {
-    if (!confirm(`Remove device binding for ${usn}? They will have to re-register on their next connection.`)) return
-    const { data, error } = await supabase.from('device_registry').delete().eq('usn', usn).select()
-    if (error) alert(error.message)
-    else if (!data || data.length === 0) alert('Deletion failed. You may not have permission to delete this device.')
-    else fetchData()
-  }
-
-  const filteredDevices = devices.filter(d => 
-    d.usn.toLowerCase().includes(searchQuery.toLowerCase()) || 
-    d.mac_address.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    d.students?.name?.toLowerCase().includes(searchQuery.toLowerCase())
-  )
-
-  const columns: Column<any>[] = [
+  const columns: Column<DeviceItem>[] = [
     { header: 'USN', accessor: (d) => <span className="font-mono text-indigo-300 font-medium">{d.usn}</span> },
     { header: 'Student Name', accessor: (d) => <span className="text-foreground">{d.students?.name || '—'}</span> },
     { header: 'MAC Address', accessor: (d) => <span className="font-mono text-muted-foreground">{d.mac_address}</span> },
@@ -108,7 +71,7 @@ export default function Devices() {
       </div>
 
       <div className="bg-card border border-border backdrop-blur-md rounded-2xl overflow-hidden">
-        <DataTable data={filteredDevices} columns={columns} keyExtractor={(d) => d.usn} emptyMessage="No devices registered" />
+        <DataTable data={devices} columns={columns} keyExtractor={(d) => d.usn} emptyMessage="No devices registered" />
       </div>
 
       <Modal
@@ -129,8 +92,9 @@ export default function Devices() {
             </div>
           </div>
           <div>
-            <label className="block text-sm font-medium text-muted-foreground mb-1">MAC Address</label>
-            <input className="w-full px-3 py-2.5 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary font-mono lowercase" placeholder="aa:bb:cc:dd:ee:ff" value={newDevice.mac_address} onChange={(e) => setNewDevice({ ...newDevice, mac_address: e.target.value })} />
+            <label className="block text-sm font-medium text-muted-foreground mb-1">Device MAC Address</label>
+            <input className="w-full px-3 py-2.5 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary font-mono uppercase" placeholder="AA:BB:CC:DD:EE:FF" value={newDevice.mac_address} onChange={(e) => setNewDevice({ ...newDevice, mac_address: e.target.value.toUpperCase() })} />
+            <p className="text-xs text-muted-foreground mt-1">Universal format: 12 hex digits separated by colons</p>
           </div>
           <button onClick={registerDevice} disabled={modalLoading || !newDevice.usn || !newDevice.mac_address}
             className="w-full py-2.5 bg-indigo-500 hover:bg-indigo-600 disabled:opacity-50 disabled:cursor-not-allowed text-foreground font-semibold rounded-lg transition-colors mt-6">

@@ -1,251 +1,87 @@
-import { useEffect, useState } from 'react'
-import { BookOpen, Download, ChevronDown, Loader2, Pencil, PencilOff, Trash2 } from 'lucide-react'
-import { supabase } from '../lib/supabase'
-import { exportAttendanceExcel } from '../lib/excel'
-import { useAuth } from '../contexts/AuthContext'
-
-interface SubjectOption {
-  id: string
-  name: string
-  code: string
-  class_id: string
-  classes: any
-}
-
-interface AttendanceMatrix {
-  students: { usn: string; name: string }[]
-  sessions: { id: string; date: string; fullDate: string }[]
-  records: Record<string, Set<string>> // session_id -> Set<usn>
-}
+import { BookOpen, Download, Printer, ChevronDown, Loader2, Pencil, PencilOff, Trash2, AlertTriangle, Users } from 'lucide-react'
+import { useAttendanceBook } from '../hooks/useAttendanceBook'
 
 export default function AttendanceBook() {
-  const { user } = useAuth()
-  const [subjects, setSubjects] = useState<SubjectOption[]>([])
-  const [selectedSubject, setSelectedSubject] = useState<string>('')
-  const [matrix, setMatrix] = useState<AttendanceMatrix | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [matrixLoading, setMatrixLoading] = useState(false)
-  const [editMode, setEditMode] = useState(false)
-  const [toggling, setToggling] = useState<string | null>(null) // "sessionId-usn" being toggled
-
-  useEffect(() => {
-    fetchSubjects()
-  }, [])
-
-  useEffect(() => {
-    if (selectedSubject) fetchMatrix()
-  }, [selectedSubject])
-
-  const fetchSubjects = async () => {
-    const { data } = await supabase
-      .from('subjects')
-      .select('id, name, code, class_id, classes(name)')
-      .order('name')
-
-    if (data) {
-      setSubjects(data as SubjectOption[])
-      if (data.length > 0) setSelectedSubject(data[0].id)
-    }
-    setLoading(false)
-  }
-
-  const fetchMatrix = async () => {
-    if (!selectedSubject) return
-    setMatrixLoading(true)
-
-    const subject = subjects.find(s => s.id === selectedSubject)
-    if (!subject) { setMatrixLoading(false); return }
-
-    const { data: studentsData } = await supabase
-      .from('students')
-      .select('usn, name')
-      .eq('class_id', subject.class_id)
-      .order('usn')
-
-    const { data: sessionsData } = await supabase
-      .from('sessions')
-      .select('id, started_at')
-      .eq('subject_id', selectedSubject)
-      .order('started_at', { ascending: true })
-
-    const sessionIds = sessionsData?.map(s => s.id) || []
-    let attendanceData: any[] = []
-    if (sessionIds.length > 0) {
-      const { data } = await supabase
-        .from('attendance')
-        .select('session_id, usn')
-        .in('session_id', sessionIds)
-
-      if (data) attendanceData = data
-    }
-
-    const records: Record<string, Set<string>> = {}
-    attendanceData.forEach(a => {
-      if (!records[a.session_id]) records[a.session_id] = new Set()
-      records[a.session_id].add(a.usn)
-    })
-
-    setMatrix({
-      students: studentsData || [],
-      sessions: (sessionsData || []).map((s) => ({
-        id: s.id,
-        date: new Date(s.started_at).toLocaleDateString('en-IN', {
-          day: 'numeric',
-          month: 'short',
-        }),
-        fullDate: new Date(s.started_at).toLocaleDateString('en-IN', {
-          weekday: 'short',
-          day: 'numeric',
-          month: 'short',
-          year: 'numeric',
-        }),
-      })),
-      records,
-    })
-    setMatrixLoading(false)
-  }
-
-  const toggleAttendance = async (sessionId: string, usn: string) => {
-    if (!matrix) return
-    const key = `${sessionId}-${usn}`
-    setToggling(key)
-
-    const isPresent = matrix.records[sessionId]?.has(usn)
-
-    if (isPresent) {
-      // Remove attendance
-      const { data, error } = await supabase
-        .from('attendance')
-        .delete()
-        .eq('session_id', sessionId)
-        .eq('usn', usn)
-        .select()
-
-      if (error) {
-        alert(error.message)
-      } else if (!data || data.length === 0) {
-        alert("Action blocked: Could not update the database.\n\nPlease run the updated RLS policy in Supabase SQL editor.")
-      } else {
-        // Update local state
-        setMatrix(prev => {
-          if (!prev) return prev
-          const newRecords = { ...prev.records }
-          const newSet = new Set(newRecords[sessionId])
-          newSet.delete(usn)
-          newRecords[sessionId] = newSet
-          return { ...prev, records: newRecords }
-        })
-      }
-    } else {
-      // Add attendance
-      const { data, error } = await supabase
-        .from('attendance')
-        .insert({ session_id: sessionId, usn })
-        .select()
-
-      if (error) {
-        alert(error.message)
-      } else if (!data || data.length === 0) {
-        alert("Action blocked: Could not update the database.\n\nPlease run the updated RLS policy in Supabase SQL editor.")
-      } else {
-        setMatrix(prev => {
-          if (!prev) return prev
-          const newRecords = { ...prev.records }
-          if (!newRecords[sessionId]) newRecords[sessionId] = new Set()
-          const newSet = new Set(newRecords[sessionId])
-          newSet.add(usn)
-          newRecords[sessionId] = newSet
-          return { ...prev, records: newRecords }
-        })
-      }
-    }
-    setToggling(null)
-  }
-
-  const deleteSession = async (sessionId: string) => {
-    if (!window.confirm("Are you sure you want to permanently delete this session? All attendance records for this session will be lost.")) {
-      return
-    }
-
-    const { error } = await supabase.from('sessions').delete().eq('id', sessionId)
-    if (error) {
-      alert("Failed to delete session: " + error.message)
-    } else {
-      // Re-fetch matrix to reflect deletion
-      fetchMatrix()
-    }
-  }
-
-  const handleExport = () => {
-    if (!matrix || !selectedSubject) return
-    const subject = subjects.find(s => s.id === selectedSubject)
-    if (!subject) return
-
-    const sessionDates = matrix.sessions.map(s => s.date)
-    const rows = matrix.students.map(student => {
-      const sessions: Record<string, boolean> = {}
-      matrix.sessions.forEach(sess => {
-        sessions[sess.date] = matrix.records[sess.id]?.has(student.usn) || false
-      })
-      const present = Object.values(sessions).filter(Boolean).length
-      const total = matrix.sessions.length
-      return {
-        usn: student.usn,
-        name: student.name,
-        sessions,
-        present,
-        total,
-        percentage: total > 0 ? (present / total) * 100 : 0,
-      }
-    })
-
-    exportAttendanceExcel(rows, sessionDates, subject.name, subject.code, subject.classes?.name || 'Unknown')
-  }
+  const {
+    user,
+    loading,
+    matrixLoading,
+    subjects,
+    selectedSubject,
+    setSelectedSubject,
+    currentSubject,
+    matrix,
+    editMode,
+    setEditMode,
+    showDefaultersOnly,
+    setShowDefaultersOnly,
+    defaultersCount,
+    displayedStudents,
+    toggling,
+    toggleAttendance,
+    deleteSession,
+    exportExcel,
+    printRegister,
+    sessionTotals
+  } = useAttendanceBook()
 
   const getPercentageColor = (pct: number) => {
-    if (pct >= 75) return 'text-emerald-400'
-    if (pct >= 60) return 'text-amber-400'
-    return 'text-red-400'
+    if (pct >= 85) return 'text-emerald-500 dark:text-emerald-400'
+    if (pct >= 75) return 'text-amber-500 dark:text-amber-400'
+    return 'text-red-500 dark:text-red-400'
   }
 
   const getPercentageBg = (pct: number) => {
-    if (pct >= 75) return 'bg-emerald-500/10 border-emerald-500/20'
-    if (pct >= 60) return 'bg-amber-500/10 border-amber-500/20'
+    if (pct >= 85) return 'bg-emerald-500/10 border-emerald-500/20'
+    if (pct >= 75) return 'bg-amber-500/10 border-amber-500/20'
     return 'bg-red-500/10 border-red-500/20'
   }
 
   if (loading) return (
     <div className="flex justify-center py-20">
-      <Loader2 className="w-8 h-8 animate-spin text-indigo-500" />
+      <Loader2 className="w-8 h-8 animate-spin text-primary" />
     </div>
   )
-
-  const subject = subjects.find(s => s.id === selectedSubject)
-
-  // Compute per-session totals for footer
-  const sessionTotals = matrix?.sessions.map(sess => {
-    return matrix.students.filter(st => matrix.records[sess.id]?.has(st.usn)).length
-  }) || []
 
   const totalStudents = matrix?.students.length || 0
 
   return (
     <div className="space-y-6 page-enter">
-      {/* Header */}
-      <div className="bg-card border border-border p-6 rounded-2xl shadow-sm">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {/* Printable Institutional Header (Hidden on screen, visible during window.print()) */}
+      <div className="hidden print:block mb-6 border-b pb-4">
+        <div className="text-center">
+          <h1 className="text-xl font-bold tracking-tight uppercase">Department of Computer Science & Engineering</h1>
+          <h2 className="text-sm font-semibold text-gray-700 mt-1">Official Course Attendance Register</h2>
+        </div>
+        <div className="grid grid-cols-2 text-xs mt-4 gap-2 border p-3 rounded">
+          <div>
+            <p><span className="font-semibold">Course Code:</span> {currentSubject?.code || '—'}</p>
+            <p><span className="font-semibold">Course Title:</span> {currentSubject?.name || '—'}</p>
+            <p><span className="font-semibold">Class / Section:</span> {currentSubject?.classes?.name || '—'}</p>
+          </div>
+          <div className="text-right">
+            <p><span className="font-semibold">Total Sessions:</span> {matrix?.sessions.length || 0}</p>
+            <p><span className="font-semibold">Enrolled Students:</span> {totalStudents}</p>
+            <p><span className="font-semibold">Generated Date:</span> {new Date().toLocaleDateString()}</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Screen Control Header */}
+      <div className="print:hidden bg-card border border-border p-5 rounded-2xl shadow-sm">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold text-foreground tracking-tight flex items-center gap-2">
               <BookOpen className="w-6 h-6 text-primary" />
               Attendance Register
             </h1>
             <p className="text-muted-foreground mt-1 text-sm">
-              {subject ? `${subject.code} · ${subject.name} · ${subject.classes?.name}` : 'Select a subject'}
+              {currentSubject ? `${currentSubject.code} · ${currentSubject.name} · ${currentSubject.classes?.name || 'Class'}` : 'Select a subject'}
               {matrix && matrix.sessions.length > 0 && ` · ${matrix.sessions.length} sessions · ${totalStudents} students`}
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             <div className="relative">
               <select
                 value={selectedSubject}
@@ -254,7 +90,7 @@ export default function AttendanceBook() {
               >
                 {subjects.map(s => (
                   <option key={s.id} value={s.id}>
-                    {s.code} — {s.name} ({s.classes?.name})
+                    {s.code} — {s.name} ({s.classes?.name || 'Class'})
                   </option>
                 ))}
               </select>
@@ -263,24 +99,76 @@ export default function AttendanceBook() {
 
             <button
               onClick={() => setEditMode(!editMode)}
-              className={`flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-lg transition-all duration-300 shrink-0 border ${
+              className={`flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-all duration-200 shrink-0 border ${
                 editMode 
-                  ? 'bg-primary/10 text-primary border-primary/30 shadow-[0_0_15px_rgba(var(--primary),0.15)] hover:bg-primary/20' 
+                  ? 'bg-primary/10 text-primary border-primary/30' 
                   : 'bg-secondary text-secondary-foreground border-border hover:bg-secondary/80'
               }`}
             >
-              {editMode ? <PencilOff className="w-4 h-4" /> : <Pencil className="w-4 h-4" />}
-              {editMode ? 'Exit Edit Mode' : 'Edit Mode'}
+              {editMode ? <PencilOff className="w-3.5 h-3.5" /> : <Pencil className="w-3.5 h-3.5" />}
+              {editMode ? 'Exit Edit' : 'Edit Cells'}
             </button>
+
             <button
-              onClick={handleExport}
+              onClick={exportExcel}
               disabled={!matrix || matrix.sessions.length === 0}
-              className="flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-foreground text-sm font-semibold rounded-lg transition-colors shrink-0"
+              className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold rounded-lg transition-colors shrink-0"
+              title="Download Excel Spreadsheet"
             >
-              <Download className="w-4 h-4" /> Export
+              <Download className="w-3.5 h-3.5" /> Excel
+            </button>
+
+            <button
+              onClick={printRegister}
+              disabled={!matrix || matrix.sessions.length === 0}
+              className="flex items-center gap-1.5 px-3.5 py-2 bg-secondary hover:bg-secondary/80 border border-border text-foreground text-xs font-semibold rounded-lg transition-colors shrink-0"
+              title="Print formal register"
+            >
+              <Printer className="w-3.5 h-3.5" /> Print
             </button>
           </div>
         </div>
+
+        {/* Defaulter Alert & Filter Strip */}
+        {matrix && matrix.sessions.length > 0 && (
+          <div className="mt-4 pt-4 border-t border-border flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-2">
+              {defaultersCount > 0 ? (
+                <div className="flex items-center gap-1.5 text-red-500 dark:text-red-400 font-semibold bg-red-500/10 px-2.5 py-1 rounded-md border border-red-500/20">
+                  <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                  <span>{defaultersCount} student{defaultersCount !== 1 ? 's' : ''} with critical attendance shortage (&lt; 75%)</span>
+                </div>
+              ) : (
+                <span className="text-emerald-500 dark:text-emerald-400 font-semibold bg-emerald-500/10 px-2.5 py-1 rounded-md border border-emerald-500/20">
+                  All students meet the 75% attendance threshold
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setShowDefaultersOnly(false)}
+                className={`px-3 py-1 rounded-md transition-colors font-medium flex items-center gap-1.5 ${
+                  !showDefaultersOnly
+                    ? 'bg-primary text-primary-foreground font-semibold shadow-xs'
+                    : 'text-muted-foreground hover:text-foreground bg-muted/40'
+                }`}
+              >
+                <Users className="w-3.5 h-3.5" /> All Students ({totalStudents})
+              </button>
+              <button
+                onClick={() => setShowDefaultersOnly(true)}
+                className={`px-3 py-1 rounded-md transition-colors font-medium flex items-center gap-1.5 ${
+                  showDefaultersOnly
+                    ? 'bg-red-600 text-white font-semibold shadow-xs'
+                    : 'text-muted-foreground hover:text-foreground bg-muted/40'
+                }`}
+              >
+                <AlertTriangle className="w-3.5 h-3.5" /> Shortage Only ({defaultersCount})
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Attendance Matrix */}
@@ -293,81 +181,102 @@ export default function AttendanceBook() {
           <BookOpen className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
           <p className="text-foreground text-lg font-medium">No sessions recorded yet</p>
           <p className="text-muted-foreground text-sm mt-1">
-            {subject ? `${subject.code} — ${subject.name}` : 'Select a subject to begin'}
+            {currentSubject ? `${currentSubject.code} — ${currentSubject.name}` : 'Select a subject to begin'}
           </p>
         </div>
       ) : (
-        <div className="bg-card border border-border backdrop-blur-2xl rounded-2xl overflow-hidden flex flex-col shadow-sm">
-          {/* Click hint */}
+        <div className="bg-card border border-border rounded-2xl overflow-hidden flex flex-col shadow-sm print:border-none print:shadow-none">
           {user?.role !== 'admin' && editMode && (
-            <div className="px-4 py-2 bg-primary/10 border-b border-primary/20 text-xs text-primary font-medium flex items-center justify-center gap-2">
+            <div className="print:hidden px-4 py-2 bg-primary/10 border-b border-primary/20 text-xs text-primary font-medium flex items-center justify-center gap-2">
               <Pencil className="w-3.5 h-3.5" />
-              Edit Mode Active: Click any cell to toggle attendance. Click the trash icon to delete a session.
+              Edit Mode Active: Click any cell to toggle attendance. Click the trash icon in header to delete a session.
             </div>
           )}
-          <div className="max-h-[70vh] overflow-auto relative">
-            <table className="w-full text-sm border-collapse">
-              <thead className="sticky top-0 z-30">
-                {/* Session number row */}
-                <tr className="border-b border-border">
-                  <th className="text-center text-muted-foreground font-mono text-[10px] px-4 py-1.5 bg-secondary/80 backdrop-blur-xl sticky left-0 z-40 min-w-[50px]"></th>
-                  <th className="text-left text-muted-foreground font-mono text-[10px] px-3 py-1.5 bg-secondary/80 backdrop-blur-xl sticky left-[50px] z-40 min-w-[110px]"></th>
-                  <th className="text-left text-muted-foreground font-mono text-[10px] px-3 py-1.5 bg-secondary/80 backdrop-blur-xl sticky left-[160px] z-40 min-w-[140px]"></th>
+          <div className="max-h-[72vh] print:max-h-none overflow-auto relative">
+            <table className="w-full text-xs border-collapse">
+              <thead className="sticky top-0 z-30 print:static">
+                <tr className="border-b border-border bg-secondary/90 print:bg-gray-100">
+                  <th className="text-center text-muted-foreground font-mono text-[10px] px-3 py-1 sticky left-0 z-40 bg-secondary/90 print:static min-w-[40px]">#</th>
+                  <th className="text-left text-muted-foreground font-mono text-[10px] px-3 py-1 sticky left-[40px] z-40 bg-secondary/90 print:static min-w-[110px]">USN</th>
+                  <th className="text-left text-muted-foreground font-mono text-[10px] px-3 py-1 sticky left-[150px] z-40 bg-secondary/90 print:static min-w-[140px]">Student Name</th>
                   {matrix.sessions.map((sess, i) => (
-                    <th key={sess.id} className="text-center text-muted-foreground font-mono text-[10px] px-1 py-1.5 bg-secondary/80 backdrop-blur-xl" title={sess.fullDate}>
+                    <th key={sess.id} className="text-center text-muted-foreground font-mono text-[10px] px-1 py-1" title={sess.fullDate}>
                       {editMode ? (
-                        <button onClick={() => deleteSession(sess.id)} className="text-destructive hover:text-destructive/80 p-0.5 rounded hover:bg-destructive/10 transition-colors mx-auto block" title="Delete this session">
-                          <Trash2 className="w-3.5 h-3.5" />
+                        <button onClick={() => deleteSession(sess.id)} className="text-destructive hover:text-destructive/80 p-0.5 rounded hover:bg-destructive/10 transition-colors mx-auto block print:hidden" title="Delete this session">
+                          <Trash2 className="w-3 h-3" />
                         </button>
                       ) : (
-                        `S${i + 1}`
+                        <div>
+                          <span>S{i + 1}</span>
+                          {sess.sub_batch_name && (
+                            <span className="block text-[8px] font-sans font-bold text-primary truncate max-w-[40px] mx-auto">
+                              {sess.sub_batch_name}
+                            </span>
+                          )}
+                        </div>
                       )}
                     </th>
                   ))}
-                  <th className="text-center text-muted-foreground font-mono text-[10px] px-2 py-1.5 bg-secondary/80 backdrop-blur-xl" colSpan={3}></th>
+                  <th className="text-center text-muted-foreground font-mono text-[10px] px-2 py-1" colSpan={3}>Summary</th>
                 </tr>
-                {/* Date headers */}
-                <tr className="border-b border-border">
-                  <th className="text-center text-foreground font-semibold text-xs px-4 py-2.5 bg-secondary/80 backdrop-blur-xl sticky left-0 z-40 min-w-[50px]">#</th>
-                  <th className="text-left text-foreground font-semibold text-xs px-3 py-2.5 bg-secondary/80 backdrop-blur-xl sticky left-[50px] z-40 min-w-[110px]">USN</th>
-                  <th className="text-left text-foreground font-semibold text-xs px-3 py-2.5 bg-secondary/80 backdrop-blur-xl sticky left-[160px] z-40 min-w-[140px]">Student Name</th>
+                <tr className="border-b border-border bg-secondary/90 print:bg-gray-100">
+                  <th className="text-center text-foreground font-semibold text-xs px-3 py-2 sticky left-0 z-40 bg-secondary/90 print:static"></th>
+                  <th className="text-left text-foreground font-semibold text-xs px-3 py-2 sticky left-[40px] z-40 bg-secondary/90 print:static"></th>
+                  <th className="text-left text-foreground font-semibold text-xs px-3 py-2 sticky left-[150px] z-40 bg-secondary/90 print:static"></th>
                   {matrix.sessions.map(sess => (
-                    <th key={sess.id} className="text-center text-muted-foreground font-medium px-1 py-2.5 whitespace-nowrap text-[11px] bg-secondary/80 backdrop-blur-xl" title={sess.fullDate}>
+                    <th key={sess.id} className="text-center text-muted-foreground font-medium px-1 py-2 whitespace-nowrap text-[11px]" title={sess.fullDate}>
                       {sess.date}
                     </th>
                   ))}
-                  <th className="text-center text-foreground font-semibold text-xs px-2 py-2.5 whitespace-nowrap bg-secondary/80 backdrop-blur-xl">P</th>
-                  <th className="text-center text-foreground font-semibold text-xs px-2 py-2.5 whitespace-nowrap bg-secondary/80 backdrop-blur-xl">T</th>
-                  <th className="text-center text-foreground font-semibold text-xs px-2 py-2.5 whitespace-nowrap bg-secondary/80 backdrop-blur-xl">%</th>
+                  <th className="text-center text-foreground font-semibold text-xs px-2 py-2 whitespace-nowrap">P</th>
+                  <th className="text-center text-foreground font-semibold text-xs px-2 py-2 whitespace-nowrap">T</th>
+                  <th className="text-center text-foreground font-semibold text-xs px-2 py-2 whitespace-nowrap">%</th>
                 </tr>
               </thead>
               <tbody>
-                {matrix.students.map((student, idx) => {
-                  const presentCount = matrix.sessions.filter(
-                    sess => matrix.records[sess.id]?.has(student.usn)
-                  ).length
-                  const total = matrix.sessions.length
-                  const pct = total > 0 ? (presentCount / total) * 100 : 0
-                  const rowBg = idx % 2 === 0 ? 'bg-transparent' : 'bg-muted/30'
+                {displayedStudents.map((student, idx) => {
+                  const presentCount = student.present
+                  const total = student.total
+                  const pct = student.percentage
+                  const rowBg = idx % 2 === 0 ? 'bg-transparent' : 'bg-muted/20'
 
                   return (
-                    <tr key={student.usn} className={`border-b border-border hover:bg-muted/50 transition-colors`}>
-                      <td className={`px-4 py-2 text-muted-foreground text-xs text-center ${rowBg} sticky left-0 z-20 border-r border-border backdrop-blur-md`}>{idx + 1}</td>
-                      <td className={`px-3 py-2 font-mono text-primary text-xs ${rowBg} sticky left-[50px] z-20 border-r border-border backdrop-blur-md`}>{student.usn}</td>
-                      <td className={`px-3 py-2 text-foreground font-medium text-xs ${rowBg} sticky left-[160px] z-20 border-r border-border backdrop-blur-md truncate max-w-[160px]`} title={student.name}>{student.name}</td>
+                    <tr key={student.usn} className={`border-b border-border hover:bg-muted/40 transition-colors ${student.isDefaulter ? 'bg-red-500/5' : ''}`}>
+                      <td className={`px-3 py-2 text-muted-foreground text-center ${rowBg} sticky left-0 z-20 border-r border-border print:static`}>{idx + 1}</td>
+                      <td className={`px-3 py-2 font-mono font-medium text-foreground ${rowBg} sticky left-[40px] z-20 border-r border-border print:static`}>{student.usn}</td>
+                      <td className={`px-3 py-2 text-foreground font-medium ${rowBg} sticky left-[150px] z-20 border-r border-border print:static truncate max-w-[160px]`} title={student.name}>
+                        <div className="flex items-center gap-1.5">
+                          <span>{student.name}</span>
+                          {student.isDefaulter && (
+                            <span className="print:hidden text-[9px] px-1 py-0.2 rounded font-bold bg-red-500/10 text-red-500 border border-red-500/20">Shortage</span>
+                          )}
+                        </div>
+                      </td>
                       {matrix.sessions.map(sess => {
+                        const isApplicable = !sess.sub_batch_id || sess.sub_batch_id === student.sub_batch_id
+
+                        if (!isApplicable) {
+                          return (
+                            <td key={sess.id} className="text-center px-0 py-0 border-r border-border/40 bg-muted/10">
+                              <span className="text-muted-foreground/30 font-semibold select-none text-[11px]" title={`Exempt (${sess.sub_batch_name || 'Different Batch'})`}>
+                                —
+                              </span>
+                            </td>
+                          )
+                        }
+
                         const present = matrix.records[sess.id]?.has(student.usn)
                         const cellKey = `${sess.id}-${student.usn}`
                         const isToggling = toggling === cellKey
 
                         return (
-                          <td key={sess.id} className="text-center px-0 py-0">
+                          <td key={sess.id} className="text-center px-0 py-0 border-r border-border/40">
                             <button
                               onClick={() => toggleAttendance(sess.id, student.usn)}
                               disabled={!editMode || isToggling}
-                              className={`w-full py-2 px-1 transition-all text-sm font-bold disabled:opacity-80 ${
+                              className={`w-full py-1.5 px-1 transition-all text-xs font-bold disabled:opacity-80 print:cursor-default ${
                                 !editMode 
-                                  ? (present ? 'text-emerald-500/80 cursor-default' : 'text-muted-foreground/50 cursor-default')
+                                  ? (present ? 'text-emerald-500 font-bold' : 'text-muted-foreground/30 font-medium')
                                   : (present
                                       ? 'text-emerald-500 hover:bg-muted/80 hover:text-destructive cursor-pointer'
                                       : 'text-muted-foreground hover:bg-muted/80 hover:text-emerald-500 cursor-pointer'
@@ -380,8 +289,8 @@ export default function AttendanceBook() {
                           </td>
                         )
                       })}
-                      <td className="text-center px-2 py-2 font-bold text-foreground text-xs">{presentCount}</td>
-                      <td className="text-center px-2 py-2 text-muted-foreground text-xs">{total}</td>
+                      <td className="text-center px-2 py-2 font-bold text-foreground">{presentCount}</td>
+                      <td className="text-center px-2 py-2 text-muted-foreground">{total}</td>
                       <td className="text-center px-2 py-2">
                         <span className={`inline-block px-1.5 py-0.5 rounded text-[11px] font-bold border ${getPercentageBg(pct)} ${getPercentageColor(pct)}`}>
                           {Math.round(pct)}%
@@ -391,27 +300,26 @@ export default function AttendanceBook() {
                   )
                 })}
               </tbody>
-              {/* Summary footer */}
-              <tfoot className="sticky bottom-0 z-30">
-                <tr className="border-t border-border bg-card/90 backdrop-blur-xl">
-                  <td className="px-4 py-2.5 text-xs font-bold text-muted-foreground sticky left-0 z-40 bg-card/90 backdrop-blur-xl" colSpan={3}>
-                    Per-session total
+              <tfoot className="sticky bottom-0 z-30 print:static">
+                <tr className="border-t-2 border-border bg-secondary/95 print:bg-gray-100">
+                  <td className="px-3 py-2 text-xs font-bold text-foreground sticky left-0 z-40 bg-secondary/95 print:static" colSpan={3}>
+                    Per-Session Total Present
                   </td>
                   {sessionTotals.map((count, i) => (
-                    <td key={i} className="text-center px-1 py-2.5 text-[11px] font-bold text-foreground bg-card/90 backdrop-blur-xl">
+                    <td key={i} className="text-center px-1 py-2 text-[11px] font-bold text-foreground">
                       {count}
                     </td>
                   ))}
-                  <td className="text-center px-2 py-2.5 text-xs font-bold text-primary bg-card/90 backdrop-blur-xl">
-                    {matrix.students.reduce((sum, st) => sum + matrix.sessions.filter(s => matrix.records[s.id]?.has(st.usn)).length, 0)}
+                  <td className="text-center px-2 py-2 text-xs font-bold text-primary">
+                    {displayedStudents.reduce((sum, st) => sum + st.present, 0)}
                   </td>
-                  <td className="text-center px-2 py-2.5 text-xs text-muted-foreground bg-card/90 backdrop-blur-xl">
-                    {totalStudents * matrix.sessions.length}
+                  <td className="text-center px-2 py-2 text-xs text-muted-foreground">
+                    {displayedStudents.length * matrix.sessions.length}
                   </td>
-                  <td className="text-center px-2 py-2.5 bg-card/90 backdrop-blur-xl">
+                  <td className="text-center px-2 py-2">
                     {(() => {
-                      const totalP = matrix.students.reduce((sum, st) => sum + matrix.sessions.filter(s => matrix.records[s.id]?.has(st.usn)).length, 0)
-                      const totalAll = totalStudents * matrix.sessions.length
+                      const totalP = displayedStudents.reduce((sum, st) => sum + st.present, 0)
+                      const totalAll = displayedStudents.length * matrix.sessions.length
                       const avgPct = totalAll > 0 ? (totalP / totalAll) * 100 : 0
                       return (
                         <span className={`inline-block px-1.5 py-0.5 rounded text-[11px] font-bold border ${getPercentageBg(avgPct)} ${getPercentageColor(avgPct)}`}>
@@ -426,6 +334,25 @@ export default function AttendanceBook() {
           </div>
         </div>
       )}
+
+      {/* Printable Institutional Signature Block */}
+      <div className="hidden print:grid grid-cols-3 text-xs pt-12 mt-8 border-t border-gray-400">
+        <div className="text-center">
+          <div className="h-10"></div>
+          <p className="font-semibold border-t border-gray-400 pt-1">Course Instructor Signature</p>
+          <p className="text-gray-500 text-[10px]">Date: ________________</p>
+        </div>
+        <div className="text-center">
+          <div className="h-10"></div>
+          <p className="font-semibold border-t border-gray-400 pt-1">Head of Department (HOD)</p>
+          <p className="text-gray-500 text-[10px]">Department Seal &amp; Date</p>
+        </div>
+        <div className="text-center">
+          <div className="h-10"></div>
+          <p className="font-semibold border-t border-gray-400 pt-1">Principal / Dean Academics</p>
+          <p className="text-gray-500 text-[10px]">Institutional Approval</p>
+        </div>
+      </div>
     </div>
   )
 }

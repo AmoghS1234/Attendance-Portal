@@ -1,4 +1,4 @@
-from flask import Blueprint, jsonify
+from flask import Blueprint, jsonify, session, request
 from app.services.attendance import get_active_session, get_session_attendance
 
 api_bp = Blueprint('api', __name__, url_prefix='/api')
@@ -6,7 +6,12 @@ api_bp = Blueprint('api', __name__, url_prefix='/api')
 
 @api_bp.route('/attendance/live')
 def live_attendance():
-    """Live attendance data for the admin dashboard polling."""
+    """Live attendance data for the admin dashboard polling.
+    Protected against unauthenticated hotspot clients to prevent USN/MAC scraping.
+    """
+    if not session.get('admin_logged_in') and request.remote_addr not in ('127.0.0.1', 'localhost'):
+        return jsonify({'error': 'Unauthorized'}), 403
+
     sess = get_active_session()
     if not sess:
         return jsonify({'active': False, 'attendance': [], 'count': 0})

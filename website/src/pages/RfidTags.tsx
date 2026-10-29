@@ -1,73 +1,55 @@
-import { useEffect, useState } from 'react'
 import { Plus, Trash2, Search, Tag, ChevronDown, Loader2 } from 'lucide-react'
-import { supabase } from '../lib/supabase'
-import { useAuth } from '../contexts/AuthContext'
 import DataTable from '../components/DataTable'
 import type { Column } from '../components/DataTable'
 import Modal from '../components/Modal'
+import { useRfidTags } from '../hooks/useRfidTags'
+import type { RfidItem } from '../services/rfid'
 
 export default function RfidTags() {
-  const { user } = useAuth()
-  const [loading, setLoading] = useState(true)
-  const [tags, setTags] = useState<any[]>([])
-  const [subjects, setSubjects] = useState<any[]>([])
-  const [searchQuery, setSearchQuery] = useState('')
-  
-  const [showModal, setShowModal] = useState(false)
-  const [modalLoading, setModalLoading] = useState(false)
-  const [modalError, setModalError] = useState<string | null>(null)
-  const [newTag, setNewTag] = useState({ tag_id: '', subject_id: '', label: '' })
+  const {
+    user,
+    loading,
+    tags,
+    subjects,
+    subBatches,
+    searchQuery,
+    setSearchQuery,
+    showModal,
+    setShowModal,
+    modalLoading,
+    modalError,
+    setModalError,
+    newTag,
+    setNewTag,
+    createTag,
+    deleteTag
+  } = useRfidTags()
 
-  useEffect(() => {
-    fetchData()
-  }, [])
-
-  const fetchData = async () => {
-    const [tagRes, subRes] = await Promise.all([
-      supabase.from('rfid_tags').select('*, subjects(name, users(name), classes(name))').order('created_at', { ascending: false }),
-      supabase.from('subjects').select('id, name, users(name), classes(name)')
-    ])
-    if (tagRes.data) setTags(tagRes.data)
-    if (subRes.data) setSubjects(subRes.data)
-    setLoading(false)
+  const formatSubjectClass = (sub?: { classes?: { name: string } | null; subject_classes?: { classes?: { name: string } | null }[] } | null) => {
+    if (!sub) return '—'
+    const primary = sub.classes?.name || ''
+    const extras = sub.subject_classes?.map(sc => sc.classes?.name).filter(Boolean) || []
+    if (extras.length > 0) {
+      return primary ? `${primary} + ${extras.join(' + ')}` : extras.join(' + ')
+    }
+    return primary || '—'
   }
 
-  const createTag = async () => {
-    setModalLoading(true)
-    setModalError(null)
-
-    const { error } = await supabase.from('rfid_tags').upsert({
-      tag_id: newTag.tag_id.trim(),
-      subject_id: newTag.subject_id,
-      label: newTag.label,
-    })
-
-    if (error) { setModalError(error.message); setModalLoading(false); return }
-    setShowModal(false)
-    setNewTag({ tag_id: '', subject_id: '', label: '' })
-    setModalLoading(false)
-    fetchData()
-  }
-
-  const deleteTag = async (tag_id: string) => {
-    if (!confirm(`Remove RFID tag ${tag_id}?`)) return
-    const { data, error } = await supabase.from('rfid_tags').delete().eq('tag_id', tag_id).select()
-    if (error) alert(error.message)
-    else if (!data || data.length === 0) alert('Deletion failed. You may not have permission to delete this tag.')
-    else fetchData()
-  }
-
-  const filteredTags = tags.filter(t => 
-    t.tag_id.toLowerCase().includes(searchQuery.toLowerCase()) || 
-    t.label.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    t.subjects?.name?.toLowerCase().includes(searchQuery.toLowerCase())
-  )
-
-  const columns: Column<any>[] = [
+  const columns: Column<RfidItem>[] = [
     { header: 'Tag UID', accessor: (t) => <span className="font-mono text-emerald-400 font-medium">{t.tag_id}</span> },
     { header: 'Label', accessor: (t) => <span className="text-foreground">{t.label}</span> },
     { header: 'Subject', accessor: (t) => t.subjects?.name || '—' },
-    { header: 'Class', accessor: (t) => t.subjects?.classes?.name || '—' },
+    { header: 'Class', accessor: (t) => formatSubjectClass(t.subjects) },
+    { 
+      header: 'Batch', 
+      accessor: (t) => t.sub_batches?.name ? (
+        <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-primary/10 text-primary border border-primary/20">
+          {t.sub_batches.name}
+        </span>
+      ) : (
+        <span className="text-muted-foreground text-xs">All Batches</span>
+      ) 
+    },
     { header: 'Teacher', accessor: (t) => t.subjects?.users?.name || '—' },
     { 
       header: '', 
@@ -114,7 +96,7 @@ export default function RfidTags() {
       </div>
 
       <div className="bg-card border border-border backdrop-blur-md rounded-2xl overflow-hidden">
-        <DataTable data={filteredTags} columns={columns} keyExtractor={(t) => t.tag_id} emptyMessage="No RFID tags mapped" />
+        <DataTable data={tags} columns={columns} keyExtractor={(t) => t.tag_id} emptyMessage="No RFID tags mapped" />
       </div>
 
       <Modal
@@ -131,12 +113,44 @@ export default function RfidTags() {
           <div>
             <label className="block text-sm font-medium text-muted-foreground mb-1">Subject</label>
             <div className="relative">
-              <select className="w-full px-3 py-2.5 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary appearance-none pr-8" value={newTag.subject_id} onChange={(e) => setNewTag({ ...newTag, subject_id: e.target.value })}>
+              <select 
+                className="w-full px-3 py-2.5 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary appearance-none pr-8" 
+                value={newTag.subject_id} 
+                onChange={(e) => setNewTag({ ...newTag, subject_id: e.target.value, sub_batch_id: '' })}
+              >
                 <option value="">— Select Subject —</option>
-                {subjects.map((s) => <option key={s.id} value={s.id}>{s.name} ({s.classes?.name} - {s.users?.name})</option>)}
+                {subjects.map((s) => <option key={s.id} value={s.id}>{s.name} ({formatSubjectClass(s)} - {s.users?.name})</option>)}
               </select>
               <ChevronDown className="w-4 h-4 text-muted-foreground absolute right-3 top-3 pointer-events-none" />
             </div>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-muted-foreground mb-1">Target Lab Batch (Optional)</label>
+            <div className="relative">
+              <select 
+                className="w-full px-3 py-2.5 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary appearance-none pr-8 disabled:opacity-50" 
+                value={newTag.sub_batch_id} 
+                disabled={!newTag.subject_id}
+                onChange={(e) => setNewTag({ ...newTag, sub_batch_id: e.target.value })}
+              >
+                <option value="">— Entire Class (All Batches) —</option>
+                {(() => {
+                  const selSub = subjects.find(s => s.id === newTag.subject_id)
+                  const allowedClassIds = new Set<string>()
+                  if (selSub?.class_id) allowedClassIds.add(selSub.class_id)
+                  selSub?.subject_classes?.forEach(sc => { if (sc.class_id) allowedClassIds.add(sc.class_id) })
+                  return subBatches
+                    .filter(b => allowedClassIds.has(b.class_id))
+                    .map((b) => <option key={b.id} value={b.id}>{b.name}</option>)
+                })()}
+              </select>
+              <ChevronDown className="w-4 h-4 text-muted-foreground absolute right-3 top-3 pointer-events-none" />
+            </div>
+            <p className="text-[11px] text-muted-foreground mt-1">
+              {!newTag.subject_id 
+                ? 'Select a subject first to view its available lab batches.' 
+                : 'If selected, this card will launch an attendance session specifically for this lab batch.'}
+            </p>
           </div>
           <div>
             <label className="block text-sm font-medium text-muted-foreground mb-1">Display Label</label>

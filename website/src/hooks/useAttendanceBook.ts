@@ -1,0 +1,278 @@
+import { useEffect, useState, useCallback, useMemo } from 'react'
+import { attendanceService } from '../services/attendance'
+import type { SubjectOption, AttendanceMatrix } from '../services/attendance'
+import { exportAttendanceExcel } from '../lib/excel'
+import { useAuth } from '../contexts/AuthContext'
+import { useToast } from '../contexts/ToastContext'
+import { useConfirm } from '../contexts/ConfirmContext'
+
+export function useAttendanceBook() {
+  const { user } = useAuth()
+  const toast = useToast()
+  const confirm = useConfirm()
+
+  const [subjects, setSubjects] = useState<SubjectOption[]>([])
+  const [selectedSubject, setSelectedSubject] = useState<string>('')
+  const [matrix, setMatrix] = useState<AttendanceMatrix | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [matrixLoading, setMatrixLoading] = useState(false)
+  const [editMode, setEditMode] = useState(false)
+  const [showDefaultersOnly, setShowDefaultersOnly] = useState(false)
+  const [toggling, setToggling] = useState<string | null>(null) // "sessionId-usn"
+
+  const loadSubjects = useCallback(async () => {
+    try {
+      const { data } = await attendanceService.getSubjects()
+      if (data && data.length > 0) {
+        setSubjects(data as unknown as SubjectOption[])
+        setSelectedSubject((prev) => prev || data[0].id)
+      }
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    loadSubjects()
+  }, [loadSubjects])
+
+  useEffect(() => {
+    if (!selectedSubject) return
+    const currentSub = subjects.find((s) => s.id === selectedSubject)
+    if (!currentSub) return
+
+    let isMounted = true
+    Promise.resolve().then(async () => {
+      if (!isMounted) return
+      setMatrixLoading(true)
+      try {
+        const res = await attendanceService.getMatrix(currentSub)
+        if (isMounted) setMatrix(res)
+      } finally {
+        if (isMounted) setMatrixLoading(false)
+      }
+    })
+
+    return () => {
+      isMounted = false
+    }
+  }, [selectedSubject, subjects])
+
+  const toggleAttendance = useCallback(async (sessionId: string, usn: string) => {
+    if (!matrix) return
+    const key = `${sessionId}-${usn}`
+    setToggling(key)
+
+    const isPresent = matrix.records[sessionId]?.has(usn)
+
+    try {
+      if (isPresent) {
+        const { data, error } = await attendanceService.removeAttendance(sessionId, usn)
+        if (error) {
+          toast.error(error.message)
+        } else if (!data || data.length === 0) {
+          toast.error("Action blocked: Could not update the database (check RLS policies).")
+        } else {
+          setMatrix((prev) => {
+            if (!prev) return prev
+            const newRecords = { ...prev.records }
+            const newSet = new Set(newRecords[sessionId])
+            newSet.delete(usn)
+            newRecords[sessionId] = newSet
+            return { ...prev, records: newRecords }
+          })
+          toast.info(`Marked ${usn} absent`)
+        }
+      } else {
+        const { data, error } = await attendanceService.addAttendance(sessionId, usn)
+        if (error) {
+          toast.error(error.message)
+        } else if (!data || data.length === 0) {
+          toast.error("Action blocked: Could not update the database (check RLS policies).")
+        } else {
+          setMatrix((prev) => {
+            if (!prev) return prev
+            const newRecords = { ...prev.records }
+            if (!newRecords[sessionId]) newRecords[sessionId] = new Set()
+            const newSet = new Set(newRecords[sessionId])
+            newSet.add(usn)
+            newRecords[sessionId] = newSet
+            return { ...prev, records: newRecords }
+          })
+          toast.success(`Marked ${usn} present`)
+        }
+      }
+    } finally {
+      setToggling(null)
+    }
+  }, [matrix, toast])
+
+  const refreshMatrix = useCallback(async () => {
+    if (!selectedSubject) return
+    const currentSub = subjects.find((s) => s.id === selectedSubject)
+    if (!currentSub) return
+
+    setMatrixLoading(true)
+    try {
+      const res = await attendanceService.getMatrix(currentSub)
+      setMatrix(res)
+    } finally {
+      setMatrixLoading(false)
+    }
+  }, [selectedSubject, subjects])
+
+  const deleteSession = useCallback(async (sessionId: string) => {
+    const confirmed = await confirm({
+      title: 'Delete Attendance Session',
+      message: 'Are you sure you want to permanently delete this session? All student attendance records for this session will be permanently removed.',
+      confirmText: 'Delete Session',
+      danger: true,
+    })
+
+    if (!confirmed) return
+
+    const { error } = await attendanceService.deleteSession(sessionId)
+    if (error) {
+      toast.error('Failed to delete session: ' + error.message)
+    } else {
+      toast.success('Session deleted successfully')
+      refreshMatrix()
+    }
+  }, [confirm, refreshMatrix, toast])
+
+  const exportExcel = useCallback(() => {
+    if (!matrix || !selectedSubject) return
+    const subject = subjects.find((s) => s.id === selectedSubject)
+    if (!subject) return
+
+    // Disambiguate duplicate dates if multiple sessions happened on the same date
+    const dateCounts: Record<string, number> = {}
+    matrix.sessions.forEach((s) => {
+      dateCounts[s.date] = (dateCounts[s.date] || 0) + 1
+    })
+
+    const dateSeen: Record<string, number> = {}
+    const sessionCols = matrix.sessions.map((sess) => {
+      let label = sess.date
+      if (dateCounts[sess.date] > 1) {
+        dateSeen[sess.date] = (dateSeen[sess.date] || 0) + 1
+        label = `${sess.date} (S${dateSeen[sess.date]})`
+      }
+      return { id: sess.id, label }
+    })
+
+    const rows = matrix.students.map((student) => {
+      const applicableSessions = matrix.sessions.filter(
+        (s) => !s.sub_batch_id || s.sub_batch_id === student.sub_batch_id
+      )
+      const sessions: Record<string, boolean | null> = {}
+      matrix.sessions.forEach((sess) => {
+        const isApplicable = !sess.sub_batch_id || sess.sub_batch_id === student.sub_batch_id
+        if (!isApplicable) {
+          sessions[sess.id] = null
+        } else {
+          sessions[sess.id] = matrix.records[sess.id]?.has(student.usn) || false
+        }
+      })
+      const present = applicableSessions.filter((s) => matrix.records[s.id]?.has(student.usn)).length
+      const total = applicableSessions.length
+      return {
+        usn: student.usn,
+        name: student.name,
+        sessions,
+        present,
+        total,
+        percentage: total > 0 ? (present / total) * 100 : 0,
+      }
+    })
+
+    // Resolve class label including any multi-classes
+    let classLabel = subject.classes?.name || 'Class'
+    if (subject.subject_classes && subject.subject_classes.length > 0) {
+      const extraNames = subject.subject_classes.map(sc => sc.classes?.name).filter(Boolean)
+      if (extraNames.length > 0) {
+        classLabel = `${classLabel} + ${extraNames.join(' + ')}`
+      }
+    }
+
+    exportAttendanceExcel(
+      rows,
+      sessionCols,
+      subject.name,
+      subject.code,
+      classLabel
+    )
+    toast.success('Attendance Excel report downloaded')
+  }, [matrix, selectedSubject, subjects, toast])
+
+  const printRegister = useCallback(() => {
+    window.print()
+  }, [])
+
+  const currentSubject = useMemo(
+    () => subjects.find((s) => s.id === selectedSubject),
+    [subjects, selectedSubject]
+  )
+
+  const sessionTotals = useMemo(() => {
+    if (!matrix) return []
+    return matrix.sessions.map((sess) => {
+      return matrix.students.filter((st) => matrix.records[sess.id]?.has(st.usn)).length
+    })
+  }, [matrix])
+
+  // Compute student percentages and defaulters (< 75%)
+  // ACCURATE ACADEMIC CALCULATION: Only counts sessions the student was actually assigned to!
+  const studentStats = useMemo(() => {
+    if (!matrix) return []
+    return matrix.students.map((st) => {
+      const applicableSessions = matrix.sessions.filter(
+        (s) => !s.sub_batch_id || s.sub_batch_id === st.sub_batch_id
+      )
+      const present = applicableSessions.filter((s) => matrix.records[s.id]?.has(st.usn)).length
+      const total = applicableSessions.length
+      const percentage = total > 0 ? (present / total) * 100 : 0
+      const isDefaulter = total > 0 && percentage < 75
+      return {
+        ...st,
+        present,
+        total,
+        percentage,
+        isDefaulter,
+      }
+    })
+  }, [matrix])
+
+  const defaultersCount = useMemo(() => {
+    return studentStats.filter((s) => s.isDefaulter).length
+  }, [studentStats])
+
+  const displayedStudents = useMemo(() => {
+    if (!showDefaultersOnly) return studentStats
+    return studentStats.filter((s) => s.isDefaulter)
+  }, [studentStats, showDefaultersOnly])
+
+  return {
+    user,
+    loading,
+    matrixLoading,
+    subjects,
+    selectedSubject,
+    setSelectedSubject,
+    currentSubject,
+    matrix,
+    editMode,
+    setEditMode,
+    showDefaultersOnly,
+    setShowDefaultersOnly,
+    defaultersCount,
+    displayedStudents,
+    toggling,
+    toggleAttendance,
+    deleteSession,
+    exportExcel,
+    printRegister,
+    sessionTotals,
+    refreshMatrix,
+  }
+}

@@ -22,6 +22,12 @@ def init_db():
             name TEXT NOT NULL
         );
 
+        CREATE TABLE IF NOT EXISTS sub_batches (
+            id TEXT PRIMARY KEY,
+            class_id TEXT NOT NULL REFERENCES classes(id),
+            name TEXT NOT NULL
+        );
+
         CREATE TABLE IF NOT EXISTS subjects (
             id TEXT PRIMARY KEY,
             name TEXT NOT NULL,
@@ -30,15 +36,22 @@ def init_db():
             teacher_id TEXT NOT NULL
         );
 
+        CREATE TABLE IF NOT EXISTS subject_classes (
+            subject_id TEXT REFERENCES subjects(id) NOT NULL,
+            class_id TEXT REFERENCES classes(id) NOT NULL,
+            PRIMARY KEY (subject_id, class_id)
+        );
+
         CREATE TABLE IF NOT EXISTS students (
             usn TEXT PRIMARY KEY,
             name TEXT NOT NULL,
-            class_id TEXT REFERENCES classes(id)
+            class_id TEXT REFERENCES classes(id),
+            sub_batch_id TEXT REFERENCES sub_batches(id)
         );
 
         CREATE TABLE IF NOT EXISTS device_registry (
             usn TEXT PRIMARY KEY REFERENCES students(usn),
-            mac_address TEXT NOT NULL,
+            mac_address TEXT NOT NULL COLLATE NOCASE UNIQUE,
             registered_at DATETIME DEFAULT CURRENT_TIMESTAMP,
             synced BOOLEAN DEFAULT 0
         );
@@ -46,12 +59,14 @@ def init_db():
         CREATE TABLE IF NOT EXISTS rfid_tags (
             tag_id TEXT PRIMARY KEY,
             subject_id TEXT REFERENCES subjects(id) NOT NULL,
+            sub_batch_id TEXT REFERENCES sub_batches(id),
             label TEXT NOT NULL
         );
 
         CREATE TABLE IF NOT EXISTS sessions (
             id TEXT PRIMARY KEY,
             subject_id TEXT REFERENCES subjects(id),
+            sub_batch_id TEXT REFERENCES sub_batches(id),
             started_at DATETIME DEFAULT CURRENT_TIMESTAMP,
             ended_at DATETIME,
             is_active BOOLEAN DEFAULT 1,
@@ -69,4 +84,20 @@ def init_db():
             UNIQUE(session_id, usn)
         );
     ''')
+
+    # Safe migrations for existing SQLite databases
+    def ensure_column(table, column, col_type):
+        try:
+            cursor = conn.execute(f"PRAGMA table_info({table})")
+            columns = [row[1] for row in cursor.fetchall()]
+            if column not in columns:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {col_type}")
+        except Exception:
+            pass
+
+    ensure_column("students", "sub_batch_id", "TEXT REFERENCES sub_batches(id)")
+    ensure_column("rfid_tags", "sub_batch_id", "TEXT REFERENCES sub_batches(id)")
+    ensure_column("sessions", "sub_batch_id", "TEXT REFERENCES sub_batches(id)")
+
+    conn.commit()
     conn.close()

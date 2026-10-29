@@ -5,13 +5,13 @@ from app.database import get_db
 from app.config import Config
 
 
-def create_session(subject_id):
+def create_session(subject_id, sub_batch_id=None):
     """Create a new attendance session. Returns the session UUID."""
     session_id = str(uuid.uuid4())
     db = get_db()
     db.execute(
-        "INSERT INTO sessions (id, subject_id) VALUES (?, ?)",
-        (session_id, subject_id)
+        "INSERT INTO sessions (id, subject_id, sub_batch_id) VALUES (?, ?, ?)",
+        (session_id, subject_id, sub_batch_id)
     )
     db.commit()
     db.close()
@@ -83,50 +83,72 @@ def mark_attendance(session_id, usn, mac_address, ip_address):
     
     try:
         # 1. Check if USN exists in students table
-        student = db.execute("SELECT usn, class_id FROM students WHERE usn = ?", (usn,)).fetchone()
+        student = db.execute("SELECT usn, class_id, sub_batch_id FROM students WHERE usn = ?", (usn,)).fetchone()
         if not student:
             return False, "Unknown USN. You are not registered in this class."
 
-        # 2. Check if this USN belongs to the class for this session
-        # First, find the class_id of the session's subject
+        # 2. Check if this USN belongs to the class or any linked class in subject_classes
         session = db.execute(
-            """SELECT sub.class_id FROM sessions s
+            """SELECT s.sub_batch_id, sub.class_id, sub.id as subject_id, sb.name as sub_batch_name 
+               FROM sessions s
                JOIN subjects sub ON s.subject_id = sub.id
+               LEFT JOIN sub_batches sb ON s.sub_batch_id = sb.id
                WHERE s.id = ?""", (session_id,)
         ).fetchone()
         
-        if session and student['class_id'] != session['class_id']:
-            return False, "You are not enrolled in this class."
+        if session:
+            is_class_enrolled = (student['class_id'] == session['class_id'])
+            if not is_class_enrolled:
+                linked = db.execute(
+                    "SELECT 1 FROM subject_classes WHERE subject_id = ? AND class_id = ?",
+                    (session['subject_id'], student['class_id'])
+                ).fetchone()
+                if linked:
+                    is_class_enrolled = True
+
+            if not is_class_enrolled:
+                return False, "You are not enrolled in this class."
+
+            if session['sub_batch_id'] and student['sub_batch_id'] != session['sub_batch_id']:
+                batch_name = session['sub_batch_name'] or "this lab batch"
+                return False, f"You are not assigned to {batch_name}."
 
         # 3-5. MAC address checks (only when enabled)
-        if Config.ENFORCE_MAC_CHECK and mac_address:
+        if Config.ENFORCE_MAC_CHECK:
+            if not mac_address:
+                return False, "Could not verify device MAC address. Please reconnect to the Wi-Fi."
+
+            mac_clean = mac_address.upper().strip()
+
             # 3. Check if USN has a registered device
             registered = db.execute("SELECT mac_address FROM device_registry WHERE usn = ?", (usn,)).fetchone()
             
             if not registered:
                 # Check if this MAC is already registered to SOMEONE ELSE
-                mac_owner = db.execute("SELECT usn FROM device_registry WHERE mac_address = ?", (mac_address.upper(),)).fetchone()
+                mac_owner = db.execute("SELECT usn FROM device_registry WHERE mac_address = ?", (mac_clean,)).fetchone()
                 if mac_owner:
                     return False, f"Anti-Proxy: This device is already registered to another student ({mac_owner['usn']})."
 
                 # Auto-register this device for the USN
                 db.execute(
                     "INSERT INTO device_registry (usn, mac_address, synced) VALUES (?, ?, 0)",
-                    (usn, mac_address.upper())
+                    (usn, mac_clean)
                 )
                 db.commit()
             else:
                 # 4. Check if the connecting MAC matches the registered MAC
-                if registered['mac_address'].upper() != mac_address.upper():
+                if registered['mac_address'].upper() != mac_clean:
                     return False, "Anti-Proxy: This device does not match the one registered to your USN."
 
             # 5. Per-session MAC check — prevent 1 device submitting for 2 USNs
             session_mac = db.execute(
-                "SELECT usn FROM attendance WHERE session_id = ? AND mac_address = ?",
-                (session_id, mac_address)
+                "SELECT usn FROM attendance WHERE session_id = ? AND UPPER(mac_address) = ?",
+                (session_id, mac_clean)
             ).fetchone()
             if session_mac and session_mac['usn'] != usn:
                 return False, "Anti-Proxy: This device already submitted attendance for a different USN."
+
+            mac_address = mac_clean
 
         # 6. All checks passed — record attendance
         attendance_id = str(uuid.uuid4())

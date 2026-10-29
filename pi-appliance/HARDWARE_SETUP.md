@@ -49,39 +49,51 @@ Each button has two legs. It doesn't matter which leg goes where.
 
 ## PART 2: Initializing the Raspberry Pi
 
-Once your circuit is built and you have booted up the Raspberry Pi, follow these exact steps to make the system run automatically.
+Once your circuit is built and you have booted up the Raspberry Pi, initializing the system takes just one automated step.
 
-### Step 1: Enable Hardware Interfaces
-The Raspberry Pi needs to be told to allow the screen and RFID reader to talk to it.
-1. Open a terminal on the Pi and run: `sudo raspi-config`
-2. Go to **Interface Options**.
-3. Select **I2C** and enable it.
-4. Select **SPI** and enable it.
-5. Exit and reboot if it asks you to.
+### Step 1: Clone or Copy the Repository
+Copy the `pi-appliance` folder onto your Raspberry Pi (any folder, e.g. `/home/pi/pi-appliance` or `/opt/attendance-appliance`).
 
-### Step 2: Put the Files in the Right Place
-1. Copy this entire `pi-appliance` folder onto your Raspberry Pi.
-2. Move it to the `/opt/` directory and rename it so the exact path is `/opt/attendance-appliance`.
-   *(Command: `sudo mv pi-appliance /opt/attendance-appliance`)*
-
-### Step 3: Run the Setup Scripts
-Now, you will install the required software and tell the Pi to run this program every time it turns on.
-
-Open a terminal and run these commands one by one:
+### Step 2: Run the Unified Initializer
+Open a terminal, enter the folder, and run:
 
 ```bash
-# 1. Go into the folder
-cd /opt/attendance-appliance
+cd pi-appliance
 
-# 2. Run the setup script. This installs Python libraries, sets up the virtual environment, and installs WiFi tools.
-# (This will take a few minutes. Make sure the Pi is connected to the internet!)
-sudo ./scripts/setup.sh
-
-# 3. Install the background service. This makes the code start automatically on boot.
-sudo ./scripts/install_service.sh
+# Run the unified setup script as root:
+sudo ./setup.sh
 ```
 
-### Step 4: You're Done!
-The Raspberry Pi is now fully configured. 
-- You can manually start the system right now by typing: `sudo systemctl start attendance-appliance.service`
-- Or, you can just unplug the Pi and plug it back in. It will boot up, turn on the OLED screen, and wait for a teacher to scan their RFID tag!
+**What this automated script does for you:**
+1. Automatically detects and enables Raspberry Pi hardware interfaces (`I2C` and `SPI`).
+2. Installs all required packages (`hostapd`, `dnsmasq`, `nftables`, `i2c-tools`, `python3-venv`).
+3. Disables conflicting standalone background services.
+4. Creates a dedicated Python virtual environment (`venv`) and installs all dependencies.
+5. Dynamically detects the installation path and installs `/etc/systemd/system/attendance.service`.
+6. Enables the background service to start automatically on every boot.
+
+### Step 3: Configure Credentials
+Make sure your `.env` file in `pi-appliance/` contains your Supabase credentials:
+```bash
+cp .env.example .env
+nano .env
+```
+Fill in `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`.
+
+### Step 4: Verification & Commands
+- **Start service now:**
+  ```bash
+  sudo systemctl start attendance.service
+  ```
+- **Check service status:**
+  ```bash
+  sudo systemctl status attendance.service
+  ```
+- **View live real-time logs:**
+  ```bash
+  sudo journalctl -u attendance.service -f
+  ```
+- **Or run interactively in terminal:**
+  ```bash
+  sudo ./scripts/start.sh
+  ```

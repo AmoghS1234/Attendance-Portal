@@ -1,82 +1,19 @@
-import { useEffect, useState } from 'react'
 import { Calendar, CheckCircle, XCircle, BookOpen, Clock, Loader2 } from 'lucide-react'
-import { supabase } from '../lib/supabase'
-import { useAuth } from '../contexts/AuthContext'
 import Modal from '../components/Modal'
-
-interface SubjectStats {
-  subject_id: string
-  subject_name: string
-  subject_code: string
-  total_sessions: number
-  sessions_present: number
-  percentage: number
-}
-
-interface RecentActivity {
-  session_id: string
-  subject_name: string
-  subject_code: string
-  session_date: string
-  was_present: boolean
-}
-
-interface SubjectDetail {
-  session_id: string
-  session_date: string
-  was_present: boolean
-}
+import { useStudentDashboard } from '../hooks/useStudentDashboard'
 
 export default function StudentDashboard() {
-  const { user } = useAuth()
-  const [stats, setStats] = useState<SubjectStats[]>([])
-  const [activity, setActivity] = useState<RecentActivity[]>([])
-  const [loading, setLoading] = useState(true)
-
-  const [selectedSubject, setSelectedSubject] = useState<SubjectStats | null>(null)
-  const [subjectDetails, setSubjectDetails] = useState<SubjectDetail[]>([])
-  const [detailsLoading, setDetailsLoading] = useState(false)
-
-  useEffect(() => {
-    if (user?.id) fetchData()
-  }, [user])
-
-  const fetchData = async () => {
-    if (!user) return
-
-    // Note: These use our custom SECURITY DEFINER functions, so they work securely
-    const [statsRes, activityRes] = await Promise.all([
-      supabase.rpc('get_student_attendance', { student_usn: user.id }),
-      supabase.rpc('get_student_recent_activity', { student_usn: user.id, max_results: 10 })
-    ])
-
-    if (statsRes.data) {
-      const processedStats = statsRes.data.map((s: any) => ({
-        ...s,
-        percentage: s.total_sessions > 0 ? (s.sessions_present / s.total_sessions) * 100 : 0
-      }))
-      setStats(processedStats)
-    }
-
-    if (activityRes.data) {
-      setActivity(activityRes.data)
-    }
-
-    setLoading(false)
-  }
-
-  const handleSubjectClick = async (subject: SubjectStats) => {
-    setSelectedSubject(subject)
-    setDetailsLoading(true)
-    
-    const { data } = await supabase.rpc('get_student_subject_details', {
-      student_usn: user!.id,
-      subject_uuid: subject.subject_id
-    })
-    
-    if (data) setSubjectDetails(data)
-    setDetailsLoading(false)
-  }
+  const {
+    user,
+    stats,
+    activity,
+    loading,
+    selectedSubject,
+    setSelectedSubject,
+    subjectDetails,
+    detailsLoading,
+    handleSubjectClick,
+  } = useStudentDashboard()
 
   const getPercentageColor = (pct: number, total: number) => {
     if (total === 0) return 'text-muted-foreground'

@@ -8,3 +8,7 @@ venv/
 *.db
 db-migrations/migration_*.sql
 db-migrations/
+IMPROVEMENTS_AND_ROADMAP.md
+.secret_key
+
+

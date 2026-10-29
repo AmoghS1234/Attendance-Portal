@@ -1,20 +1,17 @@
-import { Outlet, useNavigate } from 'react-router-dom'
+import { Outlet, Navigate } from 'react-router-dom'
 import { Activity, LogOut } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { ThemeToggle } from './ThemeToggle'
 
 export default function StudentLayout() {
   const { user, logout } = useAuth()
-  const navigate = useNavigate()
 
   const handleLogout = async () => {
     await logout()
-    navigate('/login')
   }
 
   if (!user || user.role !== 'student') {
-    navigate('/login')
-    return null
+    return <Navigate to="/login" replace />
   }
 
   return (

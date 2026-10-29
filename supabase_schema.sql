@@ -8,6 +8,7 @@ DROP TABLE IF EXISTS rfid_tags CASCADE;
 DROP TABLE IF EXISTS device_registry CASCADE;
 DROP TABLE IF EXISTS students CASCADE;
 DROP TABLE IF EXISTS sub_batches CASCADE;
+DROP TABLE IF EXISTS subject_teachers CASCADE;
 DROP TABLE IF EXISTS subject_classes CASCADE;
 DROP TABLE IF EXISTS subjects CASCADE;
 DROP TABLE IF EXISTS classes CASCADE;
@@ -65,6 +66,15 @@ CREATE TABLE subject_classes (
     PRIMARY KEY(subject_id, class_id)
 );
 
+-- Co-teaching & multiple instructor assignments
+CREATE TABLE subject_teachers (
+    subject_id UUID REFERENCES subjects(id) ON DELETE CASCADE NOT NULL,
+    teacher_id UUID REFERENCES users(id) ON DELETE CASCADE NOT NULL,
+    role TEXT DEFAULT 'co_teacher',
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    PRIMARY KEY(subject_id, teacher_id)
+);
+
 CREATE TABLE students (
     usn TEXT PRIMARY KEY,
     name TEXT NOT NULL,
@@ -105,6 +115,19 @@ CREATE TABLE attendance (
     submitted_at TIMESTAMPTZ DEFAULT NOW(),
     UNIQUE(session_id, usn)
 );
+
+-- Performance Indexes for High-Traffic Queries
+CREATE INDEX IF NOT EXISTS idx_students_class ON students(class_id);
+CREATE INDEX IF NOT EXISTS idx_students_sub_batch ON students(sub_batch_id);
+CREATE INDEX IF NOT EXISTS idx_subjects_class ON subjects(class_id);
+CREATE INDEX IF NOT EXISTS idx_subjects_teacher ON subjects(teacher_id);
+CREATE INDEX IF NOT EXISTS idx_sub_batches_class ON sub_batches(class_id);
+CREATE INDEX IF NOT EXISTS idx_rfid_tags_subject ON rfid_tags(subject_id);
+CREATE INDEX IF NOT EXISTS idx_sessions_subject ON sessions(subject_id);
+CREATE INDEX IF NOT EXISTS idx_sessions_started_at ON sessions(started_at);
+CREATE INDEX IF NOT EXISTS idx_attendance_session ON attendance(session_id);
+CREATE INDEX IF NOT EXISTS idx_attendance_usn ON attendance(usn);
+CREATE INDEX IF NOT EXISTS idx_device_registry_mac ON device_registry(mac_address);
 
 -- 3. Functions & Triggers
 
@@ -277,6 +300,7 @@ ALTER TABLE classes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE sub_batches ENABLE ROW LEVEL SECURITY;
 ALTER TABLE subjects ENABLE ROW LEVEL SECURITY;
 ALTER TABLE subject_classes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE subject_teachers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE students ENABLE ROW LEVEL SECURITY;
 ALTER TABLE device_registry ENABLE ROW LEVEL SECURITY;
 ALTER TABLE rfid_tags ENABLE ROW LEVEL SECURITY;
@@ -289,24 +313,27 @@ CREATE POLICY "Admins full access" ON classes FOR ALL USING (is_admin());
 CREATE POLICY "Admins full access" ON sub_batches FOR ALL USING (is_admin());
 CREATE POLICY "Admins full access" ON subjects FOR ALL USING (is_admin());
 CREATE POLICY "Admins full access" ON subject_classes FOR ALL USING (is_admin());
+CREATE POLICY "Admins full access" ON subject_teachers FOR ALL USING (is_admin());
 CREATE POLICY "Admins full access" ON students FOR ALL USING (is_admin());
 CREATE POLICY "Admins full access" ON device_registry FOR ALL USING (is_admin());
 CREATE POLICY "Admins full access" ON rfid_tags FOR ALL USING (is_admin());
 CREATE POLICY "Admins full access" ON sessions FOR ALL USING (is_admin());
 CREATE POLICY "Admins full access" ON attendance FOR ALL USING (is_admin());
 
--- Teachers: scoped read/write access
+-- Teachers: scoped read/write access (supporting primary & co-teachers)
 CREATE POLICY "Teachers view own profile" ON users FOR SELECT USING (id = auth.uid());
 CREATE POLICY "Teachers view all classes" ON classes FOR SELECT USING (true);
-CREATE POLICY "Teachers view own subjects" ON subjects FOR SELECT USING (teacher_id = auth.uid());
+CREATE POLICY "Teachers view own subjects" ON subjects FOR SELECT USING (
+  teacher_id = auth.uid() OR id IN (SELECT subject_id FROM subject_teachers WHERE teacher_id = auth.uid())
+);
 
 CREATE POLICY "Teachers view own sub_batches" ON sub_batches FOR SELECT USING (
-  class_id IN (SELECT class_id FROM subjects WHERE teacher_id = auth.uid())
-  OR class_id IN (SELECT sc.class_id FROM subject_classes sc JOIN subjects s ON sc.subject_id = s.id WHERE s.teacher_id = auth.uid())
+  class_id IN (SELECT class_id FROM subjects WHERE teacher_id = auth.uid() OR id IN (SELECT subject_id FROM subject_teachers WHERE teacher_id = auth.uid()))
+  OR class_id IN (SELECT sc.class_id FROM subject_classes sc JOIN subjects s ON sc.subject_id = s.id WHERE s.teacher_id = auth.uid() OR s.id IN (SELECT subject_id FROM subject_teachers WHERE teacher_id = auth.uid()))
 );
 
 CREATE POLICY "Teachers view own subject_classes" ON subject_classes FOR SELECT USING (
-  subject_id IN (SELECT id FROM subjects WHERE teacher_id = auth.uid())
+  subject_id IN (SELECT id FROM subjects WHERE teacher_id = auth.uid() OR id IN (SELECT subject_id FROM subject_teachers WHERE teacher_id = auth.uid()))
 );
 CREATE POLICY "Teachers insert own subject_classes" ON subject_classes FOR INSERT WITH CHECK (
   subject_id IN (SELECT id FROM subjects WHERE teacher_id = auth.uid())
@@ -315,61 +342,65 @@ CREATE POLICY "Teachers delete own subject_classes" ON subject_classes FOR DELET
   subject_id IN (SELECT id FROM subjects WHERE teacher_id = auth.uid())
 );
 
+CREATE POLICY "Teachers view own subject_teachers" ON subject_teachers FOR SELECT USING (
+  teacher_id = auth.uid() OR subject_id IN (SELECT id FROM subjects WHERE teacher_id = auth.uid())
+);
+
 CREATE POLICY "Teachers view own students" ON students FOR SELECT USING (
-  class_id IN (SELECT class_id FROM subjects WHERE teacher_id = auth.uid())
-  OR class_id IN (SELECT sc.class_id FROM subject_classes sc JOIN subjects s ON sc.subject_id = s.id WHERE s.teacher_id = auth.uid())
+  class_id IN (SELECT class_id FROM subjects WHERE teacher_id = auth.uid() OR id IN (SELECT subject_id FROM subject_teachers WHERE teacher_id = auth.uid()))
+  OR class_id IN (SELECT sc.class_id FROM subject_classes sc JOIN subjects s ON sc.subject_id = s.id WHERE s.teacher_id = auth.uid() OR s.id IN (SELECT subject_id FROM subject_teachers WHERE teacher_id = auth.uid()))
 );
 
 CREATE POLICY "Teachers view own devices" ON device_registry FOR SELECT USING (
   usn IN (
     SELECT usn FROM students 
-    WHERE class_id IN (SELECT class_id FROM subjects WHERE teacher_id = auth.uid())
-    OR class_id IN (SELECT sc.class_id FROM subject_classes sc JOIN subjects s ON sc.subject_id = s.id WHERE s.teacher_id = auth.uid())
+    WHERE class_id IN (SELECT class_id FROM subjects WHERE teacher_id = auth.uid() OR id IN (SELECT subject_id FROM subject_teachers WHERE teacher_id = auth.uid()))
+    OR class_id IN (SELECT sc.class_id FROM subject_classes sc JOIN subjects s ON sc.subject_id = s.id WHERE s.teacher_id = auth.uid() OR s.id IN (SELECT subject_id FROM subject_teachers WHERE teacher_id = auth.uid()))
   )
 );
 CREATE POLICY "Teachers delete own devices" ON device_registry FOR DELETE USING (
   usn IN (
     SELECT usn FROM students 
-    WHERE class_id IN (SELECT class_id FROM subjects WHERE teacher_id = auth.uid())
-    OR class_id IN (SELECT sc.class_id FROM subject_classes sc JOIN subjects s ON sc.subject_id = s.id WHERE s.teacher_id = auth.uid())
+    WHERE class_id IN (SELECT class_id FROM subjects WHERE teacher_id = auth.uid() OR id IN (SELECT subject_id FROM subject_teachers WHERE teacher_id = auth.uid()))
+    OR class_id IN (SELECT sc.class_id FROM subject_classes sc JOIN subjects s ON sc.subject_id = s.id WHERE s.teacher_id = auth.uid() OR s.id IN (SELECT subject_id FROM subject_teachers WHERE teacher_id = auth.uid()))
   )
 );
 
 CREATE POLICY "Teachers view own rfid tags" ON rfid_tags FOR SELECT USING (
-  subject_id IN (SELECT id FROM subjects WHERE teacher_id = auth.uid())
+  subject_id IN (SELECT id FROM subjects WHERE teacher_id = auth.uid() OR id IN (SELECT subject_id FROM subject_teachers WHERE teacher_id = auth.uid()))
 );
 CREATE POLICY "Teachers insert own rfid tags" ON rfid_tags FOR INSERT WITH CHECK (
-  subject_id IN (SELECT id FROM subjects WHERE teacher_id = auth.uid())
+  subject_id IN (SELECT id FROM subjects WHERE teacher_id = auth.uid() OR id IN (SELECT subject_id FROM subject_teachers WHERE teacher_id = auth.uid()))
 );
 CREATE POLICY "Teachers update own rfid tags" ON rfid_tags FOR UPDATE USING (
-  subject_id IN (SELECT id FROM subjects WHERE teacher_id = auth.uid())
+  subject_id IN (SELECT id FROM subjects WHERE teacher_id = auth.uid() OR id IN (SELECT subject_id FROM subject_teachers WHERE teacher_id = auth.uid()))
 );
 CREATE POLICY "Teachers delete own rfid tags" ON rfid_tags FOR DELETE USING (
-  subject_id IN (SELECT id FROM subjects WHERE teacher_id = auth.uid())
+  subject_id IN (SELECT id FROM subjects WHERE teacher_id = auth.uid() OR id IN (SELECT subject_id FROM subject_teachers WHERE teacher_id = auth.uid()))
 );
 
 CREATE POLICY "Teachers view own sessions" ON sessions FOR SELECT USING (
-  subject_id IN (SELECT id FROM subjects WHERE teacher_id = auth.uid())
+  subject_id IN (SELECT id FROM subjects WHERE teacher_id = auth.uid() OR id IN (SELECT subject_id FROM subject_teachers WHERE teacher_id = auth.uid()))
 );
 CREATE POLICY "Teachers insert own sessions" ON sessions FOR INSERT WITH CHECK (
-  subject_id IN (SELECT id FROM subjects WHERE teacher_id = auth.uid())
+  subject_id IN (SELECT id FROM subjects WHERE teacher_id = auth.uid() OR id IN (SELECT subject_id FROM subject_teachers WHERE teacher_id = auth.uid()))
 );
 CREATE POLICY "Teachers update own sessions" ON sessions FOR UPDATE USING (
-  subject_id IN (SELECT id FROM subjects WHERE teacher_id = auth.uid())
+  subject_id IN (SELECT id FROM subjects WHERE teacher_id = auth.uid() OR id IN (SELECT subject_id FROM subject_teachers WHERE teacher_id = auth.uid()))
 );
 CREATE POLICY "Teachers delete own sessions" ON sessions FOR DELETE USING (
-  subject_id IN (SELECT id FROM subjects WHERE teacher_id = auth.uid())
+  subject_id IN (SELECT id FROM subjects WHERE teacher_id = auth.uid() OR id IN (SELECT subject_id FROM subject_teachers WHERE teacher_id = auth.uid()))
 );
 
 CREATE POLICY "Teachers view own attendance" ON attendance FOR SELECT USING (
-  session_id IN (SELECT id FROM sessions WHERE subject_id IN (SELECT id FROM subjects WHERE teacher_id = auth.uid()))
+  session_id IN (SELECT id FROM sessions WHERE subject_id IN (SELECT id FROM subjects WHERE teacher_id = auth.uid() OR id IN (SELECT subject_id FROM subject_teachers WHERE teacher_id = auth.uid())))
 );
 CREATE POLICY "Teachers update own attendance" ON attendance FOR UPDATE USING (
-  session_id IN (SELECT id FROM sessions WHERE subject_id IN (SELECT id FROM subjects WHERE teacher_id = auth.uid()))
+  session_id IN (SELECT id FROM sessions WHERE subject_id IN (SELECT id FROM subjects WHERE teacher_id = auth.uid() OR id IN (SELECT subject_id FROM subject_teachers WHERE teacher_id = auth.uid())))
 );
 CREATE POLICY "Teachers insert own attendance" ON attendance FOR INSERT WITH CHECK (
-  session_id IN (SELECT id FROM sessions WHERE subject_id IN (SELECT id FROM subjects WHERE teacher_id = auth.uid()))
+  session_id IN (SELECT id FROM sessions WHERE subject_id IN (SELECT id FROM subjects WHERE teacher_id = auth.uid() OR id IN (SELECT subject_id FROM subject_teachers WHERE teacher_id = auth.uid())))
 );
 CREATE POLICY "Teachers delete own attendance" ON attendance FOR DELETE USING (
-  session_id IN (SELECT id FROM sessions WHERE subject_id IN (SELECT id FROM subjects WHERE teacher_id = auth.uid()))
+  session_id IN (SELECT id FROM sessions WHERE subject_id IN (SELECT id FROM subjects WHERE teacher_id = auth.uid() OR id IN (SELECT subject_id FROM subject_teachers WHERE teacher_id = auth.uid())))
 );

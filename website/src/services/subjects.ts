@@ -10,6 +10,7 @@ export interface SubjectItem {
   users?: { name: string } | null
   classes?: { name: string } | null
   subject_classes?: { class_id: string; classes?: { name: string } | null }[]
+  subject_teachers?: { teacher_id: string; users?: { name: string } | null }[]
 }
 
 export interface SubjectInput {
@@ -18,13 +19,14 @@ export interface SubjectInput {
   class_id: string
   additional_class_ids?: string[]
   teacher_id: string
+  co_teacher_ids?: string[]
 }
 
 export const subjectsService = {
   async getAll() {
     return supabase
       .from('subjects')
-      .select('*, users(name), classes(name), subject_classes(class_id, classes(name))')
+      .select('*, users(name), classes(name), subject_classes(class_id, classes(name)), subject_teachers(teacher_id, users(name))')
       .order('created_at', { ascending: false })
   },
 
@@ -53,6 +55,16 @@ export const subjectsService = {
         class_id: cid,
       }))
       await supabase.from('subject_classes').insert(links)
+    }
+
+    // Link co-teachers
+    if (input.co_teacher_ids && input.co_teacher_ids.length > 0) {
+      const teachers = input.co_teacher_ids.map((tid) => ({
+        subject_id: res.data.id,
+        teacher_id: tid,
+        role: 'co_teacher',
+      }))
+      await supabase.from('subject_teachers').insert(teachers)
     }
 
     return res

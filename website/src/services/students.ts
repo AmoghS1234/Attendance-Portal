@@ -34,6 +34,16 @@ export const studentsService = {
     })
   },
 
+  async createBatch(students: StudentInput[]) {
+    const payload = students.map((s) => ({
+      usn: s.usn.toUpperCase().trim(),
+      name: s.name.trim(),
+      class_id: s.class_id || null,
+      sub_batch_id: s.sub_batch_id || null,
+    }))
+    return supabase.from('students').upsert(payload, { onConflict: 'usn' }).select()
+  },
+
   async delete(usn: string) {
     await supabase.from('device_registry').delete().eq('usn', usn)
     return supabase.from('students').delete().eq('usn', usn)

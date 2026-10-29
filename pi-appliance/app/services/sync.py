@@ -95,6 +95,19 @@ def pull_initial_metadata():
                     (sc['subject_id'], sc['class_id'])
                 )
 
+        # 1.7 Pull Subject Teachers (for co-teachers)
+        try:
+            subject_teachers = supabase.table("subject_teachers").select("subject_id, teacher_id, role").execute()
+            if subject_teachers.data is not None:
+                db.execute("DELETE FROM subject_teachers")
+                for st in subject_teachers.data:
+                    db.execute(
+                        "INSERT OR REPLACE INTO subject_teachers (subject_id, teacher_id, role) VALUES (?, ?, ?)",
+                        (st['subject_id'], st['teacher_id'], st.get('role', 'co_teacher'))
+                    )
+        except Exception:
+            pass
+
         # 2. Pull RFID Tags (tag→subject mapping with optional sub_batch_id)
         # Reconcile deletions: remove any cached tag that has been unlinked/deleted in Supabase
         tags = supabase.table("rfid_tags").select("tag_id, subject_id, sub_batch_id, label").execute()

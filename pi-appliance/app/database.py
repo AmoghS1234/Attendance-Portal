@@ -42,6 +42,13 @@ def init_db():
             PRIMARY KEY (subject_id, class_id)
         );
 
+        CREATE TABLE IF NOT EXISTS subject_teachers (
+            subject_id TEXT REFERENCES subjects(id) NOT NULL,
+            teacher_id TEXT NOT NULL,
+            role TEXT DEFAULT 'co_teacher',
+            PRIMARY KEY (subject_id, teacher_id)
+        );
+
         CREATE TABLE IF NOT EXISTS students (
             usn TEXT PRIMARY KEY,
             name TEXT NOT NULL,

@@ -226,7 +226,11 @@ export default function Subjects() {
               <select 
                 className="w-full px-3 py-2 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary appearance-none pr-8 text-sm" 
                 value={newSubject.teacher_id} 
-                onChange={(e) => setNewSubject({ ...newSubject, teacher_id: e.target.value })}
+                onChange={(e) => {
+                  const leadId = e.target.value
+                  const filteredCoTeachers = (newSubject.co_teacher_ids || []).filter(id => id !== leadId)
+                  setNewSubject({ ...newSubject, teacher_id: leadId, co_teacher_ids: filteredCoTeachers })
+                }}
               >
                 <option value="">— Select Faculty Instructor —</option>
                 {teachers.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
@@ -234,6 +238,40 @@ export default function Subjects() {
               <ChevronDown className="w-4 h-4 text-muted-foreground absolute right-3 top-2.5 pointer-events-none" />
             </div>
           </div>
+
+          {newSubject.teacher_id && teachers.filter(t => t.id !== newSubject.teacher_id).length > 0 && (
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+                Additional Co-Faculty / Lab Instructors (Optional)
+              </label>
+              <div className="flex flex-wrap gap-1.5 mt-1">
+                {teachers.filter(t => t.id !== newSubject.teacher_id).map((t) => {
+                  const isSelected = newSubject.co_teacher_ids?.includes(t.id)
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => {
+                        const current = newSubject.co_teacher_ids || []
+                        const next = isSelected ? current.filter(id => id !== t.id) : [...current, t.id]
+                        setNewSubject({ ...newSubject, co_teacher_ids: next })
+                      }}
+                      className={`px-2.5 py-1 rounded text-xs font-medium border transition-colors ${
+                        isSelected
+                          ? 'bg-primary text-primary-foreground border-primary'
+                          : 'bg-secondary text-muted-foreground border-border hover:text-foreground'
+                      }`}
+                    >
+                      {isSelected ? '✓ ' : '+ '} {t.name}
+                    </button>
+                  )
+                })}
+              </div>
+              <p className="text-[11px] text-muted-foreground mt-1">
+                Co-teachers can launch sessions, view registers, and manage attendance for this course.
+              </p>
+            </div>
+          )}
 
           <div className="pt-3 flex gap-3">
             <Button variant="outline" className="flex-1" onClick={() => setShowModal(false)}>

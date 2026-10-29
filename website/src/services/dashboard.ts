@@ -53,8 +53,8 @@ export const dashboardService = {
       .order('started_at', { ascending: false })
   },
 
-  async getTeacherSubjects(teacherId: string) {
-    return supabase.from('subjects').select('id, name, class_id, classes(name)').eq('teacher_id', teacherId)
+  async getTeacherSubjects() {
+    return supabase.from('subjects').select('id, name, class_id, classes(name)').order('name')
   },
 
   async getSubBatches() {

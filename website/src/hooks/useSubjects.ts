@@ -24,7 +24,8 @@ export function useSubjects() {
     code: '', 
     teacher_id: '', 
     class_id: '',
-    additional_class_ids: []
+    additional_class_ids: [],
+    co_teacher_ids: []
   })
 
   const loadData = useCallback(async () => {
@@ -59,7 +60,7 @@ export function useSubjects() {
     }
 
     setShowModal(false)
-    setNewSubject({ name: '', code: '', teacher_id: '', class_id: '' })
+    setNewSubject({ name: '', code: '', teacher_id: '', class_id: '', additional_class_ids: [], co_teacher_ids: [] })
     setModalLoading(false)
     toast.success('Subject created successfully')
     loadData()

@@ -20,7 +20,7 @@
                 </div>
                 <h1>Mark Attendance</h1>
                 {% if session and session['class_name'] %}
-                <p class="session-subject">{{ session['class_name'] }}</p>
+                <p class="session-subject">{{ session['class_name'] }}{% if session['sub_batch_name'] %} — {{ session['sub_batch_name'] }}{% endif %}</p>
                 {% endif %}
                 <p class="session-count">{{ student_count }} student{{ 's' if student_count != 1 else '' }} marked</p>
             </div>

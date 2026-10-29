@@ -109,10 +109,10 @@ def submit():
                                error="Please enter your USN",
                                session=session, student_count=count)
     
-    # VTU USN Validation (e.g. 1RV20CS001)
-    if not re.match(r'^[1-4][A-Z]{2}[0-9]{2}[A-Z]{2}[0-9]{3}$', usn):
+    # USN / Student ID Format Validation (letters, numbers, hyphens, slashes)
+    if not re.match(r'^[A-Z0-9\-_/]{3,25}$', usn):
         return render_template('portal/index.html',
-                               error="Invalid USN format. Please enter a valid USN.",
+                               error="Invalid USN format. Please enter a valid University Seat Number.",
                                usn=usn, session=session, student_count=count)
 
     # Get MAC address from ARP table

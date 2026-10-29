@@ -53,10 +53,11 @@ def get_active_session():
     """Get the currently active session, if any."""
     db = get_db()
     session = db.execute(
-        """SELECT s.*, sub.name as subject_name, c.name as class_name 
+        """SELECT s.*, sub.name as subject_name, c.name as class_name, sb.name as sub_batch_name 
            FROM sessions s 
            LEFT JOIN subjects sub ON s.subject_id = sub.id 
            LEFT JOIN classes c ON sub.class_id = c.id 
+           LEFT JOIN sub_batches sb ON s.sub_batch_id = sb.id 
            WHERE s.is_active = 1 
            ORDER BY s.started_at DESC LIMIT 1"""
     ).fetchone()
@@ -171,11 +172,25 @@ def mark_attendance(session_id, usn, mac_address, ip_address):
 def has_marked_attendance(session_id, mac_address, ip_address):
     """Check if a device has already marked attendance."""
     db = get_db()
-    record = db.execute(
-        """SELECT id FROM attendance 
-           WHERE session_id = ? AND (mac_address = ? OR ip_address = ?)""",
-        (session_id, mac_address, ip_address)
-    ).fetchone()
+    mac_clean = mac_address.upper().strip() if mac_address else None
+    if mac_clean and ip_address:
+        record = db.execute(
+            """SELECT id FROM attendance 
+               WHERE session_id = ? AND (UPPER(mac_address) = ? OR ip_address = ?)""",
+            (session_id, mac_clean, ip_address)
+        ).fetchone()
+    elif mac_clean:
+        record = db.execute(
+            "SELECT id FROM attendance WHERE session_id = ? AND UPPER(mac_address) = ?",
+            (session_id, mac_clean)
+        ).fetchone()
+    elif ip_address:
+        record = db.execute(
+            "SELECT id FROM attendance WHERE session_id = ? AND ip_address = ?",
+            (session_id, ip_address)
+        ).fetchone()
+    else:
+        record = None
     db.close()
     return record is not None
 
@@ -207,10 +222,11 @@ def get_all_sessions():
     """Get all sessions with their student counts."""
     db = get_db()
     sessions = db.execute(
-        """SELECT s.*, sub.name as subject_name, c.name as class_name, COUNT(a.id) as student_count
+        """SELECT s.*, sub.name as subject_name, c.name as class_name, sb.name as sub_batch_name, COUNT(a.id) as student_count
            FROM sessions s 
            LEFT JOIN subjects sub ON s.subject_id = sub.id
            LEFT JOIN classes c ON sub.class_id = c.id
+           LEFT JOIN sub_batches sb ON s.sub_batch_id = sb.id
            LEFT JOIN attendance a ON s.id = a.session_id
            GROUP BY s.id ORDER BY s.started_at DESC"""
     ).fetchall()
@@ -222,10 +238,11 @@ def export_csv(session_id):
     """Generate CSV content for a session. Returns (csv_string, session_row)."""
     db = get_db()
     session = db.execute(
-        """SELECT s.*, sub.name as subject_name, c.name as class_name
+        """SELECT s.*, sub.name as subject_name, c.name as class_name, sb.name as sub_batch_name
            FROM sessions s 
            LEFT JOIN subjects sub ON s.subject_id = sub.id
            LEFT JOIN classes c ON sub.class_id = c.id
+           LEFT JOIN sub_batches sb ON s.sub_batch_id = sb.id
            WHERE s.id = ?""",
         (session_id,)
     ).fetchone()
@@ -240,6 +257,8 @@ def export_csv(session_id):
     writer = csv.writer(output)
     writer.writerow(['Subject', session['subject_name'] or 'N/A'])
     writer.writerow(['Class', session['class_name'] or 'N/A'])
+    if session.get('sub_batch_name'):
+        writer.writerow(['Lab Batch', session['sub_batch_name']])
     writer.writerow(['Date', session['started_at']])
     writer.writerow([])
     writer.writerow(['#', 'USN', 'MAC Address', 'IP Address', 'Time'])

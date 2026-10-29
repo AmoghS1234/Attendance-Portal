@@ -42,7 +42,7 @@ export function useDashboard() {
         if (activeRes.data) setActiveSessions(activeRes.data as unknown as ActiveSessionItem[])
       } else if (user.role === 'teacher') {
         const [subRes, batchRes, activeRes] = await Promise.all([
-          dashboardService.getTeacherSubjects(user.id),
+          dashboardService.getTeacherSubjects(),
           dashboardService.getSubBatches(),
           activePromise
         ])

@@ -24,7 +24,7 @@
             {% if active_session %}
             <div class="session-info">
                 <span class="session-badge active-badge">● LIVE</span>
-                <span class="session-subject-text">{{ active_session['class_name'] or 'No Class Name' }}</span>
+                <span class="session-subject-text">{{ active_session['class_name'] or 'No Class Name' }}{% if active_session['sub_batch_name'] %} ({{ active_session['sub_batch_name'] }}){% endif %}</span>
                 <span class="session-time">Started: {{ active_session['started_at'] }}</span>
             </div>
             <div class="session-actions">
@@ -100,7 +100,7 @@
                     {% for s in all_sessions %}
                     {% if s['id'] != (active_session['id'] if active_session else '') %}
                     <tr>
-                        <td>{{ s['class_name'] or '—' }}</td>
+                        <td>{{ s['class_name'] or '—' }}{% if s['sub_batch_name'] %} <small>({{ s['sub_batch_name'] }})</small>{% endif %}</td>
                         <td>{{ s['started_at'] }}</td>
                         <td>{{ s['student_count'] }}</td>
                         <td>

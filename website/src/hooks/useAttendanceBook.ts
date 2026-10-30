@@ -27,6 +27,7 @@ export interface SubjectPrintData {
   sessionTotals: number[]
   className: string
   semester: string
+  department: string
   teacherName: string
   totalStudents: number
   totalSessions: number
@@ -55,6 +56,42 @@ export function getSemesterFromClass(className?: string): string {
     return `${suffixes[sem] || `${sem}th`} Sem`
   }
   return '—'
+}
+
+export function getDepartmentFromClass(
+  className?: string,
+  subjectCode?: string,
+  sampleUsn?: string
+): string {
+  const combined = `${className || ''} ${subjectCode || ''} ${sampleUsn || ''}`.toUpperCase()
+
+  if (combined.includes('ISE') || combined.includes(' IS ') || /IS\d/.test(combined) || combined.startsWith('IS')) {
+    return 'Department of Information Science & Engineering'
+  }
+  if (combined.includes('CSE') || combined.includes('CS') || /CS\d/.test(combined)) {
+    return 'Department of Computer Science & Engineering'
+  }
+  if (combined.includes('ECE') || combined.includes('EC') || /EC\d/.test(combined)) {
+    return 'Department of Electronics & Communication Engineering'
+  }
+  if (combined.includes('EEE') || combined.includes('EE') || /EE\d/.test(combined)) {
+    return 'Department of Electrical & Electronics Engineering'
+  }
+  if (combined.includes('MECH') || combined.includes('ME') || /ME\d/.test(combined)) {
+    return 'Department of Mechanical Engineering'
+  }
+  if (combined.includes('CIVIL') || combined.includes('CV') || /CV\d/.test(combined)) {
+    return 'Department of Civil Engineering'
+  }
+  if (combined.includes('AIML') || combined.includes('AI')) {
+    return 'Department of Artificial Intelligence & Machine Learning'
+  }
+  if (combined.includes('AIDS') || combined.includes('DATA SCIENCE')) {
+    return 'Department of Data Science & Artificial Intelligence'
+  }
+
+  // Sensible institutional default
+  return 'Department of Information Science & Engineering'
 }
 
 export function formatSubjectClassNames(sub?: SubjectOption | null): string {
@@ -113,6 +150,8 @@ function transformMatrixToExcelSubject(
 
   const className = formatSubjectClassNames(subject)
   const semester = getSemesterFromClass(className)
+  const sampleUsn = matrix.students[0]?.usn
+  const department = getDepartmentFromClass(className, subject.code, sampleUsn)
   const teacherName = subject.users?.name || defaultTeacherName || 'Faculty Instructor'
 
   return {
@@ -120,6 +159,7 @@ function transformMatrixToExcelSubject(
     subjectCode: subject.code,
     className,
     semester,
+    department,
     academicYear,
     teacherName,
     rows,
@@ -372,6 +412,8 @@ export function useAttendanceBook() {
             })
             const className = formatSubjectClassNames(subj)
             const semester = getSemesterFromClass(className)
+            const sampleUsn = m.students[0]?.usn
+            const department = getDepartmentFromClass(className, subj.code, sampleUsn)
             const teacherName = subj.users?.name || defaultTeacher
             const sum = stats.reduce((acc, st) => acc + st.percentage, 0)
             const classAverage = stats.length > 0 && m.sessions.length > 0 ? Math.round((sum / stats.length) * 10) / 10 : null
@@ -383,6 +425,7 @@ export function useAttendanceBook() {
               sessionTotals,
               className,
               semester,
+              department,
               teacherName,
               totalStudents: stats.length,
               totalSessions: m.sessions.length,
@@ -525,6 +568,7 @@ export function useAttendanceBook() {
     allSubjectsMatrices,
     formatSubjectClass: formatSubjectClassNames,
     getSemester: getSemesterFromClass,
+    getDepartment: getDepartmentFromClass,
     academicYear: getAcademicYear(),
   }
 }

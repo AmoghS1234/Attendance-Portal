@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { 
   BookOpen, Download, Printer, ChevronDown, Loader2, Pencil, PencilOff, 
   Trash2, Search, X, Plus, Users, Calendar, TrendingUp, AlertTriangle,
-  GraduationCap, User, FileSpreadsheet, Layers, FileText
+  GraduationCap, User, FileSpreadsheet, Layers
 } from 'lucide-react'
 import { useAttendanceBook } from '../hooks/useAttendanceBook'
 import { Button } from '../components/ui/Button'
@@ -45,6 +45,7 @@ export default function AttendanceBook() {
     allSubjectsMatrices,
     formatSubjectClass,
     getSemester,
+    getDepartment,
     academicYear,
   } = useAttendanceBook()
 
@@ -76,6 +77,11 @@ export default function AttendanceBook() {
   const totalStudents = studentStats.length
   const totalSessions = matrix?.sessions.length || 0
   const activeTeacherName = currentSubject?.users?.name || user?.name || 'Faculty Instructor'
+  const activeDepartment = getDepartment(
+    formatSubjectClass(currentSubject),
+    currentSubject?.code,
+    matrix?.students[0]?.usn
+  )
 
   return (
     <div className="space-y-6 page-enter">
@@ -110,13 +116,14 @@ export default function AttendanceBook() {
       {!isPrintingAll && (
         <div className="hidden print:block mb-4 border-b-2 border-black pb-3 text-black">
           <div className="text-center">
-            <h1 className="text-lg font-bold tracking-tight uppercase">Departmental Attendance &amp; Academic Record</h1>
+            <h1 className="text-lg font-bold tracking-tight uppercase">{activeDepartment}</h1>
             <h2 className="text-xs font-semibold text-gray-800 mt-0.5">
               Official Course Attendance Register {showDefaultersOnly ? '· Attendance Shortage Notice (< 75%)' : ''}
             </h2>
           </div>
           <div className="grid grid-cols-2 text-[8.5pt] mt-3 gap-2 border border-black p-2.5 rounded bg-gray-50/50">
             <div className="space-y-0.5">
+              <p><span className="font-bold">Department:</span> {activeDepartment}</p>
               <p><span className="font-bold">Faculty / Teacher Name:</span> {activeTeacherName}</p>
               <p><span className="font-bold">Course Title:</span> {currentSubject?.name || '—'}</p>
               <p><span className="font-bold">Course Code:</span> {currentSubject?.code || '—'}</p>
@@ -335,82 +342,107 @@ export default function AttendanceBook() {
         </div>
       </div>
 
-      {/* Official Academic Register Header Dossier (Faculty, Year, Course, Semester, Section) */}
+      {/* Official Academic Register Header Dossier (Noticeable, Distinguished Academic Block) */}
       {currentSubject && (
-        <div className="print:hidden bg-card border border-border rounded-xl p-4 card-depth">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3 mb-3">
+        <div className="print:hidden bg-card border-2 border-border/80 dark:border-slate-700 rounded-xl p-4 sm:p-5 card-depth shadow-sm relative overflow-hidden">
+          {/* Subtle Institutional Accent Bar */}
+          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-600 via-indigo-600 to-primary" />
+
+          {/* Top Banner: Department & Academic Year */}
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 mb-4 border-b border-border/80">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center font-bold text-xs">
-                AR
+              <div className="w-9 h-9 rounded-lg bg-blue-600/10 dark:bg-blue-500/20 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold text-xs shrink-0 border border-blue-600/20">
+                <GraduationCap className="w-5 h-5" />
               </div>
               <div>
-                <h2 className="text-sm font-bold text-foreground tracking-tight">
-                  Academic Course Register
-                </h2>
-                <p className="text-[11px] text-muted-foreground">
-                  Official course attendance book with automated matrix calculations
+                <p className="text-[10px] uppercase tracking-wider font-extrabold text-blue-700 dark:text-blue-400">
+                  Institutional Academic Record
                 </p>
+                <h2 className="text-sm sm:text-base font-extrabold text-foreground tracking-tight">
+                  {activeDepartment}
+                </h2>
               </div>
             </div>
+
             <div className="flex items-center gap-2">
-              <span className="text-[11px] font-semibold text-muted-foreground">
+              <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
                 Academic Year:
               </span>
-              <span className="font-mono text-xs font-bold px-2.5 py-0.5 rounded-md bg-secondary border border-border text-foreground">
+              <span className="font-mono text-xs font-bold px-2.5 py-1 rounded-md bg-secondary text-foreground border border-border">
                 {academicYear}
               </span>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 text-xs">
-            {/* 1. Faculty / Instructor */}
-            <div className="space-y-0.5">
-              <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground flex items-center gap-1">
-                <User className="w-3 h-3 text-primary" /> Faculty / Teacher
+          {/* Prominent Attribute Panels */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+            {/* 1. Course Information (Prominent / Highlighted) */}
+            <div className="p-3 rounded-lg bg-secondary/60 dark:bg-slate-800/60 border border-border flex flex-col justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                <BookOpen className="w-3.5 h-3.5 text-primary" /> Course
               </span>
-              <p className="font-semibold text-foreground truncate" title={activeTeacherName}>
-                {activeTeacherName}
-              </p>
+              <div className="mt-1.5">
+                <p className="text-sm sm:text-base font-extrabold text-foreground leading-snug truncate" title={currentSubject.name}>
+                  {currentSubject.name}
+                </p>
+                <span className="inline-block mt-1 font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">
+                  {currentSubject.code}
+                </span>
+              </div>
             </div>
 
-            {/* 2. Course Title */}
-            <div className="space-y-0.5">
-              <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground flex items-center gap-1">
-                <BookOpen className="w-3 h-3 text-primary" /> Course Title
+            {/* 2. Faculty / Teacher */}
+            <div className="p-3 rounded-lg bg-secondary/60 dark:bg-slate-800/60 border border-border flex flex-col justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                <User className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" /> Faculty / Teacher
               </span>
-              <p className="font-semibold text-foreground truncate" title={currentSubject.name}>
-                {currentSubject.name}
-              </p>
+              <div className="mt-1.5">
+                <p className="text-sm sm:text-base font-extrabold text-foreground truncate" title={activeTeacherName}>
+                  {activeTeacherName}
+                </p>
+                <p className="text-[11px] text-muted-foreground mt-0.5 font-medium">
+                  Course Instructor
+                </p>
+              </div>
             </div>
 
-            {/* 3. Course Code */}
-            <div className="space-y-0.5">
-              <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground flex items-center gap-1">
-                <FileText className="w-3 h-3 text-primary" /> Course Code
+            {/* 3. Semester & Section / Class */}
+            <div className="p-3 rounded-lg bg-secondary/60 dark:bg-slate-800/60 border border-border flex flex-col justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                <Layers className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> Class &amp; Semester
               </span>
-              <p className="font-mono font-bold text-primary truncate">
-                {currentSubject.code}
-              </p>
+              <div className="mt-1.5">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="font-bold text-xs px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
+                    {getSemester(formatSubjectClass(currentSubject))}
+                  </span>
+                  <span className="font-mono text-xs font-bold text-foreground truncate max-w-[140px]" title={formatSubjectClass(currentSubject)}>
+                    {formatSubjectClass(currentSubject)}
+                  </span>
+                </div>
+                <p className="text-[11px] text-muted-foreground mt-1">
+                  Enrolled Section / Classes
+                </p>
+              </div>
             </div>
 
-            {/* 4. Semester */}
-            <div className="space-y-0.5">
-              <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground flex items-center gap-1">
-                <GraduationCap className="w-3 h-3 text-primary" /> Semester
+            {/* 4. Active Scope & Students */}
+            <div className="p-3 rounded-lg bg-secondary/60 dark:bg-slate-800/60 border border-border flex flex-col justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                <Users className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" /> Roster Scope
               </span>
-              <p className="font-semibold text-foreground">
-                {getSemester(formatSubjectClass(currentSubject))}
-              </p>
-            </div>
-
-            {/* 5. Section / Class */}
-            <div className="space-y-0.5">
-              <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground flex items-center gap-1">
-                <Layers className="w-3 h-3 text-primary" /> Section / Class
-              </span>
-              <p className="font-semibold text-foreground truncate" title={formatSubjectClass(currentSubject)}>
-                {formatSubjectClass(currentSubject)}
-              </p>
+              <div className="mt-1.5">
+                <p className="text-xs font-bold text-foreground">
+                  {selectedBatchFilter === 'ALL'
+                    ? `All Batches (${totalStudents})`
+                    : selectedBatchFilter === 'NO_BATCH'
+                      ? 'Unassigned to Batch'
+                      : (availableBatches.find(b => b.id === selectedBatchFilter)?.name || selectedBatchFilter)}
+                </p>
+                <p className="text-[11px] text-muted-foreground mt-0.5">
+                  {displayedStudents.length} of {totalStudents} students listed
+                </p>
+              </div>
             </div>
           </div>
         </div>
@@ -690,19 +722,19 @@ export default function AttendanceBook() {
               <div className="max-h-[72vh] print:max-h-none overflow-auto print:overflow-visible relative print:static custom-scrollbar border-b border-slate-300 dark:border-slate-700">
                 <table className="w-full text-xs border-collapse print:text-[8pt] attendance-print-table">
                 <thead className="sticky top-0 z-30 print:static print:table-header-group">
-                  <tr className="border-b-2 border-slate-400 dark:border-slate-600 bg-slate-100/95 dark:bg-slate-800/95 backdrop-blur-md text-foreground print:bg-gray-100 print:text-black print:border-b-2 print:border-black">
+                  <tr className="border-b-2 border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 print:bg-gray-100 print:text-black print:border-b-2 print:border-black">
                     {/* # Index Column */}
-                    <th className="text-center font-mono text-[10px] px-3 py-2 sticky left-0 z-40 bg-slate-100 dark:bg-slate-800 border-r-2 border-slate-300 dark:border-slate-700 min-w-[38px] print:static print:bg-gray-100 print:text-black print:w-6 print:p-0.5 print:text-[7.5pt] print:border-black/40">
+                    <th className="text-center font-mono text-[10px] font-bold px-3 py-2 sticky left-0 z-40 bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-r-2 border-slate-300 dark:border-slate-700 min-w-[38px] print:static print:bg-gray-100 print:text-black print:w-6 print:p-0.5 print:text-[7.5pt] print:border-black/40">
                       #
                     </th>
 
                     {/* USN Column */}
-                    <th className="text-left font-mono text-[10px] px-3 py-2 sticky left-[38px] z-40 bg-slate-100 dark:bg-slate-800 border-r border-slate-300 dark:border-slate-700 min-w-[110px] print:static print:bg-gray-100 print:text-black print:w-22 print:p-1 print:text-[8pt] print:whitespace-nowrap print:border-black/40">
+                    <th className="text-left font-mono text-[10px] font-bold px-3 py-2 sticky left-[38px] z-40 bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-r border-slate-300 dark:border-slate-700 min-w-[110px] print:static print:bg-gray-100 print:text-black print:w-22 print:p-1 print:text-[8pt] print:whitespace-nowrap print:border-black/40">
                       USN
                     </th>
 
                     {/* Student Name Column */}
-                    <th className="text-left font-semibold text-[11px] px-3.5 py-2 sticky left-[148px] z-40 bg-slate-100 dark:bg-slate-800 border-r-2 border-slate-300 dark:border-slate-700 min-w-[160px] print:static print:bg-gray-100 print:text-black print:p-1 print:text-[8pt] print:max-w-[125px] print:border-black/40">
+                    <th className="text-left font-bold text-[11px] px-3.5 py-2 sticky left-[148px] z-40 bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-r-2 border-slate-300 dark:border-slate-700 min-w-[160px] print:static print:bg-gray-100 print:text-black print:p-1 print:text-[8pt] print:max-w-[125px] print:border-black/40">
                       Student Name
                     </th>
 
@@ -710,12 +742,12 @@ export default function AttendanceBook() {
                     {matrix.sessions.map((sess, i) => (
                       <th 
                         key={sess.id} 
-                        className="text-center px-1.5 py-2 border-r border-slate-300 dark:border-slate-700 min-w-[52px] hover:bg-muted/40 transition-colors print:min-w-0 print:w-auto print:px-0.5 print:py-0.5 print:static print:bg-gray-100 print:text-black print:border-black/40" 
+                        className="text-center px-1.5 py-2 bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-r border-slate-300 dark:border-slate-700 min-w-[52px] hover:bg-slate-200/70 dark:hover:bg-slate-700/70 transition-colors print:min-w-0 print:w-auto print:px-0.5 print:py-0.5 print:static print:bg-gray-100 print:text-black print:border-black/40" 
                         title={`${sess.fullDate}${sess.sub_batch_name ? ` · ${sess.sub_batch_name}` : ''}`}
                       >
                         {editMode ? (
                           <div className="flex flex-col items-center gap-1">
-                            <span className="font-mono text-[10px] font-bold text-foreground print:text-[7.5pt] print:text-black">S{i + 1}</span>
+                            <span className="font-mono text-[10px] font-bold text-slate-800 dark:text-slate-100 print:text-[7.5pt] print:text-black">S{i + 1}</span>
                             <button 
                               onClick={() => deleteSession(sess.id)} 
                               className="p-1 rounded text-rose-500 hover:text-rose-700 hover:bg-rose-500/10 transition-colors mx-auto block print:hidden cursor-pointer" 
@@ -726,8 +758,8 @@ export default function AttendanceBook() {
                           </div>
                         ) : (
                           <div className="space-y-0.5 print:space-y-0">
-                            <span className="block font-mono text-[10px] font-bold text-foreground print:text-[7.5pt] print:leading-tight print:text-black">S{i + 1}</span>
-                            <span className="block text-[10px] font-medium text-muted-foreground whitespace-nowrap print:text-[6.5pt] print:leading-tight print:text-gray-700">{sess.date}</span>
+                            <span className="block font-mono text-[10px] font-bold text-slate-800 dark:text-slate-100 print:text-[7.5pt] print:leading-tight print:text-black">S{i + 1}</span>
+                            <span className="block text-[10px] font-medium text-slate-600 dark:text-slate-400 whitespace-nowrap print:text-[6.5pt] print:leading-tight print:text-gray-700">{sess.date}</span>
                             {sess.sub_batch_name && (
                               <span className="block text-[8px] font-bold text-primary truncate max-w-[46px] mx-auto bg-primary/10 border border-primary/20 px-0.5 rounded print:max-w-none print:text-[6pt] print:leading-none print:border-gray-400 print:text-black print:bg-transparent">
                                 {sess.sub_batch_name}
@@ -739,13 +771,13 @@ export default function AttendanceBook() {
                     ))}
 
                     {/* Summary Headers */}
-                    <th className="text-center font-semibold text-[11px] px-2.5 py-2 border-l-2 border-slate-400 dark:border-slate-500 border-r border-slate-300 dark:border-slate-700 min-w-[44px] print:static print:bg-gray-100 print:text-black print:border-l print:border-black/40 print:w-7 print:p-0.5 print:text-[7.5pt]" title="Total Sessions Present">
+                    <th className="text-center font-bold text-[11px] px-2.5 py-2 bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-l-2 border-slate-300 dark:border-slate-600 border-r border-slate-300 dark:border-slate-700 min-w-[44px] print:static print:bg-gray-100 print:text-black print:border-l print:border-black/40 print:w-7 print:p-0.5 print:text-[7.5pt]" title="Total Sessions Present">
                       P
                     </th>
-                    <th className="text-center font-semibold text-[11px] px-2.5 py-2 border-r border-slate-300 dark:border-slate-700 min-w-[44px] print:static print:bg-gray-100 print:text-black print:border-black/40 print:w-7 print:p-0.5 print:text-[7.5pt]" title="Total Eligible Sessions">
+                    <th className="text-center font-bold text-[11px] px-2.5 py-2 bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-r border-slate-300 dark:border-slate-700 min-w-[44px] print:static print:bg-gray-100 print:text-black print:border-black/40 print:w-7 print:p-0.5 print:text-[7.5pt]" title="Total Eligible Sessions">
                       T
                     </th>
-                    <th className="text-center font-semibold text-[11px] px-3 py-2 min-w-[60px] print:static print:bg-gray-100 print:text-black print:border-black/40 print:w-10 print:p-0.5 print:text-[7.5pt]" title="Attendance Percentage">
+                    <th className="text-center font-bold text-[11px] px-3 py-2 bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 min-w-[60px] print:static print:bg-gray-100 print:text-black print:border-black/40 print:w-10 print:p-0.5 print:text-[7.5pt]" title="Attendance Percentage">
                       %
                     </th>
                   </tr>
@@ -879,15 +911,15 @@ export default function AttendanceBook() {
                 </tbody>
 
                 {/* Sticky Summary Aggregate Footer */}
-                <tfoot className="sticky bottom-0 z-30 print:static bg-slate-100/95 dark:bg-slate-800/95 backdrop-blur-md border-t-2 border-slate-400 dark:border-slate-500 shadow-md print:bg-gray-100 print:text-black print:border-t-2 print:border-black print:shadow-none">
+                <tfoot className="sticky bottom-0 z-30 print:static bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border-t-2 border-slate-300 dark:border-slate-700 shadow-md print:bg-gray-100 print:text-black print:border-t-2 print:border-black print:shadow-none">
                   <tr>
                     <td 
-                      className="px-3.5 py-2 text-xs font-bold text-foreground sticky left-0 z-40 bg-slate-100 dark:bg-slate-800 border-r-2 border-slate-300 dark:border-slate-700 print:static print:bg-gray-100 print:text-black print:p-1 print:text-[8pt] print:border-gray-400" 
+                      className="px-3.5 py-2 text-xs font-bold text-slate-900 dark:text-slate-100 sticky left-0 z-40 bg-slate-100 dark:bg-slate-800 border-r-2 border-slate-300 dark:border-slate-700 print:static print:bg-gray-100 print:text-black print:p-1 print:text-[8pt] print:border-gray-400" 
                       colSpan={3}
                     >
                       <div className="flex items-center justify-between">
                         <span>Per-Session Total Present</span>
-                        <span className="text-[10px] text-muted-foreground font-normal hidden sm:inline print:inline print:text-gray-600 print:text-[7pt]">
+                        <span className="text-[10px] text-slate-600 dark:text-slate-400 font-normal hidden sm:inline print:inline print:text-gray-600 print:text-[7pt]">
                           (Showing {displayedStudents.length} of {totalStudents} students)
                         </span>
                       </div>
@@ -895,19 +927,19 @@ export default function AttendanceBook() {
 
                     {/* Session Present Counts */}
                     {sessionTotals.map((count, i) => (
-                      <td key={i} className="text-center px-1 py-2 text-xs font-bold font-mono text-foreground border-r border-slate-300 dark:border-slate-700 print:static print:px-0.5 print:py-1 print:text-[8pt] print:border-gray-400 print:text-black">
+                      <td key={i} className="text-center px-1 py-2 text-xs font-bold font-mono bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border-r border-slate-300 dark:border-slate-700 print:static print:px-0.5 print:py-1 print:text-[8pt] print:border-gray-400 print:text-black">
                         {count}
                       </td>
                     ))}
 
                     {/* Overall Aggregates */}
-                    <td className="text-center px-2 py-2 text-xs font-bold font-mono text-foreground border-l-2 border-slate-400 dark:border-slate-500 border-r border-slate-300 dark:border-slate-700 print:static print:border-l print:border-gray-400 print:p-0.5 print:text-[8pt] print:text-black">
+                    <td className="text-center px-2 py-2 text-xs font-bold font-mono bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border-l-2 border-slate-300 dark:border-slate-600 border-r border-slate-300 dark:border-slate-700 print:static print:border-l print:border-gray-400 print:p-0.5 print:text-[8pt] print:text-black">
                       {displayedStudents.reduce((sum, st) => sum + st.present, 0)}
                     </td>
-                    <td className="text-center px-2 py-2 text-xs font-semibold font-mono text-muted-foreground border-r border-slate-300 dark:border-slate-700 print:static print:p-0.5 print:text-[8pt] print:text-black print:border-gray-400">
+                    <td className="text-center px-2 py-2 text-xs font-semibold font-mono bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-r border-slate-300 dark:border-slate-700 print:static print:p-0.5 print:text-[8pt] print:text-black print:border-gray-400">
                       {displayedStudents.reduce((sum, st) => sum + st.total, 0)}
                     </td>
-                    <td className="text-center px-2 py-2 print:static print:p-0.5">
+                    <td className="text-center px-2 py-2 bg-slate-100 dark:bg-slate-800 print:static print:p-0.5">
                       {(() => {
                         const totalP = displayedStudents.reduce((sum, st) => sum + st.present, 0)
                         const totalAll = displayedStudents.reduce((sum, st) => sum + st.total, 0)
@@ -915,10 +947,10 @@ export default function AttendanceBook() {
                         return (
                           <span className={`inline-block px-1.5 py-0.5 rounded text-[11px] font-mono font-bold border print:text-[7.5pt] print:px-1 print:py-0 print:border-black/30 ${
                             avgPct >= 85 
-                              ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 print:bg-transparent print:text-black' 
+                              ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 print:bg-transparent print:text-black' 
                               : avgPct >= 75 
-                                ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20 print:bg-transparent print:text-black' 
-                                : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20 print:bg-rose-100 print:text-rose-900 print:font-black'
+                                ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30 print:bg-transparent print:text-black' 
+                                : 'bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/30 print:bg-rose-100 print:text-rose-900 print:font-black'
                           }`}>
                             {Math.round(avgPct)}%
                           </span>
@@ -957,13 +989,14 @@ export default function AttendanceBook() {
               {/* Repeating Institutional Header for Each Subject */}
               <div className="mb-4 border-b-2 border-black pb-3">
                 <div className="text-center">
-                  <h1 className="text-lg font-bold tracking-tight uppercase">Department of Computer Science &amp; Engineering</h1>
+                  <h1 className="text-lg font-bold tracking-tight uppercase">{item.department || 'Departmental Academic Record'}</h1>
                   <h2 className="text-xs font-semibold text-gray-800 mt-0.5">
                     Official Course Attendance Register &bull; Course {idx + 1} of {allSubjectsMatrices.length}
                   </h2>
                 </div>
                 <div className="grid grid-cols-2 text-[8.5pt] mt-3 gap-2 border border-black p-2.5 rounded bg-gray-50/50">
                   <div className="space-y-0.5">
+                    <p><span className="font-bold">Department:</span> {item.department}</p>
                     <p><span className="font-bold">Faculty / Teacher Name:</span> {item.teacherName}</p>
                     <p><span className="font-bold">Course Title:</span> {item.subject.name}</p>
                     <p><span className="font-bold">Course Code:</span> {item.subject.code}</p>

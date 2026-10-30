@@ -14,11 +14,6 @@ export interface ExcelSessionCol {
   label: string
 }
 
-export interface ExcelSessionCol {
-  id: string
-  label: string
-}
-
 export interface AttendanceExcelSubject {
   subjectName: string
   subjectCode: string
@@ -26,6 +21,7 @@ export interface AttendanceExcelSubject {
   semester?: string
   academicYear?: string
   teacherName?: string
+  department?: string
   rows: AttendanceRow[]
   sessions: ExcelSessionCol[]
 }
@@ -33,25 +29,29 @@ export interface AttendanceExcelSubject {
 /**
  * Builds standard Excel Array-of-Arrays (AOA) for an academic attendance register
  * following institutional college ledger formatting:
- * Line 1: Faculty / Teacher Name & Academic Year (e.g. 26-27)
- * Line 2: Course Title, Course Code, Semester, Class / Section
- * Line 3: [Blank separator]
- * Line 4: Matrix Column Headers (#, USN, Name, Dates..., Present, Total, %)
- * Line 5..N: Enrolled Student rows with attendance status
+ * Line 1: Department (e.g. Department of Information Science & Engineering)
+ * Line 2: Faculty / Teacher Name & Academic Year (e.g. 2026–27)
+ * Line 3: Course Title, Course Code, Semester, Class / Section
+ * Line 4: [Blank separator]
+ * Line 5: Matrix Column Headers (#, USN, Name, Dates..., Present, Total, %)
+ * Line 6..N: Enrolled Student rows with attendance status
  * Line N+1: Per-Session Total Present & Average Attendance
  */
 export function buildSubjectSheetAoa(subject: AttendanceExcelSubject): {
   aoa: (string | number)[][]
   cols: { wch: number }[]
 } {
+  const dept = subject.department || 'Department of Information Science & Engineering'
   const teacher = subject.teacherName || 'Faculty Instructor'
   const year = subject.academicYear || '2026–27'
   const sem = subject.semester || '—'
 
   const aoa: (string | number)[][] = [
-    // Line 1: Teacher name and Academic Year
+    // Line 1: Institutional Department
+    [`Department: ${dept}`],
+    // Line 2: Teacher name and Academic Year
     [`Faculty / Teacher Name: ${teacher}`, '', '', `Academic Year: ${year}`],
-    // Line 2: Course Title, Course Code, Semester, Class / Section
+    // Line 3: Course Title, Course Code, Semester, Class / Section
     [
       `Course Title: ${subject.subjectName}`,
       '',
@@ -60,7 +60,7 @@ export function buildSubjectSheetAoa(subject: AttendanceExcelSubject): {
       `Class / Section: ${subject.className}`,
     ],
     [], // Blank separator line before attendance table
-    // Line 4: Column Headers
+    // Line 5: Column Headers
     ['#', 'USN', 'Student Name', ...subject.sessions.map((s) => s.label), 'Present', 'Total', '%'],
   ]
 
@@ -121,7 +121,8 @@ export function exportAttendanceExcel(
   className?: string,
   teacherName?: string,
   academicYear?: string,
-  semester?: string
+  semester?: string,
+  department?: string
 ) {
   const wb = XLSX.utils.book_new()
 
@@ -135,6 +136,7 @@ export function exportAttendanceExcel(
         teacherName: teacherName || 'Faculty Instructor',
         academicYear: academicYear || '2026–27',
         semester: semester || '—',
+        department: department || 'Department of Information Science & Engineering',
       }
     : rowsOrSubject
 

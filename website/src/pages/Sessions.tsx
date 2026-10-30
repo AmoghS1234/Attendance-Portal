@@ -26,8 +26,6 @@ export default function Sessions() {
     setSelectedSubjectId,
     selectedSubBatchId,
     setSelectedSubBatchId,
-    isLiveSession,
-    setIsLiveSession,
     sessionDate,
     setSessionDate,
     modalLoading,
@@ -138,11 +136,11 @@ export default function Sessions() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold text-foreground tracking-tight">Attendance Sessions</h1>
+            <h1 className="text-2xl font-bold text-foreground tracking-tight">Class Sessions</h1>
             <Badge variant="secondary" size="sm">{sessions.length} Recorded</Badge>
           </div>
           <p className="text-muted-foreground mt-1 text-sm">
-            Monitor real-time live attendance windows, active student check-ins, and historical session logs
+            Audit logs of classroom hardware appliance sessions and recorded class lectures
           </p>
         </div>
         <Button
@@ -153,7 +151,7 @@ export default function Sessions() {
             setIsModalOpen(true)
           }}
         >
-          Start Session
+          Record Class
         </Button>
       </div>
 
@@ -223,8 +221,8 @@ export default function Sessions() {
       <Modal 
         isOpen={isModalOpen} 
         onClose={() => setIsModalOpen(false)} 
-        title={isLiveSession ? "Launch Live Attendance Session" : "Record Class / Lecture Session"}
-        subtitle={isLiveSession ? "Starts an active session for real-time appliance / Wi-Fi check-in" : "Logs a completed lecture into the Attendance Register for marking attendance"}
+        title="Record Class Session"
+        subtitle="Log a completed lecture or practical lab into the Attendance Register"
       >
         <div className="space-y-4">
           {modalError && (
@@ -233,40 +231,43 @@ export default function Sessions() {
             </div>
           )}
 
-          {/* Mode Switcher */}
+          {/* Workflow Architecture Notice */}
+          <div className="p-3 bg-secondary/50 border border-border rounded-lg text-xs space-y-1.5">
+            <div className="flex items-center justify-between">
+              <span className="font-semibold text-foreground flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+                Web Portal: Manual Register Log
+              </span>
+              <span className="text-[10px] font-mono text-muted-foreground uppercase tracking-wider bg-card border border-border px-1.5 py-0.5 rounded">
+                Portal Mode
+              </span>
+            </div>
+            <p className="text-[11px] text-muted-foreground leading-normal">
+              Physical classroom appliances automatically start and collect live attendance when the teacher taps their RFID card. Use this form to record a completed class session into the register.
+            </p>
+          </div>
+
+          {/* Operation Mode Selector */}
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
-              Session Type
+              Operation Mode
             </label>
             <div className="grid grid-cols-2 gap-2 p-1 bg-secondary rounded-lg border border-border">
-              <button
-                type="button"
-                onClick={() => setIsLiveSession(false)}
-                className={`py-2 px-3 text-xs font-semibold rounded-md transition-all cursor-pointer ${
-                  !isLiveSession
-                    ? 'bg-card text-foreground shadow-xs border border-border'
-                    : 'text-muted-foreground hover:text-foreground'
-                }`}
+              <div
+                className="py-2 px-3 text-xs font-semibold rounded-md bg-card text-foreground shadow-xs border border-border text-center"
               >
-                Record Completed Class
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsLiveSession(true)}
-                className={`py-2 px-3 text-xs font-semibold rounded-md transition-all cursor-pointer ${
-                  isLiveSession
-                    ? 'bg-primary text-primary-foreground shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground'
-                }`}
+                Record Class Session
+              </div>
+              <div
+                className="py-2 px-3 text-xs font-semibold rounded-md text-muted-foreground/60 text-center flex items-center justify-center gap-1.5 cursor-not-allowed select-none bg-muted/30"
+                title="Field appliances are triggered physically via RFID tap in classrooms. Remote web initiation is currently in development."
               >
-                Live Appliance Session
-              </button>
+                <span>Remote Trigger</span>
+                <span className="text-[9px] uppercase font-bold tracking-wider px-1.5 py-0.2 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                  In Dev
+                </span>
+              </div>
             </div>
-            <p className="text-[11px] text-muted-foreground mt-1.5">
-              {!isLiveSession 
-                ? "Creates a closed session column in the Attendance Register so you can record or edit student attendance without false live alarms."
-                : "Starts an active live session that listens for real-time check-ins from registered hardware appliances."}
-            </p>
           </div>
 
           <div>
@@ -316,22 +317,20 @@ export default function Sessions() {
             </select>
           </div>
 
-          {!isLiveSession && (
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
-                Session Date &amp; Time (Optional)
-              </label>
-              <input
-                type="datetime-local"
-                value={sessionDate}
-                onChange={(e) => setSessionDate(e.target.value)}
-                className="block w-full px-3 py-2 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary focus:border-primary text-sm font-mono"
-              />
-              <p className="text-[11px] text-muted-foreground mt-1">
-                Defaults to right now if left blank. Used for logging previous lectures or historical registers.
-              </p>
-            </div>
-          )}
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
+              Session Date &amp; Time (Optional)
+            </label>
+            <input
+              type="datetime-local"
+              value={sessionDate}
+              onChange={(e) => setSessionDate(e.target.value)}
+              className="block w-full px-3 py-2 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary focus:border-primary text-sm font-mono"
+            />
+            <p className="text-[11px] text-muted-foreground mt-1">
+              Defaults to right now if left blank. Used for logging previous lectures or historical registers.
+            </p>
+          </div>
 
           <div className="pt-3 flex gap-3">
             <Button
@@ -348,7 +347,7 @@ export default function Sessions() {
               disabled={!selectedSubjectId}
               onClick={startSession}
             >
-              {isLiveSession ? "Launch Live Session" : "Record Session"}
+              Record Class Session
             </Button>
           </div>
         </div>

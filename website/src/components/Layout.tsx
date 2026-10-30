@@ -37,7 +37,7 @@ export default function Layout() {
     {
       title: 'Field & Appliances',
       links: [
-        { path: '/sessions', label: 'Live Sessions', icon: Clock },
+        { path: '/sessions', label: 'Class Sessions', icon: Clock },
         { path: '/devices', label: 'Registered Devices', icon: Smartphone },
         { path: '/rfid', label: 'RFID Cards', icon: Tag },
       ]

@@ -508,7 +508,7 @@ export default function AttendanceBook() {
                           <span className="block font-mono text-[10px] font-bold text-foreground print:text-[7.5pt] print:leading-tight print:text-black">S{i + 1}</span>
                           <span className="block text-[10px] font-medium text-muted-foreground whitespace-nowrap print:text-[6.5pt] print:leading-tight print:text-gray-700">{sess.date}</span>
                           {sess.sub_batch_name && (
-                            <span className="block text-[8px] font-bold text-primary truncate max-w-[46px] mx-auto bg-primary/10 border border-primary/20 px-0.5 rounded print:max-w-none print:text-[6pt] print:leading-none print:border-gray-400 print:text-black">
+                            <span className="block text-[8px] font-bold text-primary truncate max-w-[46px] mx-auto bg-primary/10 border border-primary/20 px-0.5 rounded print:max-w-none print:text-[6pt] print:leading-none print:border-gray-400 print:text-black print:bg-transparent">
                               {sess.sub_batch_name}
                             </span>
                           )}
@@ -567,7 +567,7 @@ export default function AttendanceBook() {
                           <div className="flex items-center justify-between gap-1 min-w-0">
                             <span className="truncate text-xs print:text-[8pt]">{student.name}</span>
                             {student.sub_batches?.name && (
-                              <span className="text-[9px] px-1 py-0.2 rounded font-medium bg-secondary text-muted-foreground border border-border shrink-0 print:border-gray-400 print:text-black print:text-[6.5pt] print:px-0.5">
+                              <span className="text-[9px] px-1 py-0.2 rounded font-medium bg-secondary text-muted-foreground border border-border shrink-0 print:border-gray-400 print:text-black print:text-[6.5pt] print:px-0.5 print:bg-gray-100">
                                 {student.sub_batches.name}
                               </span>
                             )}

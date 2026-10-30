@@ -138,6 +138,25 @@
     margin: 8mm 6mm 10mm 6mm;
   }
 
+  /* Force theme variables to paper-white canvas in print even if user has dark mode active */
+  :root,
+  .dark,
+  html.dark,
+  body.dark {
+    --background: #ffffff !important;
+    --foreground: #000000 !important;
+    --card: #ffffff !important;
+    --card-foreground: #000000 !important;
+    --secondary: #f1f5f9 !important;
+    --secondary-foreground: #000000 !important;
+    --muted: #f8fafc !important;
+    --muted-foreground: #475569 !important;
+    --accent: #f1f5f9 !important;
+    --accent-foreground: #000000 !important;
+    --border: #cbd5e1 !important;
+    --input: #cbd5e1 !important;
+  }
+
   *, *:before, *:after {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;

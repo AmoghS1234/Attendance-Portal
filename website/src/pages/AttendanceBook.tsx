@@ -372,7 +372,21 @@ export default function AttendanceBook() {
 
               <div className="hidden sm:block h-4 w-px bg-border" />
 
-              {/* Compact Visual Legend */}
+              {/* Attendance Status Legend */}
+              <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
+                <span className="inline-flex items-center gap-1.5 font-medium">
+                  <span className="w-5 h-5 rounded font-mono font-extrabold text-[10px] flex items-center justify-center bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">P</span>
+                  <span>Present</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5 font-medium">
+                  <span className="w-5 h-5 rounded font-mono font-extrabold text-[10px] flex items-center justify-center bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30">A</span>
+                  <span>Absent</span>
+                </span>
+              </div>
+
+              <div className="hidden sm:block h-4 w-px bg-border" />
+
+              {/* Compact Visual Thresholds */}
               <div className="flex items-center gap-2.5 text-[11px] text-muted-foreground">
                 <span className="inline-flex items-center gap-1 font-medium">
                   <span className="w-2 h-2 rounded-full bg-emerald-500" />
@@ -578,14 +592,14 @@ export default function AttendanceBook() {
                               <button
                                 onClick={() => toggleAttendance(sess.id, student.usn)}
                                 disabled={!editMode || isToggling}
-                                className={`w-6 h-6 mx-auto rounded font-mono text-xs font-bold transition-all flex items-center justify-center select-none ${
+                                className={`w-6 h-6 mx-auto rounded font-mono text-xs font-extrabold transition-all flex items-center justify-center select-none shadow-2xs ${
                                   !editMode
                                     ? (present 
-                                        ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold' 
-                                        : 'text-muted-foreground/30 font-medium')
+                                        ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/40' 
+                                        : 'bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-500/30')
                                     : (present
-                                        ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 hover:bg-rose-500/20 hover:text-rose-600 cursor-pointer'
-                                        : 'bg-secondary text-muted-foreground/60 border border-border hover:bg-emerald-500/20 hover:text-emerald-600 cursor-pointer')
+                                        ? 'bg-emerald-500/30 text-emerald-700 dark:text-emerald-300 border border-emerald-500/60 hover:bg-rose-500/30 hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer ring-1 ring-emerald-500/30'
+                                        : 'bg-rose-500/20 text-rose-700 dark:text-rose-400 border border-rose-500/50 hover:bg-emerald-500/30 hover:text-emerald-700 dark:hover:text-emerald-300 cursor-pointer ring-1 ring-rose-500/30')
                                 }`}
                                 title={
                                   !editMode 

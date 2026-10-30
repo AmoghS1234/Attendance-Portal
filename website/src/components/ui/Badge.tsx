@@ -13,7 +13,7 @@ export const Badge: React.FC<BadgeProps> = ({
   ...props
 }) => {
   const baseStyles =
-    'inline-flex items-center font-semibold rounded-md transition-colors'
+    'inline-flex items-center font-bold rounded-md transition-colors tracking-tight'
 
   const sizeStyles = {
     sm: 'text-[11px] px-2 py-0.5',
@@ -22,19 +22,19 @@ export const Badge: React.FC<BadgeProps> = ({
 
   const variantStyles = {
     default:
-      'bg-secondary text-secondary-foreground border border-border/70',
+      'bg-secondary text-foreground border border-border font-bold',
     primary:
-      'bg-foreground/10 text-foreground border border-foreground/20 font-semibold',
+      'bg-primary/10 text-primary border border-primary/25 font-bold',
     secondary:
-      'bg-secondary text-secondary-foreground border border-border/70',
+      'bg-secondary text-foreground border border-border font-bold',
     success:
-      'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20',
+      'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30 font-bold',
     warning:
-      'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20',
+      'bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 font-bold',
     destructive:
-      'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20',
+      'bg-rose-500/15 text-rose-800 dark:text-rose-300 border border-rose-500/30 font-bold',
     outline:
-      'border border-border text-foreground bg-transparent',
+      'border border-border text-foreground bg-transparent font-bold',
   }
 
   return (

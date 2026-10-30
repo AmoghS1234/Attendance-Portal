@@ -140,16 +140,16 @@ export default function Students() {
     }] : []),
     { 
       header: 'USN', 
-      accessor: (s) => <span className="font-mono text-xs font-semibold text-primary">{s.usn}</span> 
+      accessor: (s) => <span className="font-mono text-xs font-bold text-primary">{s.usn}</span> 
     },
     { 
       header: 'Student Name', 
-      accessor: (s) => <span className="font-medium text-foreground text-sm">{s.name}</span> 
+      accessor: (s) => <span className="font-bold text-foreground text-sm">{s.name}</span> 
     },
     { 
       header: 'Class / Section', 
       accessor: (s) => s.classes?.name ? (
-        <span className="text-xs text-foreground font-semibold bg-secondary/80 px-2 py-0.5 rounded border border-border">
+        <span className="text-xs text-foreground font-bold bg-secondary px-2.5 py-0.5 rounded border border-border">
           {s.classes.name}
         </span>
       ) : (
@@ -161,7 +161,7 @@ export default function Students() {
       accessor: (s) => s.sub_batches?.name ? (
         <Badge variant="default" size="sm">{s.sub_batches.name}</Badge>
       ) : (
-        <span className="text-muted-foreground text-xs">—</span>
+        <span className="text-muted-foreground text-xs font-semibold">—</span>
       ) 
     },
     { 
@@ -171,7 +171,7 @@ export default function Students() {
         if (device) {
           if (user?.role === 'admin') {
             return (
-              <span className="font-mono text-[11px] text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
+              <span className="font-mono text-xs font-bold text-emerald-800 dark:text-emerald-300 bg-emerald-500/15 px-2 py-0.5 rounded border border-emerald-500/30">
                 {device.mac_address}
               </span>
             )

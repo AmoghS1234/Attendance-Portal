@@ -51,7 +51,7 @@ export default function Subjects() {
     },
     { 
       header: 'Course Title', 
-      accessor: (s) => <span className="font-semibold text-foreground text-sm">{s.name}</span> 
+      accessor: (s) => <span className="font-bold text-foreground text-sm">{s.name}</span> 
     },
     { 
       header: 'Enrolled Classes', 
@@ -83,9 +83,9 @@ export default function Subjects() {
         const coTeachers = s.subject_teachers?.map(st => st.users?.name).filter(Boolean) || []
         return (
           <div>
-            <span className="text-sm font-medium text-foreground block">{s.users?.name || '—'}</span>
+            <span className="text-sm font-semibold text-foreground block">{s.users?.name || '—'}</span>
             {coTeachers.length > 0 && (
-              <span className="text-[11px] text-muted-foreground block">
+              <span className="text-xs text-muted-foreground font-medium block">
                 + {coTeachers.join(', ')} (Co-Faculty)
               </span>
             )}

@@ -76,7 +76,21 @@ export default function AttendanceBook() {
 
   const totalStudents = studentStats.length
   const totalSessions = matrix?.sessions.length || 0
-  const activeTeacherName = currentSubject?.users?.name || user?.name || 'Faculty Instructor'
+  const getSubjectTeacherName = () => {
+    if (currentSubject?.users?.name && currentSubject.users.name.toLowerCase() !== currentSubject.name.toLowerCase()) {
+      return currentSubject.users.name
+    }
+    const stTeachers = currentSubject?.subject_teachers?.map(st => st.users?.name).filter(Boolean) as string[] || []
+    const validStTeachers = stTeachers.filter(name => name.toLowerCase() !== currentSubject?.name?.toLowerCase())
+    if (validStTeachers.length > 0) {
+      return validStTeachers.join(' & ')
+    }
+    if (user?.name && user.name.toLowerCase() !== currentSubject?.name?.toLowerCase()) {
+      return user.name
+    }
+    return currentSubject?.users?.name || user?.name || 'Faculty Instructor'
+  }
+  const activeTeacherName = getSubjectTeacherName()
   const activeDepartment = getDepartment(
     formatSubjectClass(currentSubject),
     currentSubject?.code,
@@ -344,21 +358,21 @@ export default function AttendanceBook() {
 
       {/* Official Academic Register Header Dossier (Noticeable, Distinguished Academic Block) */}
       {currentSubject && (
-        <div className="print:hidden bg-card border-2 border-border/80 dark:border-slate-700 rounded-xl p-4 sm:p-5 card-depth shadow-sm relative overflow-hidden">
+        <div className="print:hidden bg-card border-2 border-border/80 dark:border-slate-700 rounded-xl p-5 sm:p-6 card-depth shadow-sm relative overflow-hidden">
           {/* Subtle Institutional Accent Bar */}
           <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-600 via-indigo-600 to-primary" />
 
           {/* Top Banner: Department & Academic Year */}
           <div className="flex flex-wrap items-center justify-between gap-3 pb-3 mb-4 border-b border-border/80">
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-lg bg-blue-600/10 dark:bg-blue-500/20 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold text-xs shrink-0 border border-blue-600/20">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-blue-600/10 dark:bg-blue-500/20 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold shrink-0 border border-blue-600/20">
                 <GraduationCap className="w-5 h-5" />
               </div>
               <div>
                 <p className="text-[10px] uppercase tracking-wider font-extrabold text-blue-700 dark:text-blue-400">
                   Institutional Academic Record
                 </p>
-                <h2 className="text-sm sm:text-base font-extrabold text-foreground tracking-tight">
+                <h2 className="text-base sm:text-lg lg:text-xl font-black text-foreground tracking-tight">
                   {activeDepartment}
                 </h2>
               </div>
@@ -368,78 +382,78 @@ export default function AttendanceBook() {
               <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
                 Academic Year:
               </span>
-              <span className="font-mono text-xs font-bold px-2.5 py-1 rounded-md bg-secondary text-foreground border border-border">
+              <span className="font-mono text-xs font-bold px-3 py-1 rounded-md bg-secondary text-foreground border border-border">
                 {academicYear}
               </span>
             </div>
           </div>
 
-          {/* Prominent Attribute Panels */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-            {/* 1. Course Information (Prominent / Highlighted) */}
-            <div className="p-3 rounded-lg bg-secondary/60 dark:bg-slate-800/60 border border-border flex flex-col justify-between">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                <BookOpen className="w-3.5 h-3.5 text-primary" /> Course
+          {/* Prominent Attribute Panels (Larger, High Stature) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            {/* 1. Course Information (Prominent / Bold) */}
+            <div className="p-4 rounded-xl bg-secondary/60 dark:bg-slate-800/60 border border-border flex flex-col justify-between">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                <BookOpen className="w-4 h-4 text-primary" /> Course
               </span>
-              <div className="mt-1.5">
-                <p className="text-sm sm:text-base font-extrabold text-foreground leading-snug truncate" title={currentSubject.name}>
+              <div className="mt-2">
+                <p className="text-lg sm:text-xl font-black text-foreground leading-snug truncate" title={currentSubject.name}>
                   {currentSubject.name}
                 </p>
-                <span className="inline-block mt-1 font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">
+                <span className="inline-block mt-1.5 font-mono text-xs font-black px-2.5 py-0.5 rounded-md bg-primary/10 text-primary border border-primary/20">
                   {currentSubject.code}
                 </span>
               </div>
             </div>
 
-            {/* 2. Faculty / Teacher */}
-            <div className="p-3 rounded-lg bg-secondary/60 dark:bg-slate-800/60 border border-border flex flex-col justify-between">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                <User className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" /> Faculty / Teacher
+            {/* 2. Faculty / Teacher (Prominent / Bold) */}
+            <div className="p-4 rounded-xl bg-secondary/60 dark:bg-slate-800/60 border border-border flex flex-col justify-between">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                <User className="w-4 h-4 text-blue-600 dark:text-blue-400" /> Faculty / Teacher
               </span>
-              <div className="mt-1.5">
-                <p className="text-sm sm:text-base font-extrabold text-foreground truncate" title={activeTeacherName}>
+              <div className="mt-2">
+                <p className="text-lg sm:text-xl font-black text-foreground truncate" title={activeTeacherName}>
                   {activeTeacherName}
                 </p>
-                <p className="text-[11px] text-muted-foreground mt-0.5 font-medium">
+                <p className="text-xs text-muted-foreground mt-1 font-semibold">
                   Course Instructor
                 </p>
               </div>
             </div>
 
-            {/* 3. Semester & Section / Class */}
-            <div className="p-3 rounded-lg bg-secondary/60 dark:bg-slate-800/60 border border-border flex flex-col justify-between">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                <Layers className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> Class &amp; Semester
+            {/* 3. Semester & Section / Class (Prominent / Bold) */}
+            <div className="p-4 rounded-xl bg-secondary/60 dark:bg-slate-800/60 border border-border flex flex-col justify-between">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                <Layers className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /> Class &amp; Semester
               </span>
-              <div className="mt-1.5">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="font-bold text-xs px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
+              <div className="mt-2">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-extrabold text-xs px-2.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30">
                     {getSemester(formatSubjectClass(currentSubject))}
                   </span>
-                  <span className="font-mono text-xs font-bold text-foreground truncate max-w-[140px]" title={formatSubjectClass(currentSubject)}>
+                  <span className="font-mono text-base sm:text-lg font-black text-foreground truncate max-w-[150px]" title={formatSubjectClass(currentSubject)}>
                     {formatSubjectClass(currentSubject)}
                   </span>
                 </div>
-                <p className="text-[11px] text-muted-foreground mt-1">
+                <p className="text-xs text-muted-foreground mt-1 font-semibold">
                   Enrolled Section / Classes
                 </p>
               </div>
             </div>
 
             {/* 4. Active Scope & Students */}
-            <div className="p-3 rounded-lg bg-secondary/60 dark:bg-slate-800/60 border border-border flex flex-col justify-between">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                <Users className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" /> Roster Scope
+            <div className="p-4 rounded-xl bg-secondary/60 dark:bg-slate-800/60 border border-border flex flex-col justify-between">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                <Users className="w-4 h-4 text-indigo-600 dark:text-indigo-400" /> Roster Scope
               </span>
-              <div className="mt-1.5">
-                <p className="text-xs font-bold text-foreground">
+              <div className="mt-2">
+                <p className="text-base sm:text-lg font-black text-foreground truncate">
                   {selectedBatchFilter === 'ALL'
                     ? `All Batches (${totalStudents})`
                     : selectedBatchFilter === 'NO_BATCH'
                       ? 'Unassigned to Batch'
                       : (availableBatches.find(b => b.id === selectedBatchFilter)?.name || selectedBatchFilter)}
                 </p>
-                <p className="text-[11px] text-muted-foreground mt-0.5">
+                <p className="text-xs text-muted-foreground mt-1 font-semibold">
                   {displayedStudents.length} of {totalStudents} students listed
                 </p>
               </div>
@@ -448,115 +462,105 @@ export default function AttendanceBook() {
         </div>
       )}
 
-      {/* 4 Executive Metric Tiles with Clear Academic Terminology */}
+      {/* 4 Sleek, Compact Metric Tiles (Smaller, Balanced Secondary Visual Weight) */}
       {matrix && (
-        <div className="print:hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="print:hidden grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
           {/* 1. Total Students */}
-          <div className="bg-card border border-border rounded-xl p-4 card-depth flex flex-col justify-between hover:border-border/80 transition-colors">
-            <div className="flex items-start justify-between">
-              <span className="text-[11px] uppercase font-bold tracking-wider text-muted-foreground">
+          <div className="bg-card border border-border/80 rounded-lg py-2.5 px-3.5 card-depth flex items-center justify-between hover:border-border transition-colors">
+            <div>
+              <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground block">
                 Total Students
               </span>
-              <div className="w-7 h-7 rounded-lg bg-secondary border border-border/80 flex items-center justify-center text-muted-foreground shrink-0">
-                <Users className="w-3.5 h-3.5" />
+              <div className="flex items-baseline gap-1.5 mt-0.5">
+                <span className="text-lg sm:text-xl font-bold font-mono text-foreground tracking-tight">
+                  {totalStudents}
+                </span>
+                <span className="text-[11px] text-muted-foreground truncate max-w-[90px]" title={formatSubjectClass(currentSubject)}>
+                  enrolled
+                </span>
               </div>
             </div>
-            <div className="mt-2.5">
-              <span className="text-2xl font-bold font-mono text-foreground tracking-tight">
-                {totalStudents}
-              </span>
-              <p className="text-xs text-muted-foreground mt-0.5 truncate" title={formatSubjectClass(currentSubject)}>
-                {formatSubjectClass(currentSubject)} enrolled
-              </p>
+            <div className="w-7 h-7 rounded-md bg-secondary/70 border border-border/80 flex items-center justify-center text-muted-foreground shrink-0">
+              <Users className="w-3.5 h-3.5" />
             </div>
           </div>
 
           {/* 2. Classes Conducted */}
-          <div className="bg-card border border-border rounded-xl p-4 card-depth flex flex-col justify-between hover:border-border/80 transition-colors">
-            <div className="flex items-start justify-between">
-              <span className="text-[11px] uppercase font-bold tracking-wider text-muted-foreground">
-                Classes Conducted
+          <div className="bg-card border border-border/80 rounded-lg py-2.5 px-3.5 card-depth flex items-center justify-between hover:border-border transition-colors">
+            <div>
+              <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground block">
+                Classes Held
               </span>
-              <div className="w-7 h-7 rounded-lg bg-secondary border border-border/80 flex items-center justify-center text-muted-foreground shrink-0">
-                <Calendar className="w-3.5 h-3.5" />
+              <div className="flex items-baseline gap-1.5 mt-0.5">
+                <span className="text-lg sm:text-xl font-bold font-mono text-foreground tracking-tight">
+                  {totalSessions}
+                </span>
+                <span className="text-[11px] text-muted-foreground">
+                  {totalSessions === 1 ? 'class' : 'classes'}
+                </span>
               </div>
             </div>
-            <div className="mt-2.5">
-              <span className="text-2xl font-bold font-mono text-foreground tracking-tight">
-                {totalSessions}
-              </span>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                {totalSessions === 0 ? 'No classes conducted yet' : `${totalSessions} classes held`}
-              </p>
+            <div className="w-7 h-7 rounded-md bg-secondary/70 border border-border/80 flex items-center justify-center text-muted-foreground shrink-0">
+              <Calendar className="w-3.5 h-3.5" />
             </div>
           </div>
 
           {/* 3. Average Attendance */}
-          <div className="bg-card border border-border rounded-xl p-4 card-depth flex flex-col justify-between hover:border-border/80 transition-colors">
-            <div className="flex items-start justify-between">
-              <span className="text-[11px] uppercase font-bold tracking-wider text-muted-foreground">
+          <div className="bg-card border border-border/80 rounded-lg py-2.5 px-3.5 card-depth flex items-center justify-between hover:border-border transition-colors">
+            <div>
+              <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground block">
                 Average Attendance
               </span>
-              <div className="w-7 h-7 rounded-lg bg-secondary border border-border/80 flex items-center justify-center text-muted-foreground shrink-0">
-                <TrendingUp className="w-3.5 h-3.5" />
-              </div>
-            </div>
-            <div className="mt-2.5">
-              <div className="flex items-baseline gap-2">
-                <span className="text-2xl font-bold font-mono text-foreground tracking-tight">
+              <div className="flex items-baseline gap-1.5 mt-0.5">
+                <span className="text-lg sm:text-xl font-bold font-mono text-foreground tracking-tight">
                   {classAverage !== null ? `${classAverage}%` : '—'}
                 </span>
                 {classAverage !== null && (
-                  <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md border ${
+                  <span className={`text-[9px] font-bold px-1.5 py-0.2 rounded border ${
                     classAverage >= 85 
                       ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30' 
                       : classAverage >= 75 
                         ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30' 
                         : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30'
                   }`}>
-                    {classAverage >= 75 ? 'Meets req.' : 'Below 75%'}
+                    {classAverage >= 75 ? 'Valid' : '< 75%'}
                   </span>
                 )}
               </div>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                {classAverage !== null ? 'Institutional threshold: 75%' : 'Awaiting first session'}
-              </p>
+            </div>
+            <div className="w-7 h-7 rounded-md bg-secondary/70 border border-border/80 flex items-center justify-center text-muted-foreground shrink-0">
+              <TrendingUp className="w-3.5 h-3.5" />
             </div>
           </div>
 
           {/* 4. Attendance Shortage (< 75%) */}
-          <div className={`bg-card border rounded-xl p-4 card-depth flex flex-col justify-between transition-colors ${
-            defaultersCount > 0 && totalSessions > 0 ? 'border-rose-500/40 dark:border-rose-500/30' : 'border-border'
+          <div className={`bg-card border rounded-lg py-2.5 px-3.5 card-depth flex items-center justify-between transition-colors ${
+            defaultersCount > 0 && totalSessions > 0 ? 'border-rose-500/40 dark:border-rose-500/30' : 'border-border/80'
           }`}>
-            <div className="flex items-start justify-between">
-              <span className="text-[11px] uppercase font-bold tracking-wider text-muted-foreground">
-                Attendance Shortage (&lt; 75%)
+            <div>
+              <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground block">
+                Shortage (&lt; 75%)
               </span>
-              <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
-                defaultersCount > 0 && totalSessions > 0 ? 'bg-rose-500/10 text-rose-500 border border-rose-500/30' : 'bg-secondary text-muted-foreground border border-border/80'
-              }`}>
-                <AlertTriangle className="w-3.5 h-3.5" />
-              </div>
-            </div>
-            <div className="mt-2.5">
-              <div className="flex items-baseline gap-2">
-                <span className={`text-2xl font-bold font-mono tracking-tight ${defaultersCount > 0 && totalSessions > 0 ? 'text-rose-500' : 'text-foreground'}`}>
+              <div className="flex items-baseline gap-1.5 mt-0.5">
+                <span className={`text-lg sm:text-xl font-bold font-mono tracking-tight ${defaultersCount > 0 && totalSessions > 0 ? 'text-rose-500' : 'text-foreground'}`}>
                   {defaultersCount}
                 </span>
-                <span className="text-xs text-muted-foreground">
-                  {totalSessions === 0 ? 'Pending sessions' : 'Students < 75%'}
-                </span>
+                {defaultersCount > 0 && totalSessions > 0 ? (
+                  <button
+                    onClick={() => setShowDefaultersOnly(!showDefaultersOnly)}
+                    className="text-[10px] text-rose-600 dark:text-rose-400 font-bold hover:underline cursor-pointer"
+                  >
+                    {showDefaultersOnly ? 'Show all' : 'Filter →'}
+                  </button>
+                ) : (
+                  <span className="text-[10.5px] text-muted-foreground">All eligible</span>
+                )}
               </div>
-              {defaultersCount > 0 && totalSessions > 0 ? (
-                <button
-                  onClick={() => setShowDefaultersOnly(!showDefaultersOnly)}
-                  className="mt-1 text-xs text-rose-600 dark:text-rose-400 font-semibold hover:underline text-left cursor-pointer block"
-                >
-                  {showDefaultersOnly ? 'Show all students' : 'Filter shortage roster →'}
-                </button>
-              ) : (
-                <p className="text-xs text-muted-foreground mt-0.5">All enrolled students compliant</p>
-              )}
+            </div>
+            <div className={`w-7 h-7 rounded-md flex items-center justify-center shrink-0 ${
+              defaultersCount > 0 && totalSessions > 0 ? 'bg-rose-500/10 text-rose-500 border border-rose-500/30' : 'bg-secondary/70 text-muted-foreground border border-border/80'
+            }`}>
+              <AlertTriangle className="w-3.5 h-3.5" />
             </div>
           </div>
         </div>
@@ -637,13 +641,13 @@ export default function AttendanceBook() {
                 <div className="hidden sm:block h-4 w-px bg-border" />
 
                 {/* Attendance Status Legend */}
-                <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
-                  <span className="inline-flex items-center gap-1.5 font-medium">
-                    <span className="w-5 h-5 rounded font-mono font-extrabold text-[10px] flex items-center justify-center bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">P</span>
+                <div className="flex items-center gap-3 text-xs font-semibold text-muted-foreground">
+                  <span className="inline-flex items-center gap-1.5 font-bold">
+                    <span className="w-5 h-5 rounded font-mono font-black text-xs flex items-center justify-center bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border border-emerald-500/40">P</span>
                     <span>Present</span>
                   </span>
-                  <span className="inline-flex items-center gap-1.5 font-medium">
-                    <span className="w-5 h-5 rounded font-mono font-extrabold text-[10px] flex items-center justify-center bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30">A</span>
+                  <span className="inline-flex items-center gap-1.5 font-bold">
+                    <span className="w-5 h-5 rounded font-mono font-black text-xs flex items-center justify-center bg-rose-500/20 text-rose-800 dark:text-rose-300 border border-rose-500/40">A</span>
                     <span>Absent</span>
                   </span>
                 </div>
@@ -651,17 +655,17 @@ export default function AttendanceBook() {
                 <div className="hidden sm:block h-4 w-px bg-border" />
 
                 {/* Compact Visual Thresholds */}
-                <div className="flex items-center gap-2.5 text-[11px] text-muted-foreground">
-                  <span className="inline-flex items-center gap-1 font-medium">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                <div className="flex items-center gap-2.5 text-xs font-semibold text-muted-foreground">
+                  <span className="inline-flex items-center gap-1.5 font-bold">
+                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
                     <span>&ge;85%</span>
                   </span>
-                  <span className="inline-flex items-center gap-1 font-medium">
-                    <span className="w-2 h-2 rounded-full bg-amber-500" />
+                  <span className="inline-flex items-center gap-1.5 font-bold">
+                    <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
                     <span>75–84%</span>
                   </span>
-                  <span className="inline-flex items-center gap-1 font-medium">
-                    <span className="w-2 h-2 rounded-full bg-rose-500" />
+                  <span className="inline-flex items-center gap-1.5 font-bold">
+                    <span className="w-2.5 h-2.5 rounded-full bg-rose-500" />
                     <span>&lt;75%</span>
                   </span>
                 </div>
@@ -808,19 +812,19 @@ export default function AttendanceBook() {
                           </td>
 
                           {/* 2. USN */}
-                          <td className="px-3 py-1.5 font-mono text-xs font-semibold text-foreground sticky left-[38px] z-20 bg-card border-r border-slate-300 dark:border-slate-700 print:static print:bg-transparent print:text-black print:p-0.5 print:text-[8pt] print:whitespace-nowrap print:border-gray-400">
+                          <td className="px-3 py-1.5 font-mono text-xs font-bold text-foreground sticky left-[38px] z-20 bg-card border-r border-slate-300 dark:border-slate-700 print:static print:bg-transparent print:text-black print:p-0.5 print:text-[8pt] print:whitespace-nowrap print:border-gray-400">
                             {student.usn}
                           </td>
 
                           {/* 3. Name */}
                           <td 
-                            className="px-3.5 py-1.5 text-foreground font-medium sticky left-[148px] z-20 bg-card border-r-2 border-slate-300 dark:border-slate-700 print:static print:bg-transparent print:text-black print:p-0.5 max-w-[180px] print:max-w-[125px] truncate print:border-gray-400" 
+                            className="px-3.5 py-1.5 text-foreground font-semibold sticky left-[148px] z-20 bg-card border-r-2 border-slate-300 dark:border-slate-700 print:static print:bg-transparent print:text-black print:p-0.5 max-w-[180px] print:max-w-[125px] truncate print:border-gray-400" 
                             title={student.name}
                           >
                             <div className="flex items-center justify-between gap-1 min-w-0">
-                              <span className="truncate text-xs print:text-[8pt]">{student.name}</span>
+                              <span className="truncate text-xs font-semibold print:text-[8pt]">{student.name}</span>
                               {student.sub_batches?.name && (
-                                <span className="text-[9px] px-1 py-0.2 rounded font-medium bg-secondary text-muted-foreground border border-slate-300 dark:border-slate-700 shrink-0 print:border-gray-400 print:text-black print:text-[6.5pt] print:px-0.5 print:bg-gray-100">
+                                <span className="text-[9px] px-1 py-0.2 rounded font-bold bg-secondary text-foreground border border-slate-300 dark:border-slate-700 shrink-0 print:border-gray-400 print:text-black print:text-[6.5pt] print:px-0.5 print:bg-gray-100">
                                   {student.sub_batches.name}
                                 </span>
                               )}

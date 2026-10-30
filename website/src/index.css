@@ -46,12 +46,12 @@
     --secondary: #f1f5f9; /* Slate-100 */
     --secondary-foreground: #090d16;
     --muted: #f8fafc;
-    --muted-foreground: #64748b; /* Slate-500 */
+    --muted-foreground: #475569; /* Slate-600 for high-contrast, effortless legibility */
     --accent: #f1f5f9;
     --accent-foreground: #090d16;
     --destructive: #dc2626; /* Crimson Red-600 */
     --destructive-foreground: #ffffff;
-    --border: #e2e8f0; /* Hairline slate-200 divider */
+    --border: #cbd5e1; /* Slate-300 for distinct, crisp boundaries */
     --input: #cbd5e1;
     --ring: #2563eb;
     --radius: 0.625rem; /* Clean 10px enterprise radius */
@@ -59,23 +59,23 @@
 
   .dark {
     --background: #090a0f; /* Deep obsidian nocturnal canvas */
-    --foreground: #f1f5f9; /* Crisp Slate-100 typography */
+    --foreground: #f8fafc; /* Crisp Slate-50 typography */
     --card: #11141d; /* Distinct elevated card surface that does not blend */
-    --card-foreground: #f1f5f9;
+    --card-foreground: #f8fafc;
     --popover: #11141d;
-    --popover-foreground: #f1f5f9;
+    --popover-foreground: #f8fafc;
     --primary: #f8fafc; /* Crisp, dignified contrast */
     --primary-foreground: #090a0f;
     --secondary: #1a202e; /* Milled surface for pills and secondary buttons */
-    --secondary-foreground: #f1f5f9;
+    --secondary-foreground: #f8fafc;
     --muted: #151a26;
     --muted-foreground: #94a3b8; /* Slate-400 */
     --accent: #1e2536;
-    --accent-foreground: #f1f5f9;
+    --accent-foreground: #f8fafc;
     --destructive: #ef4444; /* Clean Red */
     --destructive-foreground: #ffffff;
-    --border: #283348; /* High-definition perimeter border with unmistakable contrast */
-    --input: #283348;
+    --border: #2e384d; /* High-definition perimeter border with unmistakable contrast */
+    --input: #2e384d;
     --ring: #3b82f6;
   }
 }
@@ -87,14 +87,14 @@
   body {
     @apply bg-background text-foreground transition-colors duration-200;
     font-family: var(--font-sans);
-    letter-spacing: -0.011em;
+    letter-spacing: -0.006em;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     min-height: 100vh;
   }
   h1, h2, h3, h4, h5, h6 {
     font-family: var(--font-heading);
-    letter-spacing: -0.022em;
+    letter-spacing: -0.02em;
     font-weight: 700;
   }
 }

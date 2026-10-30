@@ -26,7 +26,7 @@ export const CardTitle = forwardRef<HTMLHeadingElement, React.HTMLAttributes<HTM
   ({ className = '', ...props }, ref) => (
     <h3
       ref={ref}
-      className={`text-base font-semibold text-foreground tracking-tight ${className}`}
+      className={`text-base sm:text-lg font-bold text-foreground tracking-tight ${className}`}
       {...props}
     />
   )
@@ -37,7 +37,7 @@ export const CardDescription = forwardRef<HTMLParagraphElement, React.HTMLAttrib
   ({ className = '', ...props }, ref) => (
     <p
       ref={ref}
-      className={`text-xs text-muted-foreground ${className}`}
+      className={`text-xs sm:text-sm font-medium text-muted-foreground ${className}`}
       {...props}
     />
   )

@@ -120,7 +120,7 @@ export default function Layout() {
         <nav className="flex-1 px-3 py-4 space-y-4 overflow-y-auto mt-6 md:mt-0">
           {sections.map((section) => (
             <div key={section.title} className="space-y-1">
-              <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/80 mb-1.5">
+              <p className="px-3 text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground mb-1.5">
                 {section.title}
               </p>
               {section.links.map((link) => {
@@ -130,10 +130,10 @@ export default function Layout() {
                     key={link.path}
                     to={link.path}
                     onClick={() => setIsMobileMenuOpen(false)}
-                    className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition-all duration-150 ${
+                    className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-semibold transition-all duration-150 ${
                       isActive 
-                        ? 'bg-primary text-primary-foreground shadow-xs' 
-                        : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
+                        ? 'bg-primary text-primary-foreground font-bold shadow-xs' 
+                        : 'text-foreground/75 dark:text-foreground/80 hover:bg-secondary hover:text-foreground'
                     }`}
                   >
                     <link.icon className="w-4 h-4 shrink-0" />
@@ -146,14 +146,14 @@ export default function Layout() {
         </nav>
 
         <div className="p-3 border-t border-border mt-auto bg-card">
-          <div className="flex items-center justify-between p-2 rounded-lg bg-secondary/40 border border-border/50">
+          <div className="flex items-center justify-between p-2 rounded-lg bg-secondary/50 border border-border">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="w-8 h-8 rounded-full bg-primary text-primary-foreground font-bold text-xs flex items-center justify-center shrink-0">
                 {user.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
               </div>
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-foreground truncate">{user.name}</p>
-                <p className="text-[11px] text-muted-foreground capitalize">{user.role}</p>
+                <p className="text-xs font-bold text-foreground truncate">{user.name}</p>
+                <p className="text-xs text-muted-foreground font-medium capitalize">{user.role}</p>
               </div>
             </div>
             <button 

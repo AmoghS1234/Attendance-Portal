@@ -50,30 +50,30 @@
     --destructive: #dc2626; /* Crimson Red-600 */
     --destructive-foreground: #ffffff;
     --border: #e2e8f0; /* Hairline slate-200 divider */
-    --input: #e2e8f0;
+    --input: #cbd5e1;
     --ring: #2563eb;
-    --radius: 0.5rem; /* Clean 8px enterprise radius */
+    --radius: 0.625rem; /* Clean 10px enterprise radius */
   }
 
   .dark {
-    --background: #09090b; /* True modern obsidian canvas */
-    --foreground: #f4f4f5; /* Crisp Zinc-100 typography */
-    --card: #121215; /* Matte elevated charcoal surface */
-    --card-foreground: #f4f4f5;
-    --popover: #121215;
-    --popover-foreground: #f4f4f5;
-    --primary: #f4f4f5; /* Crisp, dignified contrast */
-    --primary-foreground: #09090b;
-    --secondary: #1a1a20; /* Dark charcoal surface */
-    --secondary-foreground: #f4f4f5;
-    --muted: #18181c;
-    --muted-foreground: #9ca3af; /* Muted zinc-400 */
-    --accent: #27272a;
-    --accent-foreground: #f4f4f5;
+    --background: #090a0f; /* Deep obsidian nocturnal canvas */
+    --foreground: #f1f5f9; /* Crisp Slate-100 typography */
+    --card: #11141d; /* Distinct elevated card surface that does not blend */
+    --card-foreground: #f1f5f9;
+    --popover: #11141d;
+    --popover-foreground: #f1f5f9;
+    --primary: #f8fafc; /* Crisp, dignified contrast */
+    --primary-foreground: #090a0f;
+    --secondary: #1a202e; /* Milled surface for pills and secondary buttons */
+    --secondary-foreground: #f1f5f9;
+    --muted: #151a26;
+    --muted-foreground: #94a3b8; /* Slate-400 */
+    --accent: #1e2536;
+    --accent-foreground: #f1f5f9;
     --destructive: #ef4444; /* Clean Red */
     --destructive-foreground: #ffffff;
-    --border: #26262b; /* Subtle 1px hairline border */
-    --input: #26262b;
+    --border: #283348; /* High-definition perimeter border with unmistakable contrast */
+    --input: #283348;
     --ring: #3b82f6;
   }
 }
@@ -95,6 +95,14 @@
     letter-spacing: -0.022em;
     font-weight: 700;
   }
+}
+
+/* Card & Container Professional Elevation */
+.card-depth {
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05), 0 1px 2px -1px rgba(0, 0, 0, 0.05);
+}
+.dark .card-depth {
+  box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.06);
 }
 
 /* Custom scrollbar */

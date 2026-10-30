@@ -4,7 +4,7 @@ export const Card = forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivEleme
   ({ className = '', ...props }, ref) => (
     <div
       ref={ref}
-      className={`bg-card text-card-foreground border border-border rounded-xl shadow-xs overflow-hidden ${className}`}
+      className={`bg-card text-card-foreground border border-border rounded-xl card-depth overflow-hidden transition-colors ${className}`}
       {...props}
     />
   )

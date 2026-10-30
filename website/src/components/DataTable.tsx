@@ -23,7 +23,7 @@ export default function DataTable<T>({ data, columns, emptyMessage = 'No records
   }
 
   return (
-    <div className="bg-card border border-border rounded-xl overflow-hidden shadow-xs">
+    <div className="bg-card border border-border rounded-xl overflow-hidden card-depth">
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm text-foreground whitespace-nowrap">
           <thead className="bg-secondary/60 text-[11px] uppercase tracking-wider text-muted-foreground font-semibold border-b border-border">

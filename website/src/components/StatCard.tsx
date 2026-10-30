@@ -17,11 +17,11 @@ export default function StatCard({ icon: Icon, label, value, active, onClick }: 
   return (
     <div
       onClick={onClick}
-      className={`relative p-5 rounded-xl border transition-all duration-200 shadow-xs ${
-        onClick ? 'cursor-pointer hover:border-foreground/30 hover:shadow-sm group active:scale-[0.99]' : ''
+      className={`relative p-5 rounded-xl border transition-all duration-200 card-depth ${
+        onClick ? 'cursor-pointer hover:border-foreground/30 hover:shadow-md group active:scale-[0.99]' : ''
       } ${
         active
-          ? 'bg-secondary border-foreground/30'
+          ? 'bg-secondary border-foreground/40'
           : 'bg-card border-border hover:bg-secondary/40'
       }`}
     >

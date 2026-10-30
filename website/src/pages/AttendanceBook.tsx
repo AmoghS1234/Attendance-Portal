@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { 
   BookOpen, Download, Printer, ChevronDown, Loader2, Pencil, PencilOff, 
-  Trash2, Search, X, Plus
+  Trash2, Search, X, Plus, Users, Calendar, TrendingUp, AlertTriangle
 } from 'lucide-react'
 import { useAttendanceBook } from '../hooks/useAttendanceBook'
 import { Button } from '../components/ui/Button'
@@ -93,209 +93,245 @@ export default function AttendanceBook() {
       </div>
 
       {/* Screen Command Bar */}
-      <div className="print:hidden bg-card border border-border p-4 sm:p-5 rounded-lg shadow-xs space-y-4">
-        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+      <div className="print:hidden flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-card border border-border flex items-center justify-center text-primary card-depth shrink-0">
+            <BookOpen className="w-5 h-5" />
+          </div>
           <div>
             <div className="flex items-center gap-2">
-              <BookOpen className="w-5 h-5 text-muted-foreground" />
-              <h1 className="text-lg sm:text-xl font-bold text-foreground tracking-tight">
+              <h1 className="text-xl sm:text-2xl font-bold text-foreground tracking-tight">
                 Attendance Register
               </h1>
+              {currentSubject && (
+                <span className="font-mono text-xs font-bold text-primary px-2 py-0.5 rounded-md bg-secondary border border-border">
+                  {currentSubject.code}
+                </span>
+              )}
             </div>
-            <p className="text-xs text-muted-foreground mt-1">
+            <p className="text-xs text-muted-foreground mt-0.5">
               {currentSubject ? (
-                <>
-                  <span className="font-semibold text-foreground font-mono">{currentSubject.code}</span> · {currentSubject.name} · <span className="font-medium text-foreground">{formatSubjectClass(currentSubject)}</span>
-                </>
+                <span>{currentSubject.name} &bull; <span className="font-medium text-foreground">{formatSubjectClass(currentSubject)}</span></span>
               ) : 'Select an academic course to inspect register'}
             </p>
           </div>
-
-          {/* Unified Action Controls */}
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Subject Dropdown */}
-            <div className="relative">
-              <select
-                value={selectedSubject}
-                onChange={(e) => setSelectedSubject(e.target.value)}
-                className="appearance-none pl-3 pr-8 py-1.5 bg-background border border-input rounded-md text-foreground text-xs font-semibold focus:ring-1 focus:ring-primary min-w-[200px]"
-              >
-                {subjects.map(s => (
-                  <option key={s.id} value={s.id}>
-                    {s.code} · {s.name} ({formatSubjectClass(s)})
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="w-3.5 h-3.5 text-muted-foreground absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            </div>
-
-            {/* Quick Record Session */}
-            <Button
-              variant="outline"
-              size="sm"
-              icon={<Plus className="w-3.5 h-3.5" />}
-              onClick={() => setShowRecordModal(true)}
-              className="text-xs py-1.5 font-semibold"
-            >
-              Log Class
-            </Button>
-
-            {/* Edit Attendance Toggle */}
-            <button
-              onClick={() => setEditMode(!editMode)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-colors border cursor-pointer ${
-                editMode 
-                  ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30' 
-                  : 'bg-secondary text-secondary-foreground border-border hover:bg-secondary/80'
-              }`}
-            >
-              {editMode ? <PencilOff className="w-3.5 h-3.5" /> : <Pencil className="w-3.5 h-3.5" />}
-              {editMode ? 'Exit Edit' : 'Edit Attendance'}
-            </button>
-
-            {/* Export Excel */}
-            <Button
-              variant="secondary"
-              size="sm"
-              icon={<Download className="w-3.5 h-3.5" />}
-              onClick={exportExcel}
-              disabled={!matrix || totalSessions === 0}
-              className="text-xs py-1.5"
-            >
-              Excel
-            </Button>
-
-            {/* Print Register */}
-            <Button
-              variant="secondary"
-              size="sm"
-              icon={<Printer className="w-3.5 h-3.5" />}
-              onClick={printRegister}
-              disabled={!matrix || totalSessions === 0}
-              className="text-xs py-1.5"
-            >
-              Print
-            </Button>
-          </div>
         </div>
 
-        {/* Executive Ledger Data Strip */}
-        {matrix && (
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-3 border-t border-border">
-            {/* 1. Enrolled Students */}
-            <div className="p-3 bg-secondary/30 border border-border/60 rounded-md">
-              <span className="text-[10px] uppercase font-semibold tracking-wider text-muted-foreground block">
+        {/* Unified Action Controls */}
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Subject Dropdown */}
+          <div className="relative">
+            <select
+              value={selectedSubject}
+              onChange={(e) => setSelectedSubject(e.target.value)}
+              className="appearance-none pl-3 pr-8 py-2 bg-card border border-border rounded-lg text-foreground text-xs font-semibold focus:ring-2 focus:ring-primary min-w-[220px] card-depth cursor-pointer hover:border-foreground/30 transition-colors"
+            >
+              {subjects.map(s => (
+                <option key={s.id} value={s.id}>
+                  {s.code} · {s.name} ({formatSubjectClass(s)})
+                </option>
+              ))}
+            </select>
+            <ChevronDown className="w-3.5 h-3.5 text-muted-foreground absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          </div>
+
+          {/* Quick Record Session */}
+          <Button
+            variant="primary"
+            size="sm"
+            icon={<Plus className="w-3.5 h-3.5" />}
+            onClick={() => setShowRecordModal(true)}
+            className="text-xs py-2 font-semibold shadow-xs"
+          >
+            Log Class
+          </Button>
+
+          {/* Edit Attendance Toggle */}
+          <button
+            onClick={() => setEditMode(!editMode)}
+            className={`flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg transition-all border cursor-pointer card-depth ${
+              editMode 
+                ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/40 ring-1 ring-amber-500/20' 
+                : 'bg-card text-foreground border-border hover:bg-secondary hover:border-foreground/30'
+            }`}
+          >
+            {editMode ? <PencilOff className="w-3.5 h-3.5" /> : <Pencil className="w-3.5 h-3.5" />}
+            {editMode ? 'Exit Edit' : 'Edit Attendance'}
+          </button>
+
+          {/* Export Excel */}
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={<Download className="w-3.5 h-3.5" />}
+            onClick={exportExcel}
+            disabled={!matrix || totalSessions === 0}
+            className="text-xs py-2 card-depth"
+          >
+            Excel
+          </Button>
+
+          {/* Print Register */}
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={<Printer className="w-3.5 h-3.5" />}
+            onClick={printRegister}
+            disabled={!matrix || totalSessions === 0}
+            className="text-xs py-2 card-depth"
+          >
+            Print
+          </Button>
+        </div>
+      </div>
+
+      {/* 4 Executive Metric Tiles */}
+      {matrix && (
+        <div className="print:hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {/* 1. Enrolled Roster */}
+          <div className="bg-card border border-border rounded-xl p-4 card-depth flex flex-col justify-between hover:border-border/80 transition-colors">
+            <div className="flex items-start justify-between">
+              <span className="text-[11px] uppercase font-bold tracking-wider text-muted-foreground">
                 Enrolled Roster
               </span>
-              <p className="text-xl font-bold font-mono text-foreground mt-1">
+              <div className="w-7 h-7 rounded-lg bg-secondary border border-border/80 flex items-center justify-center text-muted-foreground shrink-0">
+                <Users className="w-3.5 h-3.5" />
+              </div>
+            </div>
+            <div className="mt-2.5">
+              <span className="text-2xl font-bold font-mono text-foreground tracking-tight">
                 {totalStudents}
-              </p>
-              <p className="text-[11px] text-muted-foreground mt-0.5 truncate" title={formatSubjectClass(currentSubject)}>
+              </span>
+              <p className="text-xs text-muted-foreground mt-0.5 truncate" title={formatSubjectClass(currentSubject)}>
                 {formatSubjectClass(currentSubject)}
               </p>
             </div>
+          </div>
 
-            {/* 2. Sessions Held */}
-            <div className="p-3 bg-secondary/30 border border-border/60 rounded-md">
-              <span className="text-[10px] uppercase font-semibold tracking-wider text-muted-foreground block">
+          {/* 2. Sessions Recorded */}
+          <div className="bg-card border border-border rounded-xl p-4 card-depth flex flex-col justify-between hover:border-border/80 transition-colors">
+            <div className="flex items-start justify-between">
+              <span className="text-[11px] uppercase font-bold tracking-wider text-muted-foreground">
                 Sessions Recorded
               </span>
-              <p className="text-xl font-bold font-mono text-foreground mt-1">
+              <div className="w-7 h-7 rounded-lg bg-secondary border border-border/80 flex items-center justify-center text-muted-foreground shrink-0">
+                <Calendar className="w-3.5 h-3.5" />
+              </div>
+            </div>
+            <div className="mt-2.5">
+              <span className="text-2xl font-bold font-mono text-foreground tracking-tight">
                 {totalSessions}
-              </p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                {totalSessions === 0 ? 'No sessions conducted' : 'Lectures & practicals'}
+              </span>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                {totalSessions === 0 ? 'No sessions conducted yet' : `${totalSessions} classes & practicals`}
               </p>
             </div>
+          </div>
 
-            {/* 3. Class Average Attendance */}
-            <div className="p-3 bg-secondary/30 border border-border/60 rounded-md">
-              <span className="text-[10px] uppercase font-semibold tracking-wider text-muted-foreground block">
+          {/* 3. Class Average Attendance */}
+          <div className="bg-card border border-border rounded-xl p-4 card-depth flex flex-col justify-between hover:border-border/80 transition-colors">
+            <div className="flex items-start justify-between">
+              <span className="text-[11px] uppercase font-bold tracking-wider text-muted-foreground">
                 Class Average
               </span>
-              <div className="mt-1 flex items-baseline gap-2">
-                <span className="text-xl font-bold font-mono text-foreground">
+              <div className="w-7 h-7 rounded-lg bg-secondary border border-border/80 flex items-center justify-center text-muted-foreground shrink-0">
+                <TrendingUp className="w-3.5 h-3.5" />
+              </div>
+            </div>
+            <div className="mt-2.5">
+              <div className="flex items-baseline gap-2">
+                <span className="text-2xl font-bold font-mono text-foreground tracking-tight">
                   {classAverage !== null ? `${classAverage}%` : '—'}
                 </span>
                 {classAverage !== null && (
-                  <span className={`text-[10px] font-semibold px-1.5 py-0.2 rounded border ${
+                  <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md border ${
                     classAverage >= 85 
-                      ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20' 
+                      ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30' 
                       : classAverage >= 75 
-                        ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20' 
-                        : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20'
+                        ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30' 
+                        : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30'
                   }`}>
                     {classAverage >= 75 ? 'Meets req.' : 'Below 75%'}
                   </span>
                 )}
               </div>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                {classAverage !== null ? '75% minimum threshold' : 'Awaiting first session'}
+              <p className="text-xs text-muted-foreground mt-0.5">
+                {classAverage !== null ? 'Institutional threshold: 75%' : 'Awaiting first session'}
               </p>
             </div>
+          </div>
 
-            {/* 4. Shortage Watchlist */}
-            <div className="p-3 bg-secondary/30 border border-border/60 rounded-md flex flex-col justify-between">
-              <div>
-                <span className="text-[10px] uppercase font-semibold tracking-wider text-muted-foreground block">
-                  Shortage Watchlist
-                </span>
-                <div className="mt-1 flex items-baseline gap-2">
-                  <span className={`text-xl font-bold font-mono ${defaultersCount > 0 ? 'text-rose-500' : 'text-foreground'}`}>
-                    {defaultersCount}
-                  </span>
-                  <span className="text-[11px] text-muted-foreground">
-                    {totalSessions === 0 ? 'Threshold pending' : 'Students < 75%'}
-                  </span>
-                </div>
+          {/* 4. Shortage Watchlist */}
+          <div className={`bg-card border rounded-xl p-4 card-depth flex flex-col justify-between transition-colors ${
+            defaultersCount > 0 && totalSessions > 0 ? 'border-rose-500/40 dark:border-rose-500/30' : 'border-border'
+          }`}>
+            <div className="flex items-start justify-between">
+              <span className="text-[11px] uppercase font-bold tracking-wider text-muted-foreground">
+                Shortage Watchlist
+              </span>
+              <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+                defaultersCount > 0 && totalSessions > 0 ? 'bg-rose-500/10 text-rose-500 border border-rose-500/30' : 'bg-secondary text-muted-foreground border border-border/80'
+              }`}>
+                <AlertTriangle className="w-3.5 h-3.5" />
               </div>
-
-              {defaultersCount > 0 && totalSessions > 0 && (
+            </div>
+            <div className="mt-2.5">
+              <div className="flex items-baseline gap-2">
+                <span className={`text-2xl font-bold font-mono tracking-tight ${defaultersCount > 0 && totalSessions > 0 ? 'text-rose-500' : 'text-foreground'}`}>
+                  {defaultersCount}
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  {totalSessions === 0 ? 'Pending sessions' : 'Students < 75%'}
+                </span>
+              </div>
+              {defaultersCount > 0 && totalSessions > 0 ? (
                 <button
                   onClick={() => setShowDefaultersOnly(!showDefaultersOnly)}
-                  className="mt-1 text-[11px] text-rose-600 dark:text-rose-400 font-semibold hover:underline text-left cursor-pointer"
+                  className="mt-1 text-xs text-rose-600 dark:text-rose-400 font-semibold hover:underline text-left cursor-pointer block"
                 >
-                  {showDefaultersOnly ? 'Show all students' : 'Filter shortage only →'}
+                  {showDefaultersOnly ? 'Show all students' : 'Filter shortage roster →'}
                 </button>
+              ) : (
+                <p className="text-xs text-muted-foreground mt-0.5">All enrolled students compliant</p>
               )}
             </div>
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
-      {/* Screen Search, Sub-batch Filters & Legend Strip */}
-      {matrix && totalSessions > 0 && (
-        <div className="print:hidden bg-card border border-border p-3.5 rounded-lg shadow-xs space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            {/* Search Input */}
-            <div className="relative flex-1 max-w-sm">
-              <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search by student name or USN..."
-                className="w-full pl-8 pr-8 py-1.5 bg-background border border-input rounded-md text-xs text-foreground placeholder:text-muted-foreground focus:ring-1 focus:ring-primary"
-              />
-              {searchQuery && (
-                <button
-                  onClick={() => setSearchQuery('')}
-                  className="p-1 rounded text-muted-foreground hover:text-foreground absolute right-2 top-1/2 -translate-y-1/2"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
+      {/* Primary Register Ledger Card */}
+      <div className="bg-card border border-border rounded-xl card-depth overflow-hidden">
+        {/* Card Header Toolbar (Search, Batch, Shortage Toggle, Legend) */}
+        {matrix && (
+          <div className="print:hidden p-4 border-b border-border bg-card/80 backdrop-blur-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+            {/* Search Input & Batch Filter */}
+            <div className="flex flex-wrap items-center gap-2.5 flex-1">
+              <div className="relative flex-1 min-w-[200px] max-w-sm">
+                <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search by student name or USN..."
+                  className="w-full pl-8 pr-8 py-1.5 bg-background border border-input rounded-lg text-xs text-foreground placeholder:text-muted-foreground focus:ring-2 focus:ring-primary shadow-2xs"
+                />
+                {searchQuery && (
+                  <button
+                    onClick={() => setSearchQuery('')}
+                    className="p-1 rounded text-muted-foreground hover:text-foreground absolute right-2 top-1/2 -translate-y-1/2"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
 
-            {/* Quick Segmented Filters */}
-            <div className="flex flex-wrap items-center gap-2">
               {/* Lab Batch Filter (if batches exist) */}
               {availableBatches.length > 0 && (
                 <div className="relative">
                   <select
                     value={selectedBatchFilter}
                     onChange={(e) => setSelectedBatchFilter(e.target.value)}
-                    className="appearance-none pl-2.5 pr-7 py-1.5 bg-background border border-input rounded-md text-xs font-semibold text-foreground focus:ring-1 focus:ring-primary"
+                    className="appearance-none pl-3 pr-8 py-1.5 bg-background border border-input rounded-lg text-xs font-semibold text-foreground focus:ring-2 focus:ring-primary shadow-2xs cursor-pointer"
                   >
                     <option value="ALL">All Batches ({totalStudents})</option>
                     {availableBatches.map(b => (
@@ -303,17 +339,20 @@ export default function AttendanceBook() {
                     ))}
                     <option value="NO_BATCH">Unassigned to Batch</option>
                   </select>
-                  <ChevronDown className="w-3.5 h-3.5 text-muted-foreground absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <ChevronDown className="w-3.5 h-3.5 text-muted-foreground absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>
               )}
+            </div>
 
+            {/* Quick Segmented Filters & Compact Legend */}
+            <div className="flex flex-wrap items-center gap-3">
               {/* All / Defaulters Pill Selector */}
-              <div className="inline-flex items-center p-0.5 rounded-md bg-secondary border border-border text-xs">
+              <div className="inline-flex items-center p-0.5 rounded-lg bg-secondary border border-border text-xs">
                 <button
                   onClick={() => setShowDefaultersOnly(false)}
-                  className={`px-2.5 py-1 rounded font-semibold transition-colors cursor-pointer ${
+                  className={`px-3 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${
                     !showDefaultersOnly
-                      ? 'bg-background text-foreground shadow-2xs border border-border/80'
+                      ? 'bg-card text-foreground shadow-xs border border-border/80'
                       : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
@@ -321,100 +360,88 @@ export default function AttendanceBook() {
                 </button>
                 <button
                   onClick={() => setShowDefaultersOnly(true)}
-                  className={`px-2.5 py-1 rounded font-semibold transition-colors cursor-pointer ${
+                  className={`px-3 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${
                     showDefaultersOnly
-                      ? 'bg-rose-500 text-white shadow-2xs'
+                      ? 'bg-rose-500 text-white shadow-xs'
                       : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
                   Shortage ({defaultersCount})
                 </button>
               </div>
-            </div>
-          </div>
 
-          {/* Clean Visual Legend */}
-          <div className="pt-2 border-t border-border/60 flex flex-wrap items-center justify-between gap-3 text-[11px] text-muted-foreground">
-            <div className="flex flex-wrap items-center gap-4">
-              <span className="font-semibold text-foreground">Legend:</span>
-              <span className="inline-flex items-center gap-1">
-                <span className="px-1.5 py-0.2 rounded font-mono font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">P</span>
-                <span>Present</span>
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <span className="px-1.5 py-0.2 rounded font-mono font-bold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">A</span>
-                <span>Absent</span>
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <span className="text-muted-foreground font-mono select-none">—</span>
-                <span>Exempt (Not in lab batch)</span>
-              </span>
-            </div>
+              <div className="hidden sm:block h-4 w-px bg-border" />
 
-            <div className="flex items-center gap-3">
-              <span className="inline-flex items-center gap-1 font-medium">
-                <span className="w-2 h-2 rounded-full bg-emerald-500" /> &ge; 85% Good
-              </span>
-              <span className="inline-flex items-center gap-1 font-medium">
-                <span className="w-2 h-2 rounded-full bg-amber-500" /> 75–84% Valid
-              </span>
-              <span className="inline-flex items-center gap-1 font-medium">
-                <span className="w-2 h-2 rounded-full bg-rose-500" /> &lt; 75% Shortage
-              </span>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Attendance Matrix */}
-      {matrixLoading ? (
-        <div className="bg-card border border-border rounded-lg p-16 flex flex-col items-center justify-center shadow-xs">
-          <Loader2 className="w-8 h-8 animate-spin text-primary mb-3" />
-          <p className="text-sm font-semibold text-foreground">Loading Attendance Register...</p>
-          <p className="text-xs text-muted-foreground mt-0.5">Calculating session enrollments and attendance records</p>
-        </div>
-      ) : !matrix || totalSessions === 0 ? (
-        <div className="bg-card border border-border rounded-lg p-12 text-center shadow-xs space-y-3">
-          <BookOpen className="w-10 h-10 text-muted-foreground/50 mx-auto" />
-          <div className="max-w-sm mx-auto">
-            <p className="text-foreground text-sm font-bold">No sessions recorded yet for this course</p>
-            <p className="text-muted-foreground text-xs mt-1">
-              Sessions can be captured automatically via RFID appliance, or you can log completed classes manually.
-            </p>
-          </div>
-          <div className="pt-2">
-            <Button
-              variant="primary"
-              size="sm"
-              icon={<Plus className="w-3.5 h-3.5" />}
-              onClick={() => setShowRecordModal(true)}
-              className="font-semibold text-xs py-2 px-4"
-            >
-              Log First Class Session
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <div className="bg-card border border-border rounded-lg overflow-hidden flex flex-col shadow-xs print:border-none print:shadow-none">
-          {editMode && (
-            <div className="print:hidden px-4 py-2 bg-amber-500/10 border-b border-amber-500/20 text-xs text-amber-700 dark:text-amber-400 font-semibold flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Pencil className="w-3.5 h-3.5 shrink-0 text-amber-500" />
-                <span>
-                  <strong>Edit Mode Active:</strong> Click any cell to toggle Present / Absent. Click the red trash icon in a column header to delete an erroneous session.
+              {/* Compact Visual Legend */}
+              <div className="flex items-center gap-2.5 text-[11px] text-muted-foreground">
+                <span className="inline-flex items-center gap-1 font-medium">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                  <span>&ge;85%</span>
+                </span>
+                <span className="inline-flex items-center gap-1 font-medium">
+                  <span className="w-2 h-2 rounded-full bg-amber-500" />
+                  <span>75–84%</span>
+                </span>
+                <span className="inline-flex items-center gap-1 font-medium">
+                  <span className="w-2 h-2 rounded-full bg-rose-500" />
+                  <span>&lt;75%</span>
                 </span>
               </div>
-              <button
-                onClick={() => setEditMode(false)}
-                className="text-xs font-bold underline hover:opacity-80 cursor-pointer"
-              >
-                Done
-              </button>
             </div>
-          )}
+          </div>
+        )}
 
-          <div className="max-h-[72vh] print:max-h-none overflow-auto relative custom-scrollbar">
-            <table className="w-full text-xs border-collapse">
+        {/* Matrix Table / State Container */}
+        {matrixLoading ? (
+          <div className="p-16 flex flex-col items-center justify-center">
+            <Loader2 className="w-8 h-8 animate-spin text-primary mb-3" />
+            <p className="text-sm font-semibold text-foreground">Loading Attendance Register...</p>
+            <p className="text-xs text-muted-foreground mt-0.5">Calculating session enrollments and attendance records</p>
+          </div>
+        ) : !matrix || totalSessions === 0 ? (
+          <div className="p-12 text-center space-y-3">
+            <div className="w-12 h-12 rounded-xl bg-secondary border border-border flex items-center justify-center mx-auto text-muted-foreground/60">
+              <BookOpen className="w-6 h-6" />
+            </div>
+            <div className="max-w-sm mx-auto">
+              <p className="text-foreground text-sm font-bold">No sessions recorded yet for this course</p>
+              <p className="text-muted-foreground text-xs mt-1">
+                Sessions can be captured automatically via RFID appliance, or you can log completed classes manually.
+              </p>
+            </div>
+            <div className="pt-2">
+              <Button
+                variant="primary"
+                size="sm"
+                icon={<Plus className="w-3.5 h-3.5" />}
+                onClick={() => setShowRecordModal(true)}
+                className="font-semibold text-xs py-2 px-4 shadow-xs"
+              >
+                Log First Class Session
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-col">
+            {editMode && (
+              <div className="print:hidden px-4 py-2 bg-amber-500/10 border-b border-amber-500/20 text-xs text-amber-700 dark:text-amber-400 font-semibold flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Pencil className="w-3.5 h-3.5 shrink-0 text-amber-500" />
+                  <span>
+                    <strong>Edit Mode Active:</strong> Click any cell to toggle Present / Absent. Click the trash icon in a session column to delete.
+                  </span>
+                </div>
+                <button
+                  onClick={() => setEditMode(false)}
+                  className="text-xs font-bold underline hover:opacity-80 cursor-pointer"
+                >
+                  Done
+                </button>
+              </div>
+            )}
+
+            <div className="max-h-[72vh] print:max-h-none overflow-auto relative custom-scrollbar">
+              <table className="w-full text-xs border-collapse">
               <thead className="sticky top-0 z-30 print:static">
                 <tr className="border-b border-border bg-card/95 backdrop-blur-md">
                   {/* # Index Column */}
@@ -655,8 +682,24 @@ export default function AttendanceBook() {
               </tfoot>
             </table>
           </div>
+
+          {/* Ledger Footer Bar */}
+          <div className="print:hidden px-4 py-3 border-t border-border bg-card/60 flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
+            <div className="flex items-center gap-2">
+              <span>Showing <strong>{displayedStudents.length}</strong> of <strong>{totalStudents}</strong> enrolled students</span>
+              {showDefaultersOnly && (
+                <span className="font-semibold text-rose-500 bg-rose-500/10 px-2 py-0.5 rounded border border-rose-500/20">
+                  Shortage Filter Active (&lt;75%)
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-2 text-[11px]">
+              <span>Tip: Use <strong>Excel</strong> or <strong>Print</strong> in the top header for certified institutional transcripts</span>
+            </div>
+          </div>
         </div>
       )}
+    </div>
 
       {/* Record Completed Session Modal */}
       <Modal

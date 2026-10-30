@@ -126,6 +126,19 @@ export const attendanceService = {
   },
 
   async deleteSession(sessionId: string) {
+    // Clean up attendance children prior to deleting session
+    await supabase.from('attendance').delete().eq('session_id', sessionId)
     return supabase.from('sessions').delete().eq('id', sessionId)
+  },
+
+  async createRecordedSession(subjectId: string, subBatchId?: string | null, dateStr?: string) {
+    const startedAt = dateStr ? new Date(dateStr).toISOString() : new Date().toISOString()
+    return supabase.from('sessions').insert({
+      subject_id: subjectId,
+      sub_batch_id: subBatchId || null,
+      is_active: false,
+      started_at: startedAt,
+      ended_at: startedAt
+    }).select().single()
   }
 }

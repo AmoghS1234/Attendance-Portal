@@ -70,10 +70,20 @@ export const sessionsService = {
       .order('submitted_at', { ascending: false })
   },
 
+  async createSession(subjectId: string, subBatchId?: string | null, isLive: boolean = false, sessionDate?: string) {
+    const startedAt = sessionDate ? new Date(sessionDate).toISOString() : new Date().toISOString()
+    const payload = {
+      subject_id: subjectId,
+      sub_batch_id: subBatchId || null,
+      is_active: isLive,
+      started_at: startedAt,
+      ended_at: isLive ? null : startedAt,
+    }
+    return supabase.from('sessions').insert(payload).select().single()
+  },
+
   async startSession(subjectId: string, subBatchId?: string | null) {
-    const payload: { subject_id: string; sub_batch_id?: string | null } = { subject_id: subjectId }
-    if (subBatchId) payload.sub_batch_id = subBatchId
-    return supabase.from('sessions').insert(payload)
+    return this.createSession(subjectId, subBatchId, false)
   },
 
   async endSession(sessionId: string) {

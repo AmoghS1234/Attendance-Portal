@@ -26,6 +26,10 @@ export default function Sessions() {
     setSelectedSubjectId,
     selectedSubBatchId,
     setSelectedSubBatchId,
+    isLiveSession,
+    setIsLiveSession,
+    sessionDate,
+    setSessionDate,
     modalLoading,
     modalError,
     startSession,
@@ -215,8 +219,13 @@ export default function Sessions() {
         )}
       </div>
 
-      {/* Start Session Modal */}
-      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="Start Attendance Session">
+      {/* Start / Record Session Modal */}
+      <Modal 
+        isOpen={isModalOpen} 
+        onClose={() => setIsModalOpen(false)} 
+        title={isLiveSession ? "Launch Live Attendance Session" : "Record Class / Lecture Session"}
+        subtitle={isLiveSession ? "Starts an active session for real-time appliance / Wi-Fi check-in" : "Logs a completed lecture into the Attendance Register for marking attendance"}
+      >
         <div className="space-y-4">
           {modalError && (
             <div className="bg-destructive/10 border border-destructive/20 text-destructive p-3 rounded-lg text-xs font-medium">
@@ -224,9 +233,45 @@ export default function Sessions() {
             </div>
           )}
 
+          {/* Mode Switcher */}
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
-              Subject / Course
+              Session Type
+            </label>
+            <div className="grid grid-cols-2 gap-2 p-1 bg-secondary rounded-lg border border-border">
+              <button
+                type="button"
+                onClick={() => setIsLiveSession(false)}
+                className={`py-2 px-3 text-xs font-semibold rounded-md transition-all cursor-pointer ${
+                  !isLiveSession
+                    ? 'bg-card text-foreground shadow-xs border border-border'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                Record Completed Class
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsLiveSession(true)}
+                className={`py-2 px-3 text-xs font-semibold rounded-md transition-all cursor-pointer ${
+                  isLiveSession
+                    ? 'bg-primary text-primary-foreground shadow-xs'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                Live Appliance Session
+              </button>
+            </div>
+            <p className="text-[11px] text-muted-foreground mt-1.5">
+              {!isLiveSession 
+                ? "Creates a closed session column in the Attendance Register so you can record or edit student attendance without false live alarms."
+                : "Starts an active live session that listens for real-time check-ins from registered hardware appliances."}
+            </p>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
+              Subject / Course *
             </label>
             <select
               value={selectedSubjectId}
@@ -236,6 +281,7 @@ export default function Sessions() {
               }}
               className="block w-full px-3 py-2 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary focus:border-primary text-sm"
             >
+              <option value="">— Select Academic Course —</option>
               {subjects.map(sub => (
                 <option key={sub.id} value={sub.id}>
                   {sub.name} ({formatSubjectClass(sub)})
@@ -268,10 +314,24 @@ export default function Sessions() {
                   ))
               })()}
             </select>
-            <p className="text-[11px] text-muted-foreground mt-1">
-              Select a sub-batch to restrict attendance to students in that lab practical group.
-            </p>
           </div>
+
+          {!isLiveSession && (
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
+                Session Date &amp; Time (Optional)
+              </label>
+              <input
+                type="datetime-local"
+                value={sessionDate}
+                onChange={(e) => setSessionDate(e.target.value)}
+                className="block w-full px-3 py-2 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary focus:border-primary text-sm font-mono"
+              />
+              <p className="text-[11px] text-muted-foreground mt-1">
+                Defaults to right now if left blank. Used for logging previous lectures or historical registers.
+              </p>
+            </div>
+          )}
 
           <div className="pt-3 flex gap-3">
             <Button
@@ -288,7 +348,7 @@ export default function Sessions() {
               disabled={!selectedSubjectId}
               onClick={startSession}
             >
-              Start Session
+              {isLiveSession ? "Launch Live Session" : "Record Session"}
             </Button>
           </div>
         </div>

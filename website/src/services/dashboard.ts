@@ -61,13 +61,31 @@ export const dashboardService = {
     return supabase.from('sub_batches').select('id, name, class_id')
   },
 
-  async startSession(subjectId: string, subBatchId?: string | null) {
-    const payload: { subject_id: string; is_active: boolean; sub_batch_id?: string | null } = {
+  async startSession(subjectId: string, subBatchId?: string | null, isLive: boolean = false, customDate?: string) {
+    const startedAt = customDate ? new Date(customDate).toISOString() : new Date().toISOString()
+    const payload: { 
+      subject_id: string 
+      is_active: boolean 
+      sub_batch_id?: string | null
+      started_at: string
+      ended_at?: string
+    } = {
       subject_id: subjectId,
-      is_active: true
+      is_active: isLive,
+      started_at: startedAt
+    }
+    if (!isLive) {
+      payload.ended_at = startedAt
     }
     if (subBatchId) payload.sub_batch_id = subBatchId
     return supabase.from('sessions').insert(payload)
+  },
+
+  async endSession(sessionId: string) {
+    return supabase.from('sessions').update({ 
+      is_active: false, 
+      ended_at: new Date().toISOString() 
+    }).eq('id', sessionId)
   }
 }
 

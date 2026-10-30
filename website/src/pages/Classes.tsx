@@ -1,13 +1,16 @@
-import { Plus, Trash2, Search, Loader2, X, Pencil } from 'lucide-react'
+import { Plus, Trash2, Search, Loader2, X, Pencil, ShieldAlert } from 'lucide-react'
 import DataTable from '../components/DataTable'
 import type { Column } from '../components/DataTable'
 import Modal from '../components/Modal'
 import { Button } from '../components/ui/Button'
 import { Badge } from '../components/ui/Badge'
 import { useClasses } from '../hooks/useClasses'
+import { useAuth } from '../contexts/AuthContext'
 import type { ClassItem } from '../services/classes'
 
 export default function Classes() {
+  const { user } = useAuth()
+  const isAdmin = user?.role === 'admin'
   const {
     loading,
     classes,
@@ -52,13 +55,15 @@ export default function Classes() {
       accessor: (c) => (
         <div className="flex items-center gap-2">
           <span className="font-semibold text-foreground text-sm">{c.name}</span>
-          <button
-            onClick={() => openEditClassModal(c)}
-            className="text-muted-foreground hover:text-primary transition-colors p-1 rounded hover:bg-muted"
-            title="Rename Class / Section"
-          >
-            <Pencil className="w-3.5 h-3.5" />
-          </button>
+          {isAdmin && (
+            <button
+              onClick={() => openEditClassModal(c)}
+              className="text-muted-foreground hover:text-primary transition-colors p-1 rounded hover:bg-muted"
+              title="Rename Class / Section"
+            >
+              <Pencil className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
       )
     },
@@ -74,33 +79,39 @@ export default function Classes() {
                 className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-primary/10 text-primary border border-primary/20"
               >
                 {b.name}
-                <button
-                  onClick={() => openEditBatchModal(b)}
-                  className="hover:text-foreground p-0.5 rounded transition-colors"
-                  title={`Rename ${b.name}`}
-                >
-                  <Pencil className="w-2.5 h-2.5" />
-                </button>
-                <button
-                  onClick={() => deleteSubBatch(b.id, b.name)}
-                  className="hover:text-red-400 p-0.5 rounded transition-colors"
-                  title={`Delete ${b.name}`}
-                >
-                  <X className="w-3 h-3" />
-                </button>
+                {isAdmin && (
+                  <>
+                    <button
+                      onClick={() => openEditBatchModal(b)}
+                      className="hover:text-foreground p-0.5 rounded transition-colors"
+                      title={`Rename ${b.name}`}
+                    >
+                      <Pencil className="w-2.5 h-2.5" />
+                    </button>
+                    <button
+                      onClick={() => deleteSubBatch(b.id, b.name)}
+                      className="hover:text-red-400 p-0.5 rounded transition-colors"
+                      title={`Delete ${b.name}`}
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </>
+                )}
               </span>
             ))}
-            <button
-              onClick={() => {
-                setSelectedClassForBatch(c)
-                setNewBatchName('')
-                setShowBatchModal(true)
-              }}
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold bg-secondary hover:bg-secondary/80 text-muted-foreground hover:text-foreground border border-border transition-colors"
-              title="Add Lab Batch"
-            >
-              <Plus className="w-3 h-3" /> Add Batch
-            </button>
+            {isAdmin && (
+              <button
+                onClick={() => {
+                  setSelectedClassForBatch(c)
+                  setNewBatchName('')
+                  setShowBatchModal(true)
+                }}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold bg-secondary hover:bg-secondary/80 text-muted-foreground hover:text-foreground border border-border transition-colors cursor-pointer"
+                title="Add Lab Batch"
+              >
+                <Plus className="w-3 h-3" /> Add Batch
+              </button>
+            )}
           </div>
         )
       } 
@@ -116,13 +127,15 @@ export default function Classes() {
     { 
       header: '', 
       accessor: (c) => (
-        <button 
-          onClick={() => deleteClass(c.id)} 
-          className="text-muted-foreground hover:text-destructive transition-colors p-1.5 rounded hover:bg-destructive/10 float-right"
-          title="Delete Section"
-        >
-          <Trash2 className="w-4 h-4" />
-        </button>
+        isAdmin ? (
+          <button 
+            onClick={() => deleteClass(c.id)} 
+            className="text-muted-foreground hover:text-destructive transition-colors p-1.5 rounded hover:bg-destructive/10 float-right cursor-pointer"
+            title="Delete Section"
+          >
+            <Trash2 className="w-4 h-4" />
+          </button>
+        ) : null
       ) 
     }
   ]
@@ -145,14 +158,23 @@ export default function Classes() {
             Manage academic sections and subdivided lab/tutorial practical batches
           </p>
         </div>
-        <Button
-          variant="primary"
-          icon={<Plus className="w-4 h-4" />}
-          onClick={() => { setShowModal(true); setModalError(null); }}
-        >
-          Add Class
-        </Button>
+        {isAdmin && (
+          <Button
+            variant="primary"
+            icon={<Plus className="w-4 h-4" />}
+            onClick={() => { setShowModal(true); setModalError(null); }}
+          >
+            Add Class
+          </Button>
+        )}
       </div>
+
+      {!isAdmin && (
+        <div className="bg-secondary/40 border border-border px-4 py-2.5 rounded-lg text-xs text-muted-foreground flex items-center gap-2">
+          <ShieldAlert className="w-4 h-4 text-amber-500 shrink-0" />
+          <span>Class and section structure is managed by administrators. Instructors have read-only view.</span>
+        </div>
+      )}
 
       <div className="relative max-w-md">
         <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />

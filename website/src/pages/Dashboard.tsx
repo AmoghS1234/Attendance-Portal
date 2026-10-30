@@ -17,6 +17,11 @@ export default function Dashboard() {
     activeSessions,
     isModalOpen,
     setIsModalOpen,
+    isLiveSession,
+    setIsLiveSession,
+    sessionDate,
+    setSessionDate,
+    endSession,
     subjects,
     subBatches,
     selectedSubjectId,
@@ -89,10 +94,9 @@ export default function Dashboard() {
               {activeSessions.map((sess) => (
                 <div 
                   key={sess.id}
-                  onClick={() => navigate('/sessions')}
-                  className="bg-card border border-border/80 rounded-lg p-3 hover:border-emerald-500/40 transition-colors cursor-pointer flex items-center justify-between"
+                  className="bg-card border border-border/80 rounded-lg p-3 hover:border-emerald-500/40 transition-colors flex items-center justify-between"
                 >
-                  <div className="min-w-0 pr-3">
+                  <div className="min-w-0 pr-3 cursor-pointer" onClick={() => navigate('/sessions')}>
                     <div className="flex items-center gap-1.5 mb-1">
                       <span className="text-[11px] font-mono font-bold text-primary px-1.5 py-0.5 rounded bg-primary/10 border border-primary/20">
                         {sess.subjects?.code || 'SUBJ'}
@@ -106,11 +110,22 @@ export default function Dashboard() {
                     <p className="text-xs font-semibold text-foreground truncate">{sess.subjects?.name}</p>
                     <p className="text-[11px] text-muted-foreground">{sess.subjects?.classes?.name || 'Class'}</p>
                   </div>
-                  <div className="text-right shrink-0">
-                    <span className="text-base font-bold text-foreground">
-                      {sess.attendance?.[0]?.count || 0}
-                    </span>
-                    <span className="text-[10px] text-muted-foreground block">marked</span>
+                  <div className="flex items-center gap-2.5 shrink-0">
+                    <div className="text-right shrink-0">
+                      <span className="text-base font-bold text-foreground">
+                        {sess.attendance?.[0]?.count || 0}
+                      </span>
+                      <span className="text-[10px] text-muted-foreground block">marked</span>
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => endSession(sess.id)}
+                      className="text-xs h-7 px-2 border-border hover:bg-destructive/10 hover:text-destructive hover:border-destructive/30"
+                      title="End this session now"
+                    >
+                      Close
+                    </Button>
                   </div>
                 </div>
               ))}
@@ -196,18 +211,59 @@ export default function Dashboard() {
         )}
       </div>
 
-      {/* Start Session Modal with Sub-Batch Support */}
-      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="Launch Live Attendance Session">
+      {/* Start / Record Session Modal with Sub-Batch Support */}
+      <Modal 
+        isOpen={isModalOpen} 
+        onClose={() => setIsModalOpen(false)} 
+        title={isLiveSession ? "Launch Live Attendance Session" : "Record Class / Lecture Session"}
+        subtitle={isLiveSession ? "Starts an active session for real-time appliance / Wi-Fi check-in" : "Logs a completed lecture into the Attendance Register for marking attendance"}
+      >
         <div className="space-y-4">
           {modalError && (
             <div className="bg-destructive/10 border border-destructive/20 text-destructive p-3 rounded-lg text-xs font-medium">
               {modalError}
             </div>
           )}
+
+          {/* Session Type Switcher */}
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
+              Session Type
+            </label>
+            <div className="grid grid-cols-2 gap-2 p-1 bg-secondary rounded-lg border border-border">
+              <button
+                type="button"
+                onClick={() => setIsLiveSession(false)}
+                className={`py-2 px-3 text-xs font-semibold rounded-md transition-all cursor-pointer ${
+                  !isLiveSession
+                    ? 'bg-card text-foreground shadow-xs border border-border'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                Record Completed Class
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsLiveSession(true)}
+                className={`py-2 px-3 text-xs font-semibold rounded-md transition-all cursor-pointer ${
+                  isLiveSession
+                    ? 'bg-primary text-primary-foreground shadow-xs'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                Live Appliance Session
+              </button>
+            </div>
+            <p className="text-[11px] text-muted-foreground mt-1.5">
+              {!isLiveSession 
+                ? "Creates a closed session column in the Attendance Register so you can record or edit student attendance without false live alarms."
+                : "Starts an active live session that listens for real-time check-ins from registered hardware appliances."}
+            </p>
+          </div>
           
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
-              Subject / Course
+              Subject / Course *
             </label>
             <select
               value={selectedSubjectId}
@@ -217,6 +273,7 @@ export default function Dashboard() {
               }}
               className="block w-full px-3 py-2 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary focus:border-primary text-sm"
             >
+              <option value="">— Select Academic Course —</option>
               {subjects.map(sub => (
                 <option key={sub.id} value={sub.id}>
                   {sub.name} ({sub.classes?.name || 'Class'})
@@ -251,6 +308,23 @@ export default function Dashboard() {
             </p>
           </div>
 
+          {!isLiveSession && (
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
+                Session Date &amp; Time (Optional)
+              </label>
+              <input
+                type="datetime-local"
+                value={sessionDate}
+                onChange={(e) => setSessionDate(e.target.value)}
+                className="block w-full px-3 py-2 bg-background border border-input rounded-lg text-foreground focus:ring-2 focus:ring-primary focus:border-primary text-sm font-mono"
+              />
+              <p className="text-[11px] text-muted-foreground mt-1">
+                Defaults to right now if left blank. Used for logging previous lectures or historical registers.
+              </p>
+            </div>
+          )}
+
           <div className="pt-3 flex gap-3">
             <Button
               variant="outline"
@@ -266,7 +340,7 @@ export default function Dashboard() {
               disabled={!selectedSubjectId}
               onClick={startSession}
             >
-              Start Session
+              {isLiveSession ? "Launch Live Session" : "Record Session"}
             </Button>
           </div>
         </div>

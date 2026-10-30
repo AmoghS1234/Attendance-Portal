@@ -118,13 +118,15 @@ export default function RfidTags() {
             Map physical NFC cards to academic courses for instant tap-to-start attendance on the Raspberry Pi
           </p>
         </div>
-        <Button
-          variant="primary"
-          icon={<Plus className="w-4 h-4" />}
-          onClick={() => { setShowModal(true); setModalError(null); }}
-        >
-          Map RFID Card
-        </Button>
+        {user?.role === 'admin' && (
+          <Button
+            variant="primary"
+            icon={<Plus className="w-4 h-4" />}
+            onClick={() => { setShowModal(true); setModalError(null); }}
+          >
+            Map RFID Card
+          </Button>
+        )}
       </div>
 
       {/* Search Input */}

@@ -1,9 +1,11 @@
+import { useState } from 'react'
 import { 
   BookOpen, Download, Printer, ChevronDown, Loader2, Pencil, PencilOff, 
-  Trash2, AlertTriangle, Users, Search, X, TrendingUp, Calendar, CheckCircle2
+  Trash2, Search, X, Plus
 } from 'lucide-react'
 import { useAttendanceBook } from '../hooks/useAttendanceBook'
-import { Badge } from '../components/ui/Badge'
+import { Button } from '../components/ui/Button'
+import Modal from '../components/Modal'
 
 export default function AttendanceBook() {
   const {
@@ -32,8 +34,15 @@ export default function AttendanceBook() {
     deleteSession,
     exportExcel,
     printRegister,
-    sessionTotals
+    sessionTotals,
+    recordSession
   } = useAttendanceBook()
+
+  // Quick Record Session Modal State
+  const [showRecordModal, setShowRecordModal] = useState(false)
+  const [recordBatchId, setRecordBatchId] = useState('')
+  const [recordDate, setRecordDate] = useState('')
+  const [recordLoading, setRecordLoading] = useState(false)
 
   const formatSubjectClass = (sub?: typeof currentSubject) => {
     if (!sub) return '—'
@@ -43,34 +52,13 @@ export default function AttendanceBook() {
     return unique.length > 0 ? unique.join(' + ') : '—'
   }
 
-  const getPercentageColor = (pct: number) => {
-    if (pct >= 85) return 'text-emerald-600 dark:text-emerald-400 font-bold'
-    if (pct >= 75) return 'text-amber-600 dark:text-amber-400 font-bold'
-    return 'text-rose-600 dark:text-rose-400 font-bold'
-  }
-
-  const getPercentageBadge = (pct: number) => {
-    const rounded = Math.round(pct)
-    if (pct >= 85) {
-      return (
-        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
-          {rounded}%
-        </span>
-      )
-    }
-    if (pct >= 75) {
-      return (
-        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/25">
-          {rounded}%
-        </span>
-      )
-    }
-    return (
-      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/25">
-        <AlertTriangle className="w-3 h-3 shrink-0" />
-        {rounded}%
-      </span>
-    )
+  const handleRecordSessionSubmit = async () => {
+    setRecordLoading(true)
+    await recordSession(recordBatchId || null, recordDate || undefined)
+    setRecordLoading(false)
+    setShowRecordModal(false)
+    setRecordBatchId('')
+    setRecordDate('')
   }
 
   if (loading) return (
@@ -104,33 +92,33 @@ export default function AttendanceBook() {
         </div>
       </div>
 
-      {/* Screen Control Hero Card */}
-      <div className="print:hidden bg-card border border-border/80 p-5 sm:p-6 rounded-2xl shadow-xs space-y-5">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      {/* Screen Command Bar */}
+      <div className="print:hidden bg-card border border-border p-4 sm:p-5 rounded-lg shadow-xs space-y-4">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
-              <span className="p-2 rounded-xl bg-primary/10 text-primary border border-primary/20">
-                <BookOpen className="w-5 h-5" />
-              </span>
-              <div>
-                <h1 className="text-xl sm:text-2xl font-bold text-foreground tracking-tight">
-                  Attendance Register
-                </h1>
-                <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-                  Institutional course attendance book, automated matrix calculations, and defaulter tracking
-                </p>
-              </div>
+              <BookOpen className="w-5 h-5 text-muted-foreground" />
+              <h1 className="text-lg sm:text-xl font-bold text-foreground tracking-tight">
+                Attendance Register
+              </h1>
             </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              {currentSubject ? (
+                <>
+                  <span className="font-semibold text-foreground font-mono">{currentSubject.code}</span> · {currentSubject.name} · <span className="font-medium text-foreground">{formatSubjectClass(currentSubject)}</span>
+                </>
+              ) : 'Select an academic course to inspect register'}
+            </p>
           </div>
 
-          {/* Action Toolbar */}
-          <div className="flex flex-wrap items-center gap-2.5">
-            {/* Subject Selector */}
+          {/* Unified Action Controls */}
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Subject Dropdown */}
             <div className="relative">
               <select
                 value={selectedSubject}
                 onChange={(e) => setSelectedSubject(e.target.value)}
-                className="appearance-none pl-3.5 pr-9 py-2 bg-background border border-input rounded-xl text-foreground text-xs sm:text-sm font-semibold focus:ring-2 focus:ring-primary focus:border-primary transition-all min-w-[220px] shadow-2xs"
+                className="appearance-none pl-3 pr-8 py-1.5 bg-background border border-input rounded-md text-foreground text-xs font-semibold focus:ring-1 focus:ring-primary min-w-[200px]"
               >
                 {subjects.map(s => (
                   <option key={s.id} value={s.id}>
@@ -138,15 +126,26 @@ export default function AttendanceBook() {
                   </option>
                 ))}
               </select>
-              <ChevronDown className="w-4 h-4 text-muted-foreground absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <ChevronDown className="w-3.5 h-3.5 text-muted-foreground absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
 
-            {/* Edit Mode Toggle Button */}
+            {/* Quick Record Session */}
+            <Button
+              variant="outline"
+              size="sm"
+              icon={<Plus className="w-3.5 h-3.5" />}
+              onClick={() => setShowRecordModal(true)}
+              className="text-xs py-1.5 font-semibold"
+            >
+              Log Class
+            </Button>
+
+            {/* Edit Attendance Toggle */}
             <button
               onClick={() => setEditMode(!editMode)}
-              className={`flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl transition-all border shadow-2xs cursor-pointer ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-colors border cursor-pointer ${
                 editMode 
-                  ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30 ring-2 ring-amber-500/20' 
+                  ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30' 
                   : 'bg-secondary text-secondary-foreground border-border hover:bg-secondary/80'
               }`}
             >
@@ -154,111 +153,111 @@ export default function AttendanceBook() {
               {editMode ? 'Exit Edit' : 'Edit Attendance'}
             </button>
 
-            {/* Export Excel Button */}
-            <button
+            {/* Export Excel */}
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={<Download className="w-3.5 h-3.5" />}
               onClick={exportExcel}
               disabled={!matrix || totalSessions === 0}
-              className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold rounded-xl transition-all shadow-xs cursor-pointer"
-              title="Download Excel Spreadsheet Report"
+              className="text-xs py-1.5"
             >
-              <Download className="w-3.5 h-3.5" /> Excel Report
-            </button>
+              Excel
+            </Button>
 
-            {/* Print Formal Register Button */}
-            <button
+            {/* Print Register */}
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={<Printer className="w-3.5 h-3.5" />}
               onClick={printRegister}
               disabled={!matrix || totalSessions === 0}
-              className="flex items-center gap-1.5 px-3.5 py-2 bg-secondary hover:bg-secondary/80 disabled:opacity-40 border border-border text-foreground text-xs font-semibold rounded-xl transition-all shadow-2xs cursor-pointer"
-              title="Print formal signed institutional ledger"
+              className="text-xs py-1.5"
             >
-              <Printer className="w-3.5 h-3.5" /> Print Register
-            </button>
+              Print
+            </Button>
           </div>
         </div>
 
-        {/* Executive Overview KPI Cards */}
+        {/* Executive Ledger Data Strip */}
         {matrix && (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 pt-4 border-t border-border/80">
-            {/* 1. Class Average Attendance */}
-            <div className="bg-secondary/40 border border-border/70 rounded-xl p-3.5 flex flex-col justify-between">
-              <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1">
-                <TrendingUp className="w-3.5 h-3.5 text-primary" /> Class Average
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-3 border-t border-border">
+            {/* 1. Enrolled Students */}
+            <div className="p-3 bg-secondary/30 border border-border/60 rounded-md">
+              <span className="text-[10px] uppercase font-semibold tracking-wider text-muted-foreground block">
+                Enrolled Roster
               </span>
-              <div className="mt-2 flex items-baseline gap-2">
-                <span className={`text-2xl font-bold ${getPercentageColor(classAverage)}`}>
-                  {classAverage}%
-                </span>
-                <span className="text-[10px] text-muted-foreground">
-                  (min 75% req.)
-                </span>
-              </div>
+              <p className="text-xl font-bold font-mono text-foreground mt-1">
+                {totalStudents}
+              </p>
+              <p className="text-[11px] text-muted-foreground mt-0.5 truncate" title={formatSubjectClass(currentSubject)}>
+                {formatSubjectClass(currentSubject)}
+              </p>
             </div>
 
-            {/* 2. Total Sessions Recorded */}
-            <div className="bg-secondary/40 border border-border/70 rounded-xl p-3.5 flex flex-col justify-between">
-              <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1">
-                <Calendar className="w-3.5 h-3.5 text-primary" /> Sessions Held
+            {/* 2. Sessions Held */}
+            <div className="p-3 bg-secondary/30 border border-border/60 rounded-md">
+              <span className="text-[10px] uppercase font-semibold tracking-wider text-muted-foreground block">
+                Sessions Recorded
               </span>
-              <div className="mt-2 flex items-baseline gap-2">
-                <span className="text-2xl font-bold text-foreground">
-                  {totalSessions}
-                </span>
-                <span className="text-[11px] text-muted-foreground">
-                  lectures &amp; labs
-                </span>
-              </div>
+              <p className="text-xl font-bold font-mono text-foreground mt-1">
+                {totalSessions}
+              </p>
+              <p className="text-[11px] text-muted-foreground mt-0.5">
+                {totalSessions === 0 ? 'No sessions conducted' : 'Lectures & practicals'}
+              </p>
             </div>
 
-            {/* 3. Enrolled Roster */}
-            <div className="bg-secondary/40 border border-border/70 rounded-xl p-3.5 flex flex-col justify-between">
-              <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1">
-                <Users className="w-3.5 h-3.5 text-primary" /> Enrolled Roster
+            {/* 3. Class Average Attendance */}
+            <div className="p-3 bg-secondary/30 border border-border/60 rounded-md">
+              <span className="text-[10px] uppercase font-semibold tracking-wider text-muted-foreground block">
+                Class Average
               </span>
-              <div className="mt-2 flex items-baseline gap-2">
-                <span className="text-2xl font-bold text-foreground">
-                  {totalStudents}
+              <div className="mt-1 flex items-baseline gap-2">
+                <span className="text-xl font-bold font-mono text-foreground">
+                  {classAverage !== null ? `${classAverage}%` : '—'}
                 </span>
-                <span className="text-[11px] text-muted-foreground truncate" title={formatSubjectClass(currentSubject)}>
-                  {formatSubjectClass(currentSubject)}
-                </span>
-              </div>
-            </div>
-
-            {/* 4. Attendance Shortage Watchlist */}
-            <div className={`border rounded-xl p-3.5 flex flex-col justify-between transition-colors ${
-              defaultersCount > 0 
-                ? 'bg-rose-500/10 border-rose-500/25 text-rose-600 dark:text-rose-400' 
-                : 'bg-emerald-500/10 border-emerald-500/25 text-emerald-600 dark:text-emerald-400'
-            }`}>
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold uppercase tracking-wider flex items-center gap-1">
-                  {defaultersCount > 0 ? (
-                    <>
-                      <AlertTriangle className="w-3.5 h-3.5 text-rose-500" /> Shortage Watchlist
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> 100% Eligible
-                    </>
-                  )}
-                </span>
-                {defaultersCount > 0 && (
-                  <button
-                    onClick={() => setShowDefaultersOnly(!showDefaultersOnly)}
-                    className="text-[10px] font-bold px-2 py-0.5 rounded bg-rose-500 text-white hover:bg-rose-600 transition-colors cursor-pointer"
-                  >
-                    {showDefaultersOnly ? 'Show All' : 'Filter Shortage'}
-                  </button>
+                {classAverage !== null && (
+                  <span className={`text-[10px] font-semibold px-1.5 py-0.2 rounded border ${
+                    classAverage >= 85 
+                      ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20' 
+                      : classAverage >= 75 
+                        ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20' 
+                        : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20'
+                  }`}>
+                    {classAverage >= 75 ? 'Meets req.' : 'Below 75%'}
+                  </span>
                 )}
               </div>
-              <div className="mt-2 flex items-baseline gap-1.5">
-                <span className="text-2xl font-bold">
-                  {defaultersCount}
+              <p className="text-[11px] text-muted-foreground mt-0.5">
+                {classAverage !== null ? '75% minimum threshold' : 'Awaiting first session'}
+              </p>
+            </div>
+
+            {/* 4. Shortage Watchlist */}
+            <div className="p-3 bg-secondary/30 border border-border/60 rounded-md flex flex-col justify-between">
+              <div>
+                <span className="text-[10px] uppercase font-semibold tracking-wider text-muted-foreground block">
+                  Shortage Watchlist
                 </span>
-                <span className="text-[11px] opacity-80">
-                  students below 75%
-                </span>
+                <div className="mt-1 flex items-baseline gap-2">
+                  <span className={`text-xl font-bold font-mono ${defaultersCount > 0 ? 'text-rose-500' : 'text-foreground'}`}>
+                    {defaultersCount}
+                  </span>
+                  <span className="text-[11px] text-muted-foreground">
+                    {totalSessions === 0 ? 'Threshold pending' : 'Students < 75%'}
+                  </span>
+                </div>
               </div>
+
+              {defaultersCount > 0 && totalSessions > 0 && (
+                <button
+                  onClick={() => setShowDefaultersOnly(!showDefaultersOnly)}
+                  className="mt-1 text-[11px] text-rose-600 dark:text-rose-400 font-semibold hover:underline text-left cursor-pointer"
+                >
+                  {showDefaultersOnly ? 'Show all students' : 'Filter shortage only →'}
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -266,8 +265,8 @@ export default function AttendanceBook() {
 
       {/* Screen Search, Sub-batch Filters & Legend Strip */}
       {matrix && totalSessions > 0 && (
-        <div className="print:hidden bg-card border border-border/80 p-4 rounded-2xl shadow-xs space-y-3">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="print:hidden bg-card border border-border p-3.5 rounded-lg shadow-xs space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             {/* Search Input */}
             <div className="relative flex-1 max-w-sm">
               <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
@@ -276,12 +275,12 @@ export default function AttendanceBook() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search by student name or USN..."
-                className="w-full pl-8 pr-8 py-1.5 bg-background border border-input rounded-xl text-xs sm:text-sm text-foreground placeholder:text-muted-foreground focus:ring-2 focus:ring-primary"
+                className="w-full pl-8 pr-8 py-1.5 bg-background border border-input rounded-md text-xs text-foreground placeholder:text-muted-foreground focus:ring-1 focus:ring-primary"
               />
               {searchQuery && (
                 <button
                   onClick={() => setSearchQuery('')}
-                  className="p-1 rounded-md text-muted-foreground hover:text-foreground absolute right-2 top-1/2 -translate-y-1/2"
+                  className="p-1 rounded text-muted-foreground hover:text-foreground absolute right-2 top-1/2 -translate-y-1/2"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -296,7 +295,7 @@ export default function AttendanceBook() {
                   <select
                     value={selectedBatchFilter}
                     onChange={(e) => setSelectedBatchFilter(e.target.value)}
-                    className="appearance-none pl-2.5 pr-7 py-1.5 bg-background border border-input rounded-lg text-xs font-semibold text-foreground focus:ring-2 focus:ring-primary"
+                    className="appearance-none pl-2.5 pr-7 py-1.5 bg-background border border-input rounded-md text-xs font-semibold text-foreground focus:ring-1 focus:ring-primary"
                   >
                     <option value="ALL">All Batches ({totalStudents})</option>
                     {availableBatches.map(b => (
@@ -309,12 +308,12 @@ export default function AttendanceBook() {
               )}
 
               {/* All / Defaulters Pill Selector */}
-              <div className="inline-flex items-center p-0.5 rounded-lg bg-secondary border border-border">
+              <div className="inline-flex items-center p-0.5 rounded-md bg-secondary border border-border text-xs">
                 <button
                   onClick={() => setShowDefaultersOnly(false)}
-                  className={`px-3 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                  className={`px-2.5 py-1 rounded font-semibold transition-colors cursor-pointer ${
                     !showDefaultersOnly
-                      ? 'bg-primary text-primary-foreground shadow-2xs'
+                      ? 'bg-background text-foreground shadow-2xs border border-border/80'
                       : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
@@ -322,9 +321,9 @@ export default function AttendanceBook() {
                 </button>
                 <button
                   onClick={() => setShowDefaultersOnly(true)}
-                  className={`px-3 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                  className={`px-2.5 py-1 rounded font-semibold transition-colors cursor-pointer ${
                     showDefaultersOnly
-                      ? 'bg-rose-600 text-white shadow-2xs'
+                      ? 'bg-rose-500 text-white shadow-2xs'
                       : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
@@ -335,31 +334,31 @@ export default function AttendanceBook() {
           </div>
 
           {/* Clean Visual Legend */}
-          <div className="pt-2 border-t border-border/50 flex flex-wrap items-center justify-between gap-3 text-[11px] text-muted-foreground">
+          <div className="pt-2 border-t border-border/60 flex flex-wrap items-center justify-between gap-3 text-[11px] text-muted-foreground">
             <div className="flex flex-wrap items-center gap-4">
-              <span className="font-semibold text-foreground">Cell Legend:</span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-4 h-4 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-500/30">P</span>
+              <span className="font-semibold text-foreground">Legend:</span>
+              <span className="inline-flex items-center gap-1">
+                <span className="px-1.5 py-0.2 rounded font-mono font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">P</span>
                 <span>Present</span>
               </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-4 h-4 rounded text-[10px] font-bold bg-rose-500/15 text-rose-500 flex items-center justify-center border border-rose-500/30">A</span>
+              <span className="inline-flex items-center gap-1">
+                <span className="px-1.5 py-0.2 rounded font-mono font-bold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">A</span>
                 <span>Absent</span>
               </span>
-              <span className="inline-flex items-center gap-1.5">
+              <span className="inline-flex items-center gap-1">
                 <span className="text-muted-foreground font-mono select-none">—</span>
-                <span>Exempt (Not in practical batch)</span>
+                <span>Exempt (Not in lab batch)</span>
               </span>
             </div>
 
             <div className="flex items-center gap-3">
-              <span className="inline-flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-emerald-500" /> &ge; 85% Excellent
+              <span className="inline-flex items-center gap-1 font-medium">
+                <span className="w-2 h-2 rounded-full bg-emerald-500" /> &ge; 85% Good
               </span>
-              <span className="inline-flex items-center gap-1">
+              <span className="inline-flex items-center gap-1 font-medium">
                 <span className="w-2 h-2 rounded-full bg-amber-500" /> 75–84% Valid
               </span>
-              <span className="inline-flex items-center gap-1">
+              <span className="inline-flex items-center gap-1 font-medium">
                 <span className="w-2 h-2 rounded-full bg-rose-500" /> &lt; 75% Shortage
               </span>
             </div>
@@ -369,30 +368,40 @@ export default function AttendanceBook() {
 
       {/* Attendance Matrix */}
       {matrixLoading ? (
-        <div className="bg-card border border-border rounded-2xl p-16 flex flex-col items-center justify-center shadow-xs">
+        <div className="bg-card border border-border rounded-lg p-16 flex flex-col items-center justify-center shadow-xs">
           <Loader2 className="w-8 h-8 animate-spin text-primary mb-3" />
-          <p className="text-sm font-semibold text-foreground">Hydrating Attendance Matrix...</p>
+          <p className="text-sm font-semibold text-foreground">Loading Attendance Register...</p>
           <p className="text-xs text-muted-foreground mt-0.5">Calculating session enrollments and attendance records</p>
         </div>
       ) : !matrix || totalSessions === 0 ? (
-        <div className="bg-card border border-border rounded-2xl p-12 text-center shadow-xs">
-          <BookOpen className="w-12 h-12 text-muted-foreground/60 mx-auto mb-3" />
-          <p className="text-foreground text-base font-bold">No sessions recorded yet</p>
-          <p className="text-muted-foreground text-xs mt-1 max-w-sm mx-auto">
-            {currentSubject ? `${currentSubject.code} · ${currentSubject.name}` : 'Select a course to view records'}
-          </p>
-          <p className="text-muted-foreground/80 text-[11px] mt-2">
-            Tap an RFID card or launch a live session to record attendance into this register.
-          </p>
+        <div className="bg-card border border-border rounded-lg p-12 text-center shadow-xs space-y-3">
+          <BookOpen className="w-10 h-10 text-muted-foreground/50 mx-auto" />
+          <div className="max-w-sm mx-auto">
+            <p className="text-foreground text-sm font-bold">No sessions recorded yet for this course</p>
+            <p className="text-muted-foreground text-xs mt-1">
+              Sessions can be captured automatically via RFID appliance, or you can log completed classes manually.
+            </p>
+          </div>
+          <div className="pt-2">
+            <Button
+              variant="primary"
+              size="sm"
+              icon={<Plus className="w-3.5 h-3.5" />}
+              onClick={() => setShowRecordModal(true)}
+              className="font-semibold text-xs py-2 px-4"
+            >
+              Log First Class Session
+            </Button>
+          </div>
         </div>
       ) : (
-        <div className="bg-card border border-border/80 rounded-2xl overflow-hidden flex flex-col shadow-xs print:border-none print:shadow-none">
+        <div className="bg-card border border-border rounded-lg overflow-hidden flex flex-col shadow-xs print:border-none print:shadow-none">
           {editMode && (
-            <div className="print:hidden px-4 py-2.5 bg-amber-500/10 border-b border-amber-500/20 text-xs text-amber-700 dark:text-amber-400 font-semibold flex items-center justify-between gap-2">
+            <div className="print:hidden px-4 py-2 bg-amber-500/10 border-b border-amber-500/20 text-xs text-amber-700 dark:text-amber-400 font-semibold flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Pencil className="w-4 h-4 shrink-0 text-amber-500" />
+                <Pencil className="w-3.5 h-3.5 shrink-0 text-amber-500" />
                 <span>
-                  <strong>Edit Mode Active:</strong> Click any cell to toggle attendance between Present and Absent. Click the red trash icon in a column header to delete a session.
+                  <strong>Edit Mode Active:</strong> Click any cell to toggle Present / Absent. Click the red trash icon in a column header to delete an erroneous session.
                 </span>
               </div>
               <button
@@ -407,19 +416,19 @@ export default function AttendanceBook() {
           <div className="max-h-[72vh] print:max-h-none overflow-auto relative custom-scrollbar">
             <table className="w-full text-xs border-collapse">
               <thead className="sticky top-0 z-30 print:static">
-                <tr className="border-b border-border bg-card/95 backdrop-blur-md shadow-2xs">
+                <tr className="border-b border-border bg-card/95 backdrop-blur-md">
                   {/* # Index Column */}
-                  <th className="text-center text-muted-foreground font-mono text-[10px] px-3 py-2.5 sticky left-0 z-40 bg-card border-r border-border/70 min-w-[40px]">
+                  <th className="text-center text-muted-foreground font-mono text-[10px] px-3 py-2 sticky left-0 z-40 bg-card border-r border-border min-w-[36px]">
                     #
                   </th>
 
                   {/* USN Column */}
-                  <th className="text-left text-muted-foreground font-mono text-[10px] px-3 py-2.5 sticky left-[40px] z-40 bg-card border-r border-border/70 min-w-[120px]">
+                  <th className="text-left text-muted-foreground font-mono text-[10px] px-3 py-2 sticky left-[36px] z-40 bg-card border-r border-border min-w-[110px]">
                     USN
                   </th>
 
                   {/* Student Name Column */}
-                  <th className="text-left text-muted-foreground font-semibold text-[11px] px-3.5 py-2.5 sticky left-[160px] z-40 bg-card border-r border-border/80 min-w-[170px]">
+                  <th className="text-left text-muted-foreground font-semibold text-[11px] px-3.5 py-2 sticky left-[146px] z-40 bg-card border-r border-border min-w-[160px]">
                     Student Name
                   </th>
 
@@ -427,7 +436,7 @@ export default function AttendanceBook() {
                   {matrix.sessions.map((sess, i) => (
                     <th 
                       key={sess.id} 
-                      className="text-center px-1.5 py-2 border-r border-border/50 min-w-[56px] transition-colors hover:bg-muted/30" 
+                      className="text-center px-1.5 py-2 border-r border-border/60 min-w-[52px] hover:bg-muted/30 transition-colors" 
                       title={`${sess.fullDate}${sess.sub_batch_name ? ` · ${sess.sub_batch_name}` : ''}`}
                     >
                       {editMode ? (
@@ -435,7 +444,7 @@ export default function AttendanceBook() {
                           <span className="font-mono text-[10px] font-bold text-foreground">S{i + 1}</span>
                           <button 
                             onClick={() => deleteSession(sess.id)} 
-                            className="p-1 rounded-md text-rose-500 hover:text-rose-700 hover:bg-rose-500/10 transition-colors mx-auto block print:hidden cursor-pointer" 
+                            className="p-1 rounded text-rose-500 hover:text-rose-700 hover:bg-rose-500/10 transition-colors mx-auto block print:hidden cursor-pointer" 
                             title={`Delete Session S${i + 1} (${sess.date})`}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -446,7 +455,7 @@ export default function AttendanceBook() {
                           <span className="block font-mono text-[10px] font-bold text-foreground">S{i + 1}</span>
                           <span className="block text-[10px] font-medium text-muted-foreground whitespace-nowrap">{sess.date}</span>
                           {sess.sub_batch_name && (
-                            <span className="block text-[8px] font-bold text-primary truncate max-w-[50px] mx-auto bg-primary/10 border border-primary/20 px-1 rounded">
+                            <span className="block text-[8px] font-bold text-primary truncate max-w-[46px] mx-auto bg-primary/10 border border-primary/20 px-0.5 rounded">
                               {sess.sub_batch_name}
                             </span>
                           )}
@@ -456,22 +465,22 @@ export default function AttendanceBook() {
                   ))}
 
                   {/* Summary Headers */}
-                  <th className="text-center text-muted-foreground font-semibold text-[11px] px-2.5 py-2 border-l border-border/70 min-w-[48px]" title="Total Sessions Present">
+                  <th className="text-center text-muted-foreground font-semibold text-[11px] px-2.5 py-2 border-l border-border min-w-[44px]" title="Total Sessions Present">
                     P
                   </th>
-                  <th className="text-center text-muted-foreground font-semibold text-[11px] px-2.5 py-2 min-w-[48px]" title="Total Eligible Sessions">
+                  <th className="text-center text-muted-foreground font-semibold text-[11px] px-2.5 py-2 min-w-[44px]" title="Total Eligible Sessions">
                     T
                   </th>
-                  <th className="text-center text-muted-foreground font-semibold text-[11px] px-3 py-2 min-w-[68px]" title="Attendance Percentage">
+                  <th className="text-center text-muted-foreground font-semibold text-[11px] px-3 py-2 min-w-[60px]" title="Attendance Percentage">
                     %
                   </th>
                 </tr>
               </thead>
 
-              <tbody className="divide-y divide-border/60">
+              <tbody className="divide-y divide-border">
                 {displayedStudents.length === 0 ? (
                   <tr>
-                    <td colSpan={matrix.sessions.length + 6} className="text-center py-10 text-muted-foreground text-xs">
+                    <td colSpan={matrix.sessions.length + 6} className="text-center py-8 text-muted-foreground text-xs">
                       No students match your filter or search criteria.
                     </td>
                   </tr>
@@ -485,29 +494,29 @@ export default function AttendanceBook() {
                     return (
                       <tr 
                         key={student.usn} 
-                        className={`hover:bg-muted/30 transition-colors ${isDefaulter ? 'bg-rose-500/[0.03]' : ''}`}
+                        className={`hover:bg-muted/40 transition-colors ${isDefaulter ? 'bg-rose-500/[0.02]' : ''}`}
                       >
                         {/* 1. Index */}
-                        <td className="px-3 py-2 text-muted-foreground text-center font-mono text-[11px] sticky left-0 z-20 bg-card border-r border-border/70 print:static">
+                        <td className="px-3 py-1.5 text-muted-foreground text-center font-mono text-[10px] sticky left-0 z-20 bg-card border-r border-border print:static">
                           {idx + 1}
                         </td>
 
                         {/* 2. USN */}
-                        <td className="px-3 py-2 font-mono text-xs font-semibold text-foreground sticky left-[40px] z-20 bg-card border-r border-border/70 print:static">
+                        <td className="px-3 py-1.5 font-mono text-xs font-semibold text-foreground sticky left-[36px] z-20 bg-card border-r border-border print:static">
                           {student.usn}
                         </td>
 
                         {/* 3. Name */}
                         <td 
-                          className="px-3.5 py-2 text-foreground font-medium sticky left-[160px] z-20 bg-card border-r border-border/80 print:static max-w-[190px] truncate" 
+                          className="px-3.5 py-1.5 text-foreground font-medium sticky left-[146px] z-20 bg-card border-r border-border print:static max-w-[180px] truncate" 
                           title={student.name}
                         >
                           <div className="flex items-center justify-between gap-1.5 min-w-0">
                             <span className="truncate text-xs">{student.name}</span>
                             {student.sub_batches?.name && (
-                              <Badge variant="secondary" size="sm" className="text-[9px] px-1.5 py-0 shrink-0">
+                              <span className="text-[9px] px-1 py-0.2 rounded font-medium bg-secondary text-muted-foreground border border-border shrink-0">
                                 {student.sub_batches.name}
-                              </Badge>
+                              </span>
                             )}
                           </div>
                         </td>
@@ -520,7 +529,7 @@ export default function AttendanceBook() {
                             return (
                               <td 
                                 key={sess.id} 
-                                className="text-center px-1 py-1.5 border-r border-border/40 bg-muted/20"
+                                className="text-center px-1 py-1 border-r border-border/40 bg-muted/10"
                                 title={`Exempt: Student is not in ${sess.sub_batch_name || 'this batch'}`}
                               >
                                 <span className="text-muted-foreground/30 font-bold select-none text-xs">
@@ -542,14 +551,14 @@ export default function AttendanceBook() {
                               <button
                                 onClick={() => toggleAttendance(sess.id, student.usn)}
                                 disabled={!editMode || isToggling}
-                                className={`w-7 h-7 mx-auto rounded-lg text-xs font-bold transition-all flex items-center justify-center select-none ${
+                                className={`w-6 h-6 mx-auto rounded font-mono text-xs font-bold transition-all flex items-center justify-center select-none ${
                                   !editMode
                                     ? (present 
-                                        ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25' 
-                                        : 'text-muted-foreground/35 hover:text-muted-foreground')
+                                        ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold' 
+                                        : 'text-muted-foreground/30 font-medium')
                                     : (present
-                                        ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 hover:bg-rose-500/20 hover:text-rose-600 hover:border-rose-500/40 cursor-pointer shadow-2xs'
-                                        : 'bg-secondary text-muted-foreground border border-border hover:bg-emerald-500/20 hover:text-emerald-600 hover:border-emerald-500/30 cursor-pointer shadow-2xs')
+                                        ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 hover:bg-rose-500/20 hover:text-rose-600 cursor-pointer'
+                                        : 'bg-secondary text-muted-foreground/60 border border-border hover:bg-emerald-500/20 hover:text-emerald-600 cursor-pointer')
                                 }`}
                                 title={
                                   !editMode 
@@ -568,18 +577,26 @@ export default function AttendanceBook() {
                         })}
 
                         {/* Summary Present */}
-                        <td className="text-center px-2 py-2 font-bold text-foreground border-l border-border/70 text-xs">
+                        <td className="text-center px-2 py-1.5 font-bold font-mono text-foreground border-l border-border text-xs">
                           {presentCount}
                         </td>
 
                         {/* Summary Total */}
-                        <td className="text-center px-2 py-2 text-muted-foreground font-medium text-xs">
+                        <td className="text-center px-2 py-1.5 text-muted-foreground font-mono text-xs">
                           {total}
                         </td>
 
                         {/* Summary Percentage */}
-                        <td className="text-center px-2 py-2">
-                          {getPercentageBadge(pct)}
+                        <td className="text-center px-2 py-1.5">
+                          <span className={`inline-block px-1.5 py-0.5 rounded text-[11px] font-mono font-bold border ${
+                            pct >= 85 
+                              ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20' 
+                              : pct >= 75 
+                                ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20' 
+                                : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20'
+                          }`}>
+                            {Math.round(pct)}%
+                          </span>
                         </td>
                       </tr>
                     )
@@ -591,7 +608,7 @@ export default function AttendanceBook() {
               <tfoot className="sticky bottom-0 z-30 print:static bg-card/95 backdrop-blur-md border-t-2 border-border shadow-md">
                 <tr>
                   <td 
-                    className="px-3.5 py-2.5 text-xs font-bold text-foreground sticky left-0 z-40 bg-card border-r border-border/80 print:static" 
+                    className="px-3.5 py-2 text-xs font-bold text-foreground sticky left-0 z-40 bg-card border-r border-border print:static" 
                     colSpan={3}
                   >
                     <div className="flex items-center justify-between">
@@ -604,16 +621,16 @@ export default function AttendanceBook() {
 
                   {/* Session Present Counts */}
                   {sessionTotals.map((count, i) => (
-                    <td key={i} className="text-center px-1 py-2 text-xs font-bold text-primary border-r border-border/50">
+                    <td key={i} className="text-center px-1 py-2 text-xs font-bold font-mono text-foreground border-r border-border/50">
                       {count}
                     </td>
                   ))}
 
                   {/* Overall Aggregates */}
-                  <td className="text-center px-2 py-2 text-xs font-bold text-primary border-l border-border/70">
+                  <td className="text-center px-2 py-2 text-xs font-bold font-mono text-foreground border-l border-border">
                     {displayedStudents.reduce((sum, st) => sum + st.present, 0)}
                   </td>
-                  <td className="text-center px-2 py-2 text-xs font-semibold text-muted-foreground">
+                  <td className="text-center px-2 py-2 text-xs font-semibold font-mono text-muted-foreground">
                     {displayedStudents.reduce((sum, st) => sum + st.total, 0)}
                   </td>
                   <td className="text-center px-2 py-2">
@@ -621,7 +638,17 @@ export default function AttendanceBook() {
                       const totalP = displayedStudents.reduce((sum, st) => sum + st.present, 0)
                       const totalAll = displayedStudents.reduce((sum, st) => sum + st.total, 0)
                       const avgPct = totalAll > 0 ? (totalP / totalAll) * 100 : 0
-                      return getPercentageBadge(avgPct)
+                      return (
+                        <span className={`inline-block px-1.5 py-0.5 rounded text-[11px] font-mono font-bold border ${
+                          avgPct >= 85 
+                            ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20' 
+                            : avgPct >= 75 
+                              ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20' 
+                              : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20'
+                        }`}>
+                          {Math.round(avgPct)}%
+                        </span>
+                      )
                     })()}
                   </td>
                 </tr>
@@ -630,6 +657,75 @@ export default function AttendanceBook() {
           </div>
         </div>
       )}
+
+      {/* Record Completed Session Modal */}
+      <Modal
+        isOpen={showRecordModal}
+        onClose={() => setShowRecordModal(false)}
+        title="Record Completed Class Session"
+        subtitle={`Adds a new lecture session column to the ${currentSubject?.code || ''} register`}
+      >
+        <div className="space-y-4">
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+              Course / Subject
+            </label>
+            <div className="px-3 py-2 bg-secondary/50 border border-input rounded-md text-sm font-semibold text-foreground">
+              {currentSubject?.name} ({currentSubject?.code})
+            </div>
+          </div>
+
+          {availableBatches.length > 0 && (
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+                Practical Lab Batch (Optional)
+              </label>
+              <div className="relative">
+                <select
+                  value={recordBatchId}
+                  onChange={(e) => setRecordBatchId(e.target.value)}
+                  className="w-full px-3 py-2 bg-background border border-input rounded-md text-sm text-foreground focus:ring-1 focus:ring-primary appearance-none pr-8"
+                >
+                  <option value="">— Entire Class (All Students) —</option>
+                  {availableBatches.map(b => (
+                    <option key={b.id} value={b.id}>{b.name}</option>
+                  ))}
+                </select>
+                <ChevronDown className="w-4 h-4 text-muted-foreground absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
+            </div>
+          )}
+
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+              Session Date &amp; Time (Optional)
+            </label>
+            <input
+              type="datetime-local"
+              value={recordDate}
+              onChange={(e) => setRecordDate(e.target.value)}
+              className="w-full px-3 py-2 bg-background border border-input rounded-md text-sm text-foreground font-mono focus:ring-1 focus:ring-primary"
+            />
+            <p className="text-[11px] text-muted-foreground mt-1">
+              Leave blank to use current time. Recorded sessions are automatically created as completed.
+            </p>
+          </div>
+
+          <div className="pt-3 flex gap-3">
+            <Button variant="outline" className="flex-1" onClick={() => setShowRecordModal(false)}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              className="flex-1"
+              isLoading={recordLoading}
+              onClick={handleRecordSessionSubmit}
+            >
+              Add Session to Register
+            </Button>
+          </div>
+        </div>
+      </Modal>
 
       {/* Printable Institutional Signature Block */}
       <div className="hidden print:grid grid-cols-3 text-xs pt-12 mt-8 border-t border-gray-400">

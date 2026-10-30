@@ -86,10 +86,10 @@ export default function Layout() {
       {/* Mobile Header */}
       <div className="md:hidden flex items-center justify-between p-4 bg-card/80 backdrop-blur-xl border-b border-border sticky top-0 z-30">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-600 to-indigo-500 text-white flex items-center justify-center shadow-xs">
-            <Activity className="w-4 h-4 text-white" />
+          <div className="w-8 h-8 rounded-lg bg-foreground text-background flex items-center justify-center shadow-xs">
+            <Activity className="w-4 h-4" />
           </div>
-          <span className="font-bold text-foreground text-sm">Attendance Portal</span>
+          <span className="font-bold text-foreground text-sm tracking-tight">Attendance Portal</span>
         </div>
         <div className="flex items-center gap-2">
           <ThemeToggle />
@@ -107,12 +107,12 @@ export default function Layout() {
       `}>
         <div className="p-5 border-b border-border hidden md:flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-indigo-500 text-white flex items-center justify-center shrink-0 shadow-xs font-mono font-bold text-xs ring-1 ring-white/20">
+            <div className="w-8 h-8 rounded-lg bg-foreground text-background flex items-center justify-center shrink-0 shadow-xs font-mono font-bold text-xs">
               AS
             </div>
             <div>
-              <span className="font-bold text-base text-foreground tracking-tight block leading-tight">Attendance</span>
-              <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">Portal Suite</span>
+              <span className="font-bold text-sm text-foreground tracking-tight block leading-tight">Attendance Portal</span>
+              <span className="text-[10px] uppercase font-semibold tracking-wider text-muted-foreground">Institutional Suite</span>
             </div>
           </div>
         </div>

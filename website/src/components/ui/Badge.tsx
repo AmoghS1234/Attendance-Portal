@@ -22,17 +22,17 @@ export const Badge: React.FC<BadgeProps> = ({
 
   const variantStyles = {
     default:
-      'bg-secondary text-secondary-foreground border border-border/80',
+      'bg-secondary text-secondary-foreground border border-border/70',
     primary:
-      'bg-primary/10 text-primary border border-primary/25 font-semibold',
+      'bg-foreground/10 text-foreground border border-foreground/20 font-semibold',
     secondary:
-      'bg-secondary text-secondary-foreground border border-border',
+      'bg-secondary text-secondary-foreground border border-border/70',
     success:
-      'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25',
+      'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20',
     warning:
-      'bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/25',
+      'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20',
     destructive:
-      'bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-500/25',
+      'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20',
     outline:
       'border border-border text-foreground bg-transparent',
   }

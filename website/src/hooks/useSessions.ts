@@ -26,6 +26,8 @@ export function useSessions() {
   const [subBatches, setSubBatches] = useState<{ id: string; name: string; class_id: string }[]>([])
   const [selectedSubjectId, setSelectedSubjectId] = useState('')
   const [selectedSubBatchId, setSelectedSubBatchId] = useState('')
+  const [isLiveSession, setIsLiveSession] = useState(false)
+  const [sessionDate, setSessionDate] = useState('')
   const [modalLoading, setModalLoading] = useState(false)
   const [modalError, setModalError] = useState<string | null>(null)
 
@@ -80,22 +82,30 @@ export function useSessions() {
     setModalLoading(true)
     setModalError(null)
 
-    const { error } = await sessionsService.startSession(selectedSubjectId, selectedSubBatchId || null)
+    const { error } = await sessionsService.createSession(
+      selectedSubjectId, 
+      selectedSubBatchId || null,
+      isLiveSession,
+      sessionDate || undefined
+    )
 
     if (error) {
       setModalError(error.message)
     } else {
       setIsModalOpen(false)
       setSelectedSubBatchId('')
-      toast.success('Live attendance session started')
-      auditService.logAction('SESSION_STARTED', 'session', null, {
+      setIsLiveSession(false)
+      setSessionDate('')
+      toast.success(isLiveSession ? 'Live attendance session started' : 'Attendance session recorded successfully')
+      auditService.logAction(isLiveSession ? 'SESSION_STARTED' : 'SESSION_RECORDED', 'session', null, {
         subject_id: selectedSubjectId,
         sub_batch_id: selectedSubBatchId || null,
+        is_live: isLiveSession,
       })
       loadData()
     }
     setModalLoading(false)
-  }, [selectedSubjectId, selectedSubBatchId, loadData, toast])
+  }, [selectedSubjectId, selectedSubBatchId, isLiveSession, sessionDate, loadData, toast])
 
   const endSession = useCallback(async (sessionId: string) => {
     const confirmed = await confirm({
@@ -147,6 +157,10 @@ export function useSessions() {
     setSelectedSubjectId,
     selectedSubBatchId,
     setSelectedSubBatchId,
+    isLiveSession,
+    setIsLiveSession,
+    sessionDate,
+    setSessionDate,
     modalLoading,
     modalError,
     setModalError,

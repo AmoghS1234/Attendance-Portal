@@ -158,6 +158,25 @@ export function useAttendanceBook() {
     }
   }, [confirm, selectedSubject, refreshMatrix, toast])
 
+  const recordSession = useCallback(async (subBatchId?: string | null, dateStr?: string) => {
+    if (!selectedSubject) return
+    const { error } = await attendanceService.createRecordedSession(
+      selectedSubject,
+      subBatchId || null,
+      dateStr
+    )
+    if (error) {
+      toast.error('Failed to record session: ' + error.message)
+    } else {
+      toast.success('Session recorded in register. You can now mark attendance.')
+      auditService.logAction('SESSION_RECORDED', 'session', null, {
+        subject_id: selectedSubject,
+        sub_batch_id: subBatchId || null,
+      })
+      refreshMatrix()
+    }
+  }, [selectedSubject, refreshMatrix, toast])
+
   const exportExcel = useCallback(() => {
     if (!matrix || !selectedSubject) return
     const subject = subjects.find((s) => s.id === selectedSubject)
@@ -262,22 +281,25 @@ export function useAttendanceBook() {
   }, [matrix])
 
   const defaultersCount = useMemo(() => {
+    if (!matrix?.sessions.length) return 0
     return studentStats.filter((s) => s.isDefaulter).length
-  }, [studentStats])
+  }, [studentStats, matrix])
 
   const excellentCount = useMemo(() => {
+    if (!matrix?.sessions.length) return 0
     return studentStats.filter((s) => s.percentage >= 85).length
-  }, [studentStats])
+  }, [studentStats, matrix])
 
   const goodCount = useMemo(() => {
+    if (!matrix?.sessions.length) return 0
     return studentStats.filter((s) => s.percentage >= 75 && s.percentage < 85).length
-  }, [studentStats])
+  }, [studentStats, matrix])
 
   const classAverage = useMemo(() => {
-    if (!studentStats.length) return 0
+    if (!studentStats.length || !matrix?.sessions.length) return null
     const sum = studentStats.reduce((acc, st) => acc + st.percentage, 0)
     return Math.round((sum / studentStats.length) * 10) / 10
-  }, [studentStats])
+  }, [studentStats, matrix])
 
   const availableBatches = useMemo(() => {
     if (!matrix) return []
@@ -346,6 +368,7 @@ export function useAttendanceBook() {
     exportExcel,
     printRegister,
     sessionTotals,
+    recordSession,
     refreshMatrix,
   }
 }

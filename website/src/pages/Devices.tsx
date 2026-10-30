@@ -1,13 +1,15 @@
-import { Plus, Trash2, Search, Smartphone, ChevronDown, Loader2 } from 'lucide-react'
+import { Plus, Trash2, Search, Smartphone, ChevronDown, Loader2, ShieldCheck, ShieldAlert } from 'lucide-react'
 import DataTable from '../components/DataTable'
 import type { Column } from '../components/DataTable'
 import Modal from '../components/Modal'
 import { Button } from '../components/ui/Button'
 import { Badge } from '../components/ui/Badge'
 import { useDevices } from '../hooks/useDevices'
+import { useAuth } from '../contexts/AuthContext'
 import type { DeviceItem } from '../services/devices'
 
 export default function Devices() {
+  const { user } = useAuth()
   const {
     loading,
     devices,
@@ -24,6 +26,8 @@ export default function Devices() {
     registerDevice,
     deleteDevice
   } = useDevices()
+
+  const isAdmin = user?.role === 'admin'
 
   const columns: Column<DeviceItem>[] = [
     { 
@@ -49,13 +53,15 @@ export default function Devices() {
     { 
       header: '', 
       accessor: (d) => (
-        <button 
-          onClick={() => deleteDevice(d.usn)} 
-          className="text-muted-foreground hover:text-destructive transition-colors p-1.5 rounded hover:bg-destructive/10 float-right"
-          title="Unlink Device"
-        >
-          <Trash2 className="w-4 h-4" />
-        </button>
+        isAdmin ? (
+          <button 
+            onClick={() => deleteDevice(d.usn)} 
+            className="text-muted-foreground hover:text-destructive transition-colors p-1.5 rounded hover:bg-destructive/10 float-right cursor-pointer"
+            title="Unlink Device"
+          >
+            <Trash2 className="w-4 h-4" />
+          </button>
+        ) : null
       ) 
     }
   ]
@@ -74,19 +80,38 @@ export default function Devices() {
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-bold text-foreground tracking-tight">Registered Devices</h1>
             <Badge variant="secondary" size="sm">{devices.length} Bound</Badge>
+            {!isAdmin && (
+              <Badge variant="outline" size="sm" className="text-muted-foreground">
+                Read-Only
+              </Badge>
+            )}
           </div>
           <p className="text-muted-foreground mt-1 text-sm">
             Hardware MAC address whitelist for 1-device-per-student anti-proxy attendance enforcement
           </p>
         </div>
-        <Button
-          variant="primary"
-          icon={<Plus className="w-4 h-4" />}
-          onClick={() => { setShowModal(true); setModalError(null); }}
-        >
-          Register Device
-        </Button>
+        {isAdmin ? (
+          <Button
+            variant="primary"
+            icon={<Plus className="w-4 h-4" />}
+            onClick={() => { setShowModal(true); setModalError(null); }}
+          >
+            Register Device
+          </Button>
+        ) : (
+          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-secondary/80 border border-border text-xs text-muted-foreground">
+            <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0" />
+            <span>Admin-Enforced Registry</span>
+          </div>
+        )}
       </div>
+
+      {!isAdmin && (
+        <div className="bg-secondary/40 border border-border px-4 py-2.5 rounded-lg text-xs text-muted-foreground flex items-center gap-2">
+          <ShieldAlert className="w-4 h-4 text-amber-500 shrink-0" />
+          <span>Device registry changes are restricted to administrators. Instructors can view student hardware bindings.</span>
+        </div>
+      )}
 
       {/* Search Input */}
       <div className="relative max-w-md">

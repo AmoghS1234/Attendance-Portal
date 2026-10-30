@@ -144,7 +144,7 @@ export default function AttendanceBook() {
               <p><span className="font-bold">Semester:</span> {getSemester(formatSubjectClass(currentSubject))}</p>
               <p><span className="font-bold">Class / Section:</span> {formatSubjectClass(currentSubject)}</p>
               {selectedBatchFilter !== 'ALL' && (
-                <p><span className="font-bold">Batch Scope:</span> {
+                <p><span className="font-bold">Batch:</span> {
                   selectedBatchFilter === 'NO_BATCH' 
                     ? 'Unassigned Batch Students' 
                     : (availableBatches.find(b => b.id === selectedBatchFilter)?.name || selectedBatchFilter)
@@ -440,10 +440,10 @@ export default function AttendanceBook() {
               </div>
             </div>
 
-            {/* 4. Active Scope & Students */}
+            {/* 4. Active Batch & Students */}
             <div className="p-4 rounded-xl bg-secondary/60 dark:bg-slate-800/60 border border-border flex flex-col justify-between">
               <span className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                <Users className="w-4 h-4 text-indigo-600 dark:text-indigo-400" /> Roster Scope
+                <Users className="w-4 h-4 text-indigo-600 dark:text-indigo-400" /> Selected Batch
               </span>
               <div className="mt-2">
                 <p className="text-base sm:text-lg font-black text-foreground truncate">

@@ -81,10 +81,10 @@ export default function Layout() {
   if (!user) return <div className="min-h-dvh flex items-center justify-center"><div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary"></div></div>
 
   return (
-    <div className="min-h-dvh flex flex-col md:flex-row relative">
+    <div className="min-h-dvh flex flex-col md:flex-row relative print:block print:min-h-0 print:h-auto">
       
       {/* Mobile Header */}
-      <div className="md:hidden flex items-center justify-between p-4 bg-card/80 backdrop-blur-xl border-b border-border sticky top-0 z-30">
+      <div className="md:hidden flex items-center justify-between p-4 bg-card/80 backdrop-blur-xl border-b border-border sticky top-0 z-30 print:hidden">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-lg bg-foreground text-background flex items-center justify-center shadow-xs">
             <Activity className="w-4 h-4" />
@@ -101,7 +101,7 @@ export default function Layout() {
 
       {/* Sidebar */}
       <aside className={`
-        fixed inset-y-0 left-0 z-50 w-64 bg-card border-r border-border transform transition-transform duration-300 ease-in-out md:translate-x-0 md:sticky md:top-0 h-dvh flex flex-col shadow-xs
+        fixed inset-y-0 left-0 z-50 w-64 bg-card border-r border-border transform transition-transform duration-300 ease-in-out md:translate-x-0 md:sticky md:top-0 h-dvh flex flex-col shadow-xs print:hidden
 
         ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'}
       `}>
@@ -170,15 +170,15 @@ export default function Layout() {
       {/* Main Content Overlay for Mobile */}
       {isMobileMenuOpen && (
         <div 
-          className="fixed inset-0 bg-background/80 z-40 md:hidden backdrop-blur-sm"
+          className="fixed inset-0 bg-background/80 z-40 md:hidden backdrop-blur-sm print:hidden"
           onClick={() => setIsMobileMenuOpen(false)}
         />
       )}
 
       {/* Main Content */}
-      <main className="flex-1 flex flex-col min-w-0 h-dvh overflow-y-auto bg-background">
+      <main className="flex-1 flex flex-col min-w-0 h-dvh overflow-y-auto bg-background print:block print:h-auto print:overflow-visible print:bg-white print:p-0">
         {/* Institutional Top Bar (Desktop) */}
-        <header className="hidden md:flex items-center justify-between px-8 py-3 border-b border-border bg-card/60 backdrop-blur-md sticky top-0 z-20">
+        <header className="hidden md:flex items-center justify-between px-8 py-3 border-b border-border bg-card/60 backdrop-blur-md sticky top-0 z-20 print:hidden">
           <div className="flex items-center gap-2 text-xs">
             <span className="font-semibold text-muted-foreground">College Portal</span>
             <span className="text-muted-foreground/40">/</span>
@@ -197,7 +197,7 @@ export default function Layout() {
           </div>
         </header>
 
-        <div className="flex-1 p-4 sm:p-8 max-w-7xl mx-auto w-full">
+        <div className="flex-1 p-4 sm:p-8 max-w-7xl mx-auto w-full print:p-0 print:max-w-none print:w-full print:m-0">
           <Suspense fallback={
             <div className="min-h-[50vh] flex flex-col items-center justify-center space-y-3">
               <div className="w-8 h-8 border-2 border-primary/20 border-t-primary rounded-full animate-spin" />

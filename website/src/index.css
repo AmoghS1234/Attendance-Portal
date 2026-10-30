@@ -128,3 +128,117 @@
 .page-enter {
   animation: pageEnter 0.35s ease-out forwards;
 }
+
+/* ==========================================================================
+   PRINT STYLESHEET (Official Institutional Attendance Register Export)
+   ========================================================================== */
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 8mm 6mm 10mm 6mm;
+  }
+
+  *, *:before, *:after {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    animation: none !important;
+    transition: none !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+
+  html, body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    font-size: 8pt !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  /* Strip all UI chrome, sidebars, navigation bars, and buttons */
+  aside, 
+  header, 
+  nav, 
+  .print\:hidden {
+    display: none !important;
+  }
+
+  /* Unbox main content container */
+  main {
+    display: block !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    background: #ffffff !important;
+  }
+
+  .page-enter {
+    animation: none !important;
+    transform: none !important;
+  }
+
+  /* Flatten card containers for natural page-breaking */
+  .card-depth,
+  .bg-card {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+  }
+
+  /* Institutional Table Pagination & High Density Session Scaling */
+  table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    page-break-inside: auto !important;
+    table-layout: auto !important;
+  }
+
+  /* Repeat table column headers on every printed page */
+  thead {
+    display: table-header-group !important;
+  }
+
+  /* Footer rendered once at the end of the table, avoiding awkward cuts */
+  tfoot {
+    display: table-row-group !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  /* Prevent row slicing in half across page boundaries */
+  tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  /* Reset sticky positioning to prevent overlapping text */
+  th, td {
+    position: static !important;
+    top: auto !important;
+    left: auto !important;
+    background: transparent !important;
+  }
+
+  /* High contrast table borders in print */
+  .attendance-print-table th,
+  .attendance-print-table td {
+    border-color: #cbd5e1 !important;
+  }
+
+  /* Keep signature block intact on one page */
+  .print-signatures {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+}

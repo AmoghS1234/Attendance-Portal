@@ -14,62 +14,211 @@ export interface ExcelSessionCol {
   label: string
 }
 
-export function exportAttendanceExcel(
-  rows: AttendanceRow[],
-  sessions: ExcelSessionCol[],
-  subjectName: string,
-  subjectCode: string,
-  className: string
-) {
-  const wb = XLSX.utils.book_new()
+export interface ExcelSessionCol {
+  id: string
+  label: string
+}
 
-  // Header rows
-  const headerData: (string | number)[][] = [
-    ['Attendance Report'],
-    [`Subject: ${subjectCode} — ${subjectName}`],
-    [`Class / Batches: ${className}`],
-    [`Generated: ${new Date().toLocaleDateString()}`],
-    [], // Empty row
+export interface AttendanceExcelSubject {
+  subjectName: string
+  subjectCode: string
+  className: string
+  semester?: string
+  academicYear?: string
+  teacherName?: string
+  rows: AttendanceRow[]
+  sessions: ExcelSessionCol[]
+}
+
+/**
+ * Builds standard Excel Array-of-Arrays (AOA) for an academic attendance register
+ * following institutional college ledger formatting:
+ * Line 1: Faculty / Teacher Name & Academic Year (e.g. 26-27)
+ * Line 2: Course Title, Course Code, Semester, Class / Section
+ * Line 3: [Blank separator]
+ * Line 4: Matrix Column Headers (#, USN, Name, Dates..., Present, Total, %)
+ * Line 5..N: Enrolled Student rows with attendance status
+ * Line N+1: Per-Session Total Present & Average Attendance
+ */
+export function buildSubjectSheetAoa(subject: AttendanceExcelSubject): {
+  aoa: (string | number)[][]
+  cols: { wch: number }[]
+} {
+  const teacher = subject.teacherName || 'Faculty Instructor'
+  const year = subject.academicYear || '2026–27'
+  const sem = subject.semester || '—'
+
+  const aoa: (string | number)[][] = [
+    // Line 1: Teacher name and Academic Year
+    [`Faculty / Teacher Name: ${teacher}`, '', '', `Academic Year: ${year}`],
+    // Line 2: Course Title, Course Code, Semester, Class / Section
+    [
+      `Course Title: ${subject.subjectName}`,
+      '',
+      `Course Code: ${subject.subjectCode}`,
+      `Semester: ${sem}`,
+      `Class / Section: ${subject.className}`,
+    ],
+    [], // Blank separator line before attendance table
+    // Line 4: Column Headers
+    ['#', 'USN', 'Student Name', ...subject.sessions.map((s) => s.label), 'Present', 'Total', '%'],
   ]
 
-  // Column headers
-  const colHeaders = ['#', 'USN', 'Name', ...sessions.map((s) => s.label), 'Present', 'Total', '%']
-  headerData.push(colHeaders)
-
-  // Data rows
-  rows.forEach((row, i) => {
+  // Student Attendance Data Rows
+  subject.rows.forEach((row, i) => {
     const rowData: (string | number)[] = [
       i + 1,
       row.usn,
       row.name,
-      ...sessions.map((s) => {
+      ...subject.sessions.map((s) => {
         const status = row.sessions[s.id]
-        if (status === null) return '—' // Exempt
+        if (status === null) return '—' // Exempt from this lab batch session
         return status ? 'P' : 'A'
       }),
       row.present,
       row.total,
-      Math.round(row.percentage),
+      Math.round(row.percentage) + '%',
     ]
-    headerData.push(rowData)
+    aoa.push(rowData)
   })
 
-  const ws = XLSX.utils.aoa_to_sheet(headerData)
+  // Summary Row: Total Students Present per Session
+  const sessionTotals = subject.sessions.map((s) => {
+    return subject.rows.filter((r) => r.sessions[s.id] === true).length
+  })
+  const totalPresent = subject.rows.reduce((sum, r) => sum + r.present, 0)
+  const totalEligible = subject.rows.reduce((sum, r) => sum + r.total, 0)
+  const avgPct = totalEligible > 0 ? Math.round((totalPresent / totalEligible) * 100) : 0
 
-  // Set column widths
-  ws['!cols'] = [
+  aoa.push([
+    'Per-Session Total Present',
+    '',
+    '',
+    ...sessionTotals,
+    totalPresent,
+    totalEligible,
+    avgPct + '%',
+  ])
+
+  const cols = [
     { wch: 4 },  // #
     { wch: 14 }, // USN
-    { wch: 22 }, // Name
-    ...sessions.map(() => ({ wch: 10 })),
-    { wch: 8 },  // Present
-    { wch: 6 },  // Total
-    { wch: 5 },  // %
+    { wch: 25 }, // Name
+    ...subject.sessions.map(() => ({ wch: 10 })),
+    { wch: 9 },  // Present
+    { wch: 7 },  // Total
+    { wch: 6 },  // %
   ]
 
-  XLSX.utils.book_append_sheet(wb, ws, 'Attendance')
+  return { aoa, cols }
+}
 
-  const filename = `Attendance_${subjectCode}_${className}_${new Date().toISOString().split('T')[0]}.xlsx`
+export function exportAttendanceExcel(
+  rowsOrSubject: AttendanceRow[] | AttendanceExcelSubject,
+  sessions?: ExcelSessionCol[],
+  subjectName?: string,
+  subjectCode?: string,
+  className?: string,
+  teacherName?: string,
+  academicYear?: string,
+  semester?: string
+) {
+  const wb = XLSX.utils.book_new()
+
+  const subjectData: AttendanceExcelSubject = Array.isArray(rowsOrSubject)
+    ? {
+        rows: rowsOrSubject,
+        sessions: sessions || [],
+        subjectName: subjectName || 'Subject',
+        subjectCode: subjectCode || 'SUBJ',
+        className: className || 'Class',
+        teacherName: teacherName || 'Faculty Instructor',
+        academicYear: academicYear || '2026–27',
+        semester: semester || '—',
+      }
+    : rowsOrSubject
+
+  const { aoa, cols } = buildSubjectSheetAoa(subjectData)
+  const ws = XLSX.utils.aoa_to_sheet(aoa)
+  ws['!cols'] = cols
+
+  const sheetName = `${subjectData.subjectCode}`.replace(/[\/\\?*\[\]:]/g, '_').slice(0, 31)
+  XLSX.utils.book_append_sheet(wb, ws, sheetName || 'Attendance')
+
+  const cleanClass = subjectData.className.replace(/[\/\\?*\[\]:\s+]+/g, '_')
+  const cleanYear = (subjectData.academicYear || '2026-27').replace(/[^a-zA-Z0-9]/g, '-')
+  const filename = `Attendance_${subjectData.subjectCode}_${cleanClass}_AY${cleanYear}_${new Date().toISOString().split('T')[0]}.xlsx`
+  XLSX.writeFile(wb, filename)
+}
+
+/**
+ * Mass Excel Export for ALL subjects a faculty teaches into a single consolidated file
+ * Includes:
+ * 1. "All Subjects (Combined)" sheet with all courses stacked, separated by 2 blank rows
+ *    and repeating the teacher, academic year, course title, code, semester, and section.
+ * 2. Dedicated individual sheet tabs for each course for focused analysis.
+ */
+export function exportAllSubjectsAttendanceExcel(
+  subjects: AttendanceExcelSubject[],
+  teacherName = 'Faculty Instructor',
+  academicYear = '2026–27'
+) {
+  if (subjects.length === 0) return
+
+  const wb = XLSX.utils.book_new()
+
+  // 1. Consolidated Master Sheet (all subjects stacked with 2 lines gap)
+  const consolidatedAoa: (string | number)[][] = []
+  let maxSessionCount = 0
+
+  subjects.forEach((subj, idx) => {
+    const { aoa } = buildSubjectSheetAoa(subj)
+    if (subj.sessions.length > maxSessionCount) {
+      maxSessionCount = subj.sessions.length
+    }
+
+    aoa.forEach((row) => consolidatedAoa.push(row))
+
+    // Leave 2 blank rows gap between each subject as requested
+    if (idx < subjects.length - 1) {
+      consolidatedAoa.push([])
+      consolidatedAoa.push([])
+    }
+  })
+
+  const consolidatedWs = XLSX.utils.aoa_to_sheet(consolidatedAoa)
+  consolidatedWs['!cols'] = [
+    { wch: 4 },
+    { wch: 14 },
+    { wch: 25 },
+    ...Array(maxSessionCount).fill({ wch: 10 }),
+    { wch: 9 },
+    { wch: 7 },
+    { wch: 6 },
+  ]
+  XLSX.utils.book_append_sheet(wb, consolidatedWs, 'All Subjects (Combined)')
+
+  // 2. Individual Dedicated Sheet Tabs for each course
+  const usedSheetNames = new Set(['All Subjects (Combined)'])
+  subjects.forEach((subj) => {
+    const { aoa, cols } = buildSubjectSheetAoa(subj)
+    const ws = XLSX.utils.aoa_to_sheet(aoa)
+    ws['!cols'] = cols
+
+    let baseName = `${subj.subjectCode} (${subj.className})`.replace(/[\/\\?*\[\]:]/g, '_').slice(0, 31)
+    let candidate = baseName
+    let count = 1
+    while (usedSheetNames.has(candidate)) {
+      candidate = `${baseName.slice(0, 26)}_${count}`
+      count++
+    }
+    usedSheetNames.add(candidate)
+    XLSX.utils.book_append_sheet(wb, ws, candidate)
+  })
+
+  const cleanTeacher = teacherName.replace(/[\/\\?*\[\]:\s+]+/g, '_')
+  const cleanYear = academicYear.replace(/[^a-zA-Z0-9]/g, '-')
+  const filename = `Attendance_All_Subjects_${cleanTeacher}_AY${cleanYear}_${new Date().toISOString().split('T')[0]}.xlsx`
   XLSX.writeFile(wb, filename)
 }
 

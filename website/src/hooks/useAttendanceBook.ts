@@ -1,11 +1,131 @@
 import { useEffect, useState, useCallback, useMemo } from 'react'
 import { attendanceService } from '../services/attendance'
-import type { SubjectOption, AttendanceMatrix } from '../services/attendance'
-import { exportAttendanceExcel } from '../lib/excel'
+import type { SubjectOption, AttendanceMatrix, AttendanceStudent } from '../services/attendance'
+import { 
+  exportAttendanceExcel, 
+  exportAllSubjectsAttendanceExcel,
+  type AttendanceExcelSubject,
+  type AttendanceRow,
+  type ExcelSessionCol 
+} from '../lib/excel'
 import { useAuth } from '../contexts/AuthContext'
 import { useToast } from '../contexts/ToastContext'
 import { useConfirm } from '../contexts/ConfirmContext'
 import { auditService } from '../services/audit'
+
+export interface StudentAttendanceStat extends AttendanceStudent {
+  present: number
+  total: number
+  percentage: number
+  isDefaulter: boolean
+}
+
+export interface SubjectPrintData {
+  subject: SubjectOption
+  matrix: AttendanceMatrix
+  stats: StudentAttendanceStat[]
+  sessionTotals: number[]
+  className: string
+  semester: string
+  teacherName: string
+  totalStudents: number
+  totalSessions: number
+  classAverage: number | null
+}
+
+export function getAcademicYear(date = new Date()): string {
+  const year = date.getFullYear()
+  const month = date.getMonth() + 1
+  const startYear = month >= 7 ? year : year - 1
+  const endYear = startYear + 1
+  const shortStart = String(startYear).slice(-2)
+  const shortEnd = String(endYear).slice(-2)
+  return `20${shortStart}–${shortEnd} (${shortStart}-${shortEnd})`
+}
+
+export function getSemesterFromClass(className?: string): string {
+  if (!className) return '—'
+  const match = className.match(/(\d+)/)
+  if (match) {
+    const sem = match[1]
+    const suffixes: Record<string, string> = {
+      '1': '1st', '2': '2nd', '3': '3rd', '4': '4th',
+      '5': '5th', '6': '6th', '7': '7th', '8': '8th'
+    }
+    return `${suffixes[sem] || `${sem}th`} Sem`
+  }
+  return '—'
+}
+
+export function formatSubjectClassNames(sub?: SubjectOption | null): string {
+  if (!sub) return '—'
+  const scNames = sub.subject_classes?.map(sc => sc.classes?.name).filter(Boolean) as string[] || []
+  const all = sub.classes?.name ? [sub.classes.name, ...scNames] : scNames
+  const unique = Array.from(new Set(all))
+  return unique.length > 0 ? unique.join(' + ') : '—'
+}
+
+function transformMatrixToExcelSubject(
+  subject: SubjectOption,
+  matrix: AttendanceMatrix,
+  defaultTeacherName: string,
+  academicYear: string
+): AttendanceExcelSubject {
+  const dateCounts: Record<string, number> = {}
+  matrix.sessions.forEach((s) => {
+    dateCounts[s.date] = (dateCounts[s.date] || 0) + 1
+  })
+
+  const dateSeen: Record<string, number> = {}
+  const sessionCols: ExcelSessionCol[] = matrix.sessions.map((sess) => {
+    let label = sess.date
+    if (dateCounts[sess.date] > 1) {
+      dateSeen[sess.date] = (dateSeen[sess.date] || 0) + 1
+      label = `${sess.date} (S${dateSeen[sess.date]})`
+    }
+    return { id: sess.id, label }
+  })
+
+  const rows: AttendanceRow[] = matrix.students.map((student) => {
+    const applicableSessions = matrix.sessions.filter(
+      (s) => !s.sub_batch_id || s.sub_batch_id === student.sub_batch_id
+    )
+    const sessions: Record<string, boolean | null> = {}
+    matrix.sessions.forEach((sess) => {
+      const isApplicable = !sess.sub_batch_id || sess.sub_batch_id === student.sub_batch_id
+      if (!isApplicable) {
+        sessions[sess.id] = null
+      } else {
+        sessions[sess.id] = matrix.records[sess.id]?.has(student.usn) || false
+      }
+    })
+    const present = applicableSessions.filter((s) => matrix.records[s.id]?.has(student.usn)).length
+    const total = applicableSessions.length
+    return {
+      usn: student.usn,
+      name: student.name,
+      sessions,
+      present,
+      total,
+      percentage: total > 0 ? (present / total) * 100 : 0,
+    }
+  })
+
+  const className = formatSubjectClassNames(subject)
+  const semester = getSemesterFromClass(className)
+  const teacherName = subject.users?.name || defaultTeacherName || 'Faculty Instructor'
+
+  return {
+    subjectName: subject.name,
+    subjectCode: subject.code,
+    className,
+    semester,
+    academicYear,
+    teacherName,
+    rows,
+    sessions: sessionCols,
+  }
+}
 
 export function useAttendanceBook() {
   const { user } = useAuth()
@@ -22,6 +142,12 @@ export function useAttendanceBook() {
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedBatchFilter, setSelectedBatchFilter] = useState('ALL')
   const [toggling, setToggling] = useState<string | null>(null) // "sessionId-usn"
+
+  // Mass Export and Multi-Subject Print States
+  const [isExportingAll, setIsExportingAll] = useState(false)
+  const [isPreparingAllPrint, setIsPreparingAllPrint] = useState(false)
+  const [isPrintingAll, setIsPrintingAll] = useState(false)
+  const [allSubjectsMatrices, setAllSubjectsMatrices] = useState<SubjectPrintData[]>([])
 
   const loadSubjects = useCallback(async () => {
     try {
@@ -177,74 +303,108 @@ export function useAttendanceBook() {
     }
   }, [selectedSubject, refreshMatrix, toast])
 
-  const exportExcel = useCallback(() => {
-    if (!matrix || !selectedSubject) return
-    const subject = subjects.find((s) => s.id === selectedSubject)
-    if (!subject) return
-
-    // Disambiguate duplicate dates if multiple sessions happened on the same date
-    const dateCounts: Record<string, number> = {}
-    matrix.sessions.forEach((s) => {
-      dateCounts[s.date] = (dateCounts[s.date] || 0) + 1
-    })
-
-    const dateSeen: Record<string, number> = {}
-    const sessionCols = matrix.sessions.map((sess) => {
-      let label = sess.date
-      if (dateCounts[sess.date] > 1) {
-        dateSeen[sess.date] = (dateSeen[sess.date] || 0) + 1
-        label = `${sess.date} (S${dateSeen[sess.date]})`
+  const exportExcel = useCallback(async (mode: 'current' | 'all' = 'current') => {
+    if (mode === 'all') {
+      if (subjects.length === 0) {
+        toast.info('No courses found to export')
+        return
       }
-      return { id: sess.id, label }
-    })
-
-    const rows = matrix.students.map((student) => {
-      const applicableSessions = matrix.sessions.filter(
-        (s) => !s.sub_batch_id || s.sub_batch_id === student.sub_batch_id
-      )
-      const sessions: Record<string, boolean | null> = {}
-      matrix.sessions.forEach((sess) => {
-        const isApplicable = !sess.sub_batch_id || sess.sub_batch_id === student.sub_batch_id
-        if (!isApplicable) {
-          sessions[sess.id] = null
-        } else {
-          sessions[sess.id] = matrix.records[sess.id]?.has(student.usn) || false
-        }
-      })
-      const present = applicableSessions.filter((s) => matrix.records[s.id]?.has(student.usn)).length
-      const total = applicableSessions.length
-      return {
-        usn: student.usn,
-        name: student.name,
-        sessions,
-        present,
-        total,
-        percentage: total > 0 ? (present / total) * 100 : 0,
+      setIsExportingAll(true)
+      try {
+        const ay = getAcademicYear()
+        const defaultTeacher = user?.name || 'Faculty Instructor'
+        const allData = await Promise.all(
+          subjects.map(async (subj) => {
+            const m = await attendanceService.getMatrix(subj)
+            return transformMatrixToExcelSubject(subj, m, defaultTeacher, ay)
+          })
+        )
+        exportAllSubjectsAttendanceExcel(allData, defaultTeacher, ay)
+        toast.success(`Exported all ${subjects.length} courses to single Excel workbook`)
+      } catch (err: any) {
+        toast.error('Failed to export all subjects: ' + err.message)
+      } finally {
+        setIsExportingAll(false)
       }
-    })
+    } else {
+      if (!matrix || !selectedSubject) return
+      const subject = subjects.find((s) => s.id === selectedSubject)
+      if (!subject) return
 
-    // Resolve class label including any multi-classes
-    let classLabel = subject.classes?.name || 'Class'
-    if (subject.subject_classes && subject.subject_classes.length > 0) {
-      const extraNames = subject.subject_classes.map(sc => sc.classes?.name).filter(Boolean)
-      if (extraNames.length > 0) {
-        classLabel = `${classLabel} + ${extraNames.join(' + ')}`
-      }
+      const ay = getAcademicYear()
+      const teacher = subject.users?.name || user?.name || 'Faculty Instructor'
+      const subjectExcel = transformMatrixToExcelSubject(subject, matrix, teacher, ay)
+
+      exportAttendanceExcel(subjectExcel)
+      toast.success(`Attendance Excel report downloaded for ${subject.code}`)
     }
+  }, [matrix, selectedSubject, subjects, user, toast])
 
-    exportAttendanceExcel(
-      rows,
-      sessionCols,
-      subject.name,
-      subject.code,
-      classLabel
-    )
-    toast.success('Attendance Excel report downloaded')
-  }, [matrix, selectedSubject, subjects, toast])
+  const printRegister = useCallback(async (mode: 'current' | 'all' = 'current') => {
+    if (mode === 'all') {
+      if (subjects.length === 0) {
+        toast.info('No courses found to print')
+        return
+      }
+      setIsPreparingAllPrint(true)
+      try {
+        const defaultTeacher = user?.name || 'Faculty Instructor'
+        const results: SubjectPrintData[] = await Promise.all(
+          subjects.map(async (subj) => {
+            const m = await attendanceService.getMatrix(subj)
+            const stats: StudentAttendanceStat[] = m.students.map((st) => {
+              const applicableSessions = m.sessions.filter(
+                (s) => !s.sub_batch_id || s.sub_batch_id === st.sub_batch_id
+              )
+              const present = applicableSessions.filter((s) => m.records[s.id]?.has(st.usn)).length
+              const total = applicableSessions.length
+              const percentage = total > 0 ? (present / total) * 100 : 0
+              return {
+                ...st,
+                present,
+                total,
+                percentage,
+                isDefaulter: total > 0 && percentage < 75,
+              }
+            })
+            const sessionTotals = m.sessions.map((sess) => {
+              return m.students.filter((st) => m.records[sess.id]?.has(st.usn)).length
+            })
+            const className = formatSubjectClassNames(subj)
+            const semester = getSemesterFromClass(className)
+            const teacherName = subj.users?.name || defaultTeacher
+            const sum = stats.reduce((acc, st) => acc + st.percentage, 0)
+            const classAverage = stats.length > 0 && m.sessions.length > 0 ? Math.round((sum / stats.length) * 10) / 10 : null
 
-  const printRegister = useCallback(() => {
-    window.print()
-  }, [])
+            return {
+              subject: subj,
+              matrix: m,
+              stats,
+              sessionTotals,
+              className,
+              semester,
+              teacherName,
+              totalStudents: stats.length,
+              totalSessions: m.sessions.length,
+              classAverage,
+            }
+          })
+        )
+        setAllSubjectsMatrices(results)
+        setIsPrintingAll(true)
+        setTimeout(() => {
+          window.print()
+        }, 350)
+      } catch (err: any) {
+        toast.error('Failed to prepare all subjects for print: ' + err.message)
+      } finally {
+        setIsPreparingAllPrint(false)
+      }
+    } else {
+      setIsPrintingAll(false)
+      window.print()
+    }
+  }, [subjects, user, toast])
 
   const currentSubject = useMemo(
     () => subjects.find((s) => s.id === selectedSubject),
@@ -259,8 +419,7 @@ export function useAttendanceBook() {
   }, [matrix])
 
   // Compute student percentages and defaulters (< 75%)
-  // ACCURATE ACADEMIC CALCULATION: Only counts sessions the student was actually assigned to!
-  const studentStats = useMemo(() => {
+  const studentStats: StudentAttendanceStat[] = useMemo(() => {
     if (!matrix) return []
     return matrix.students.map((st) => {
       const applicableSessions = matrix.sessions.filter(
@@ -283,16 +442,6 @@ export function useAttendanceBook() {
   const defaultersCount = useMemo(() => {
     if (!matrix?.sessions.length) return 0
     return studentStats.filter((s) => s.isDefaulter).length
-  }, [studentStats, matrix])
-
-  const excellentCount = useMemo(() => {
-    if (!matrix?.sessions.length) return 0
-    return studentStats.filter((s) => s.percentage >= 85).length
-  }, [studentStats, matrix])
-
-  const goodCount = useMemo(() => {
-    if (!matrix?.sessions.length) return 0
-    return studentStats.filter((s) => s.percentage >= 75 && s.percentage < 85).length
   }, [studentStats, matrix])
 
   const classAverage = useMemo(() => {
@@ -352,8 +501,6 @@ export function useAttendanceBook() {
     showDefaultersOnly,
     setShowDefaultersOnly,
     defaultersCount,
-    excellentCount,
-    goodCount,
     classAverage,
     searchQuery,
     setSearchQuery,
@@ -370,5 +517,14 @@ export function useAttendanceBook() {
     sessionTotals,
     recordSession,
     refreshMatrix,
+    // Multi-subject & Print states
+    isExportingAll,
+    isPreparingAllPrint,
+    isPrintingAll,
+    setIsPrintingAll,
+    allSubjectsMatrices,
+    formatSubjectClass: formatSubjectClassNames,
+    getSemester: getSemesterFromClass,
+    academicYear: getAcademicYear(),
   }
 }

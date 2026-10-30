@@ -5,8 +5,11 @@ export interface SubjectOption {
   name: string
   code: string
   class_id: string
+  teacher_id?: string
+  users?: { name: string } | null
   classes?: { name: string } | null
   subject_classes?: { class_id: string; classes?: { name: string } | null }[]
+  subject_teachers?: { teacher_id: string; users?: { name: string } | null }[]
 }
 
 export interface AttendanceStudent {
@@ -35,7 +38,7 @@ export const attendanceService = {
   async getSubjects() {
     return supabase
       .from('subjects')
-      .select('id, name, code, class_id, classes!class_id(name), subject_classes(class_id, classes!class_id(name))')
+      .select('id, name, code, class_id, teacher_id, users!teacher_id(name), classes!class_id(name), subject_classes(class_id, classes!class_id(name)), subject_teachers(teacher_id, users!teacher_id(name))')
       .order('name')
   },
 

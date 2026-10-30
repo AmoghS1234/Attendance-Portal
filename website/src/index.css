@@ -249,10 +249,17 @@
     background: transparent !important;
   }
 
-  /* High contrast table borders in print */
+  /* High contrast Excel grid table borders in print */
+  .attendance-print-table,
   .attendance-print-table th,
   .attendance-print-table td {
-    border-color: #cbd5e1 !important;
+    border: 1px solid #475569 !important;
+  }
+
+  /* Support for multi-subject continuous document pagination */
+  .page-break-after-always {
+    break-after: page !important;
+    page-break-after: always !important;
   }
 
   /* Keep signature block intact on one page */

@@ -195,6 +195,26 @@ def has_marked_attendance(session_id, mac_address, ip_address):
     return record is not None
 
 
+def get_registered_student_by_mac(mac_address):
+    """Lookup student information registered to a given MAC address.
+    
+    Returns a dict {usn, name, class_id, sub_batch_id} or None.
+    """
+    if not mac_address:
+        return None
+    mac_clean = mac_address.upper().strip()
+    db = get_db()
+    student = db.execute(
+        """SELECT s.usn, s.name, s.class_id, s.sub_batch_id 
+           FROM device_registry dr 
+           JOIN students s ON dr.usn = s.usn 
+           WHERE UPPER(dr.mac_address) = ?""",
+        (mac_clean,)
+    ).fetchone()
+    db.close()
+    return dict(student) if student else None
+
+
 def get_session_attendance(session_id):
     """Get all attendance records for a session."""
     db = get_db()

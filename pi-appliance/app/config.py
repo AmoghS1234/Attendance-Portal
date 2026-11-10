@@ -54,6 +54,8 @@ class Config:
     # Attendance
     ATTENDANCE_DURATION = int(os.environ.get('ATTENDANCE_DURATION', '180'))  # Default 3 minutes for high-density turnover
     ENFORCE_MAC_CHECK = os.environ.get('ENFORCE_MAC_CHECK', 'true').lower() == 'true'
+    # Auto-mark recognized MAC address immediately upon Wi-Fi connection (toggleable via .env)
+    AUTO_MARK_KNOWN_MAC = os.environ.get('AUTO_MARK_KNOWN_MAC', 'true').lower() == 'true'
 
     # Export
     EXPORT_DIR = os.path.join(BASE_DIR, 'exports')

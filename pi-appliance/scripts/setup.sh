@@ -102,6 +102,18 @@ SYSCTL_EOF
 sysctl --system >/dev/null 2>&1 || sysctl -p /etc/sysctl.d/99-attendance.conf >/dev/null 2>&1 || true
 echo "  ✓ Kernel ARP & socket limits tuned for high concurrency."
 
+# Optimize onboard Broadcom/Cypress firmware if minimal variant is present (boosts capacity to ~19 STAs)
+for FW_DIR in /usr/lib/firmware/cypress /lib/firmware/cypress /usr/lib/firmware/brcm /lib/firmware/brcm; do
+    if [ -f "$FW_DIR/cyfmac43455-sdio-minimal.bin" ] && [ -f "$FW_DIR/cyfmac43455-sdio.bin" ]; then
+        echo "  → Linking Cypress minimal firmware to maximize AP station limit..."
+        ln -sf "$FW_DIR/cyfmac43455-sdio-minimal.bin" "$FW_DIR/cyfmac43455-sdio.bin" 2>/dev/null || true
+    fi
+    if [ -f "$FW_DIR/brcmfmac43455-sdio-minimal.bin" ] && [ -f "$FW_DIR/brcmfmac43455-sdio.bin" ]; then
+        echo "  → Linking Broadcom minimal firmware to maximize AP station limit..."
+        ln -sf "$FW_DIR/brcmfmac43455-sdio-minimal.bin" "$FW_DIR/brcmfmac43455-sdio.bin" 2>/dev/null || true
+    fi
+done
+
 # Check for .env file
 if [ ! -f "$PROJECT_DIR/.env" ]; then
     if [ -f "$PROJECT_DIR/.env.example" ]; then

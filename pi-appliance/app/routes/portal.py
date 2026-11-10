@@ -1,6 +1,10 @@
 from flask import Blueprint, render_template, request, redirect, jsonify
 from app.config import Config
-from app.services.attendance import mark_attendance, get_active_session, get_session_count, has_marked_attendance
+from app.database import get_db
+from app.services.attendance import (
+    mark_attendance, get_active_session, get_session_count,
+    has_marked_attendance, get_registered_student_by_mac
+)
 from app.services.network import get_mac_address, deauthenticate_client
 import threading
 import time
@@ -8,8 +12,12 @@ import re
 
 portal_bp = Blueprint('portal', __name__)
 
-def _async_deauth(mac, delay=0.5):
-    """Safely kick a student station in the background to free the AP slot."""
+def _async_deauth(mac, delay=2.0):
+    """Safely kick a student station in the background to free the AP slot.
+    
+    Default delay is 2.0s so the student has sufficient time to clearly view
+    the animated green tick mark and confirmation details before disconnect.
+    """
     if not mac:
         return
     def worker():
@@ -42,12 +50,11 @@ def captive_portal_intercept():
     if session and has_marked_attendance(session['id'], mac, client_ip):
         is_authenticated = True
 
-    # If authenticated, spoof the exact success response the OS expects
-    # so it thinks the internet is working and closes the portal popup,
-    # then quickly kick them so their lingering phone doesn't hoard an AP slot.
+    # If already authenticated, spoof the exact response the OS probe expects
+    # and schedule a background deauth so lingering phones do not hold AP slots.
     if is_authenticated:
         if mac:
-            _async_deauth(mac, delay=1.0)
+            _async_deauth(mac, delay=2.0)
 
         path = request.path
         if 'generate_204' in path:  # Android / ChromeOS
@@ -69,7 +76,8 @@ def captive_portal_intercept():
         return '', 200
 
     # If NOT authenticated, return the universal 302 redirect.
-    # ALL devices (Apple, Android, Windows) treat a 302 redirect as a captive portal trigger.
+    # All major mobile OSs (iOS, Android, Windows) treat a 302 redirect
+    # as the trigger to launch the Captive Portal Assistant browser.
     return redirect(f"http://{Config.AP_IP}/", code=302)
 
 
@@ -98,18 +106,58 @@ def handle_404(e):
 
 @portal_bp.route('/')
 def index():
-    """Main attendance form page."""
+    """Main attendance landing page.
+    
+    Supports instant auto-marking for recognized device MACs (toggleable via .env).
+    """
     session = get_active_session()
     if not session:
         return render_template('portal/inactive.html')
 
+    client_ip = request.remote_addr
+    mac = get_mac_address(client_ip)
+
+    # 1. Already marked attendance in this session:
+    if mac and has_marked_attendance(session['id'], mac, client_ip):
+        student = get_registered_student_by_mac(mac)
+        usn = student['usn'] if student else ''
+        name = student['name'] if student else ''
+        _async_deauth(mac, delay=2.0)
+        return render_template('portal/success.html',
+                               usn=usn,
+                               student_name=name,
+                               already_marked=True)
+
+    # 2. Auto-mark recognized device (toggleable via AUTO_MARK_KNOWN_MAC in .env):
+    if Config.AUTO_MARK_KNOWN_MAC and mac:
+        student = get_registered_student_by_mac(mac)
+        if student:
+            # Device belongs to a registered student — automatically record attendance!
+            success, message = mark_attendance(session['id'], student['usn'], mac, client_ip)
+            if success:
+                # Kick in background after 2.0s so student sees the green tick mark
+                _async_deauth(mac, delay=2.0)
+                return render_template('portal/success.html',
+                                       usn=student['usn'],
+                                       student_name=student['name'],
+                                       auto_marked=True)
+            else:
+                # Auto-mark failed (e.g. wrong batch or not enrolled) -> show form with specific error
+                count = get_session_count(session['id'])
+                return render_template('portal/index.html',
+                                       error=message,
+                                       usn=student['usn'],
+                                       session=session,
+                                       student_count=count)
+
+    # 3. Unrecognized device or manual mode: show input form
     count = get_session_count(session['id'])
     return render_template('portal/index.html', session=session, student_count=count)
 
 
 @portal_bp.route('/submit', methods=['POST'])
 def submit():
-    """Handle attendance form submission."""
+    """Handle manual attendance form submission (for new devices or when auto-mark is off)."""
     usn = request.form.get('usn', '').strip().upper()
 
     session = get_active_session()
@@ -138,11 +186,17 @@ def submit():
     success, message = mark_attendance(session['id'], usn, mac, client_ip)
 
     if success:
-        # Kick student in background to free the hardware Wi-Fi slot for waiting peers
+        # Retrieve student name for display
+        db = get_db()
+        st_row = db.execute("SELECT name FROM students WHERE usn = ?", (usn,)).fetchone()
+        db.close()
+        student_name = st_row['name'] if st_row else ''
+
+        # Kick student in background after 2.0s to allow them to view confirmation
         if mac:
-            _async_deauth(mac, delay=0.5)
+            _async_deauth(mac, delay=2.0)
             
-        return render_template('portal/success.html', usn=usn)
+        return render_template('portal/success.html', usn=usn, student_name=student_name)
     else:
         return render_template('portal/index.html',
                                error=message, usn=usn,

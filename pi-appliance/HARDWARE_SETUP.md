@@ -168,21 +168,29 @@ If you want a portable single-box appliance without an external router:
 
 If you must use only the built-in Raspberry Pi Wi-Fi (`wlan0`) with no extra hardware:
 
-Because the onboard chip can only hold ~8–10 stations at the exact same physical millisecond, the software has been upgraded to act as an ultra-fast **revolving door**:
+Because the onboard Broadcom chip can only hold ~8–10 stations at the exact same physical millisecond, the software operates as an ultra-fast **revolving door**:
 
-1. **Immediate Post-Submission Deauthentication**:
-   As soon as a student marks attendance, their device is returned the success screen and instantly deauthenticated (`hostapd_cli deauthenticate <mac>`), freeing the association slot in ~0.5s for the next student.
-2. **Active Station Sweep Daemon**:
-   Every 2 seconds during the countdown, `sweep_stale_stations()` checks the AP association list. Any station that has already marked attendance is immediately evicted so it cannot hold the slot.
-3. **Aggressive Inactivity Eviction (`ap_max_inactivity=20`)**:
-   Devices that connect but do not submit within 20 seconds are automatically disconnected.
-4. **Expanded `/23` Subnet (500+ Usable IPs)**:
-   DHCP pool ranges from `192.168.4.10` to `192.168.5.250` with `dhcp-lease-max=1000` and fast 2-minute leases.
-5. **Dynamic SSID to Stop Pocket Hoarding (`USE_DYNAMIC_SSID=True`)**:
-   In `pi-appliance/.env`, set:
-   ```bash
-   USE_DYNAMIC_SSID=True
-   ```
-   This prevents students' phones from auto-connecting in their pockets from previous classes and consuming the 8 slots before class even starts.
-6. **Teacher Classroom Best Practice**:
-   With onboard Wi-Fi, students should connect, open the portal, and submit their USN. Their connection will immediately drop, allowing their neighbor to connect.
+1. **Instant Auto-Mark for Known Devices (`AUTO_MARK_KNOWN_MAC=True`)**:
+   - In `pi-appliance/.env`, toggle `AUTO_MARK_KNOWN_MAC=True` (enabled by default).
+   - When a student whose phone MAC address is already in the database connects to Wi-Fi:
+     - The captive portal immediately identifies their device.
+     - Their attendance is instantly logged in the database without asking them to type anything.
+     - The phone displays an animated green checkmark ✓, their full name, and their USN.
+     - A 2-second visual countdown is shown: *"Disconnecting in 2s to free slot for next student..."*.
+     - The device is automatically kicked from the AP after 2s, vacating the radio slot for the next student.
+   - **Throughput**: Each student occupies the Wi-Fi for only ~2.5 seconds total. With 8 association slots, the appliance can cycle through **~200 students in under 60–90 seconds!**
+2. **First-Time / Unrecognized Device Flow**:
+   - If a student is connecting from a new phone or for the first time, they see the standard USN input form.
+   - When they tap **Submit**, their device MAC is automatically linked to their USN in `device_registry`.
+   - From their second class onwards, they are auto-recognized in 2 seconds!
+3. **Active Station Sweep Daemon**:
+   - Every 2 seconds during the session countdown, `sweep_stale_stations()` checks the AP association list. Any station that has already marked attendance is immediately evicted so it cannot hog an association slot.
+4. **Aggressive Inactivity Eviction (`ap_max_inactivity=20`)**:
+   - Devices that connect but do not submit within 20 seconds are automatically disconnected.
+5. **Expanded `/23` Subnet (500+ Usable IPs)**:
+   - DHCP pool ranges from `192.168.4.10` to `192.168.5.250` with `dhcp-lease-max=1000` and fast 2-minute leases.
+6. **Dynamic SSID to Stop Pocket Hoarding (`USE_DYNAMIC_SSID=True`)**:
+   - In `pi-appliance/.env`, set `USE_DYNAMIC_SSID=True`.
+   - This appends the class name to the SSID (e.g., `Attendance ISE-5A`), preventing phones from students in previous periods from auto-connecting in their pockets and taking up the 8 slots.
+7. **Firmware Optimization**:
+   - `setup.sh` checks for the official Cypress/Broadcom `-minimal.bin` firmware variant (which strips out Wi-Fi direct/mesh buffers) to boost the raw association ceiling from ~8 up to ~19 stations.

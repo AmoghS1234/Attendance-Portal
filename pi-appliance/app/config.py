@@ -37,8 +37,10 @@ class Config:
     # Network
     WIFI_INTERFACE = os.environ.get('WIFI_INTERFACE', 'wlan0')
     AP_IP = '192.168.4.1'
-    SSID = 'ATTENDANCE'
-    # Keeping a static SSID prevents iOS/Android from randomizing MAC on every session
+    AP_NETMASK = '255.255.254.0'
+    AP_CIDR = '23'
+    SSID = os.environ.get('HOTSPOT_SSID', 'ATTENDANCE')
+    # Dynamic SSID prevents devices from previous classes auto-connecting in pockets and consuming slots
     USE_DYNAMIC_SSID = os.environ.get('USE_DYNAMIC_SSID', 'false').lower() == 'true'
     FLASK_PORT = 5000
 
@@ -50,7 +52,7 @@ class Config:
     TEACHER_PIN = os.environ.get('TEACHER_PIN', '1234')
 
     # Attendance
-    ATTENDANCE_DURATION = 120  # seconds
+    ATTENDANCE_DURATION = int(os.environ.get('ATTENDANCE_DURATION', '180'))  # Default 3 minutes for high-density turnover
     ENFORCE_MAC_CHECK = os.environ.get('ENFORCE_MAC_CHECK', 'true').lower() == 'true'
 
     # Export

@@ -88,6 +88,20 @@ echo "  → Installing Python dependencies..."
 "$PROJECT_DIR/venv/bin/pip" install -r "$PROJECT_DIR/requirements.txt"
 echo "  ✓ Python virtual environment ready."
 
+# High-density network concurrency kernel tuning (for 200+ students)
+echo "  → Applying high-density kernel sysctl parameters..."
+mkdir -p /etc/sysctl.d
+cat << 'SYSCTL_EOF' > /etc/sysctl.d/99-attendance.conf
+# Attendance Appliance high-capacity concurrency tuning for 200+ clients
+net.ipv4.neigh.default.gc_thresh1 = 512
+net.ipv4.neigh.default.gc_thresh2 = 1024
+net.ipv4.neigh.default.gc_thresh3 = 2048
+net.core.somaxconn = 1024
+net.ipv4.tcp_max_syn_backlog = 2048
+SYSCTL_EOF
+sysctl --system >/dev/null 2>&1 || sysctl -p /etc/sysctl.d/99-attendance.conf >/dev/null 2>&1 || true
+echo "  ✓ Kernel ARP & socket limits tuned for high concurrency."
+
 # Check for .env file
 if [ ! -f "$PROJECT_DIR/.env" ]; then
     if [ -f "$PROJECT_DIR/.env.example" ]; then

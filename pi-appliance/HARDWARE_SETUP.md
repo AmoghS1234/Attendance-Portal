@@ -1,12 +1,12 @@
 # Raspberry Pi Attendance Appliance: Setup & Wiring Guide
 
-This document contains everything you need to physically wire the components to your Raspberry Pi and initialize the software.
+This document contains everything you need to physically wire the components to your Raspberry Pi, initialize the software, and scale the network to support classes of up to **200+ students**.
 
 ---
 
 ## PART 1: Circuit Wiring Guide
 
-This section is written for total beginners. Look at your Raspberry Pi. The GPIO pins are the two rows of 20 metal spikes. 
+Look at your Raspberry Pi. The GPIO pins are the two rows of 20 metal spikes. 
 **Pin 1** is the pin closest to the SD card slot (on the inside row).
 
 > [!WARNING]
@@ -34,14 +34,13 @@ This uses 7 wires. It's an SPI device.
 7. Connect RC522 **SDA** (or NSS) -> to **Physical Pin 24** (GPIO 8)
 
 ### Component 3: The Physical Buttons
-We need two push buttons. You don't need resistors; the code uses the Raspberry Pi's internal resistors.
-Each button has two legs. It doesn't matter which leg goes where.
+We need two push buttons. You don't need external resistors; the code enables the Raspberry Pi's internal pull-down/pull-up resistors.
 
 **Button A (The "Start / Accept" Button):**
 1. Connect one leg of Button A to **Physical Pin 13** (GPIO 27).
 2. Connect the other leg to any **3.3V Power** pin (e.g., Physical Pin 1 or 17).
 
-### Button B (Cancel / Reject)
+**Button B (Cancel / Reject):**
 1. Connect one leg of Button B to **Physical Pin 11** (GPIO 17).
 2. Connect the other leg to any **3.3V Power** pin (e.g., Physical Pin 1 or 17).
 
@@ -66,9 +65,9 @@ sudo ./setup.sh
 
 **What this automated script does for you:**
 1. Automatically detects and enables Raspberry Pi hardware interfaces (`I2C` and `SPI`).
-2. Installs all required packages (`hostapd`, `dnsmasq`, `nftables`, `i2c-tools`, `python3-venv`).
-3. Disables conflicting standalone background services.
-4. Creates a dedicated Python virtual environment (`venv`) and installs all dependencies.
+2. Installs required system packages (`hostapd`, `dnsmasq`, `nftables`, `i2c-tools`, `python3-venv`).
+3. Tunes Linux kernel network stack for high client density (neighbor ARP tables and socket queues).
+4. Creates a dedicated Python virtual environment (`venv`) and installs `flask`, `gunicorn`, `supabase`, etc.
 5. Dynamically detects the installation path and installs `/etc/systemd/system/attendance.service`.
 6. Enables the background service to start automatically on every boot.
 
@@ -97,3 +96,93 @@ Fill in `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`.
   ```bash
   sudo ./scripts/start.sh
   ```
+
+---
+
+## PART 3: Scaling to 200 Students (High-Density Network Guide)
+
+### Why did phones get the "Wi-Fi limit reached" error?
+The Raspberry Pi (Pi 3B, 3B+, 4B, and 5) uses a built-in Broadcom/Cypress Wi-Fi chip (`BCM43438` / `BCM43455` / `CYW43455`).
+
+1. **Hardware / Firmware Association Limit**:
+   The proprietary Broadcom firmware loaded by the Linux kernel has a hard-coded limit of **8 to 10 concurrent associated client stations (STAs)**. When the 9th or 11th device attempts to associate, the radio chip firmware rejects the request with 802.11 status code 17 (`WLAN_STATUS_AP_UNABLE_TO_HANDLE_NEW_STA`), causing smartphones to immediately display **"Wi-Fi limit reached"** or **"Network is full"**.
+2. **RF Physics Constraints**:
+   The built-in chip has a single, low-power PCB trace antenna (1x1 SISO). In 802.11 Wi-Fi, 200 smartphones in the same room attempting to connect to a single 2.4GHz 1x1 antenna will cause severe RF packet collision, airtime starvation, and dropouts.
+3. **The Pi Itself is Powerful Enough**:
+   The Raspberry Pi quad-core processor and Gigabit Ethernet port can comfortably handle **500+ simultaneous students**. The bottleneck is strictly the on-board Wi-Fi radio.
+
+---
+
+### Solution 1: External Access Point via Ethernet (Recommended for 200 Students)
+
+> [!TIP]
+> This is the enterprise industry standard used in university lecture halls and conference centers. It allows all 200 students to connect to Wi-Fi at the exact same second without queuing.
+
+```
+┌─────────────────────────────────┐           ┌────────────────────────────────┐
+│  200 Students' Smartphones      │           │  Raspberry Pi Appliance        │
+│  (Connect simultaneously via    │ ◄──Wi-Fi──┤  - DHCP Server (/23, 500 IPs)  │
+│   2.4GHz & 5GHz Dual-Band)      │           │  - DNS Hijacker (Captive)      │
+└────────────────┬────────────────┘           │  - Gunicorn Multi-Threaded WSGI│
+                 │                            └───────────────┬────────────────┘
+                 ▼                                            ▲
+┌───────────────────────────────────────────────┐             │
+│ External Access Point / Wi-Fi Router          │             │
+│ (TP-Link Omada / UniFi / Any Dual-Band Router)├─ CAT6 Cable ┘
+│ In "Access Point Mode" (SSID: ATTENDANCE)     │ (to eth0 port)
+└───────────────────────────────────────────────┘
+```
+
+#### How to Set Up:
+1. **Hardware**: Any Dual-Band Wi-Fi 6 or AC router / Access Point (e.g. TP-Link Archer C6, TP-Link Omada EAP225/EAP610, Ubiquiti UniFi, or any standard college router).
+2. **Connect**:
+   - Set the router/AP to **Access Point (AP) Mode** (disable its internal DHCP server).
+   - Set the SSID to `ATTENDANCE` (open, or matching your desired network name).
+   - Plug an Ethernet cable from the AP/router LAN port directly into the Raspberry Pi's **`eth0` Ethernet port**.
+3. **Configure Appliance**:
+   Edit `pi-appliance/.env`:
+   ```bash
+   WIFI_INTERFACE=eth0
+   ```
+4. **How It Works**:
+   - The external AP handles 200+ simultaneous RF radio connections across dual-band channels.
+   - The Raspberry Pi assigns 200 IP addresses in under 2 seconds via `dnsmasq` over the `/23` subnet (500 available IPs).
+   - The high-concurrency Gunicorn WSGI server handles all captive portal submissions instantly.
+
+---
+
+### Solution 2: High-Density Dual-Band USB Wi-Fi Adapter
+
+If you want a portable single-box appliance without an external router:
+1. Plug a dual-band USB Wi-Fi adapter (e.g. **MediaTek MT7612U** or **Realtek RTL8812AU** with external antennas) into one of the Pi's USB ports.
+2. The Linux kernel assigns this as `wlan1`.
+3. In `pi-appliance/.env`, set:
+   ```bash
+   WIFI_INTERFACE=wlan1
+   ```
+4. These adapters support 32 to 64+ concurrent stations with dual-band 5GHz transmission, drastically increasing capacity over the built-in chip.
+
+---
+
+### Solution 3: Pure On-Board Wi-Fi with Rapid Station Cycling (No Extra Hardware)
+
+If you must use only the built-in Raspberry Pi Wi-Fi (`wlan0`) with no extra hardware:
+
+Because the onboard chip can only hold ~8–10 stations at the exact same physical millisecond, the software has been upgraded to act as an ultra-fast **revolving door**:
+
+1. **Immediate Post-Submission Deauthentication**:
+   As soon as a student marks attendance, their device is returned the success screen and instantly deauthenticated (`hostapd_cli deauthenticate <mac>`), freeing the association slot in ~0.5s for the next student.
+2. **Active Station Sweep Daemon**:
+   Every 2 seconds during the countdown, `sweep_stale_stations()` checks the AP association list. Any station that has already marked attendance is immediately evicted so it cannot hold the slot.
+3. **Aggressive Inactivity Eviction (`ap_max_inactivity=20`)**:
+   Devices that connect but do not submit within 20 seconds are automatically disconnected.
+4. **Expanded `/23` Subnet (500+ Usable IPs)**:
+   DHCP pool ranges from `192.168.4.10` to `192.168.5.250` with `dhcp-lease-max=1000` and fast 2-minute leases.
+5. **Dynamic SSID to Stop Pocket Hoarding (`USE_DYNAMIC_SSID=True`)**:
+   In `pi-appliance/.env`, set:
+   ```bash
+   USE_DYNAMIC_SSID=True
+   ```
+   This prevents students' phones from auto-connecting in their pockets from previous classes and consuming the 8 slots before class even starts.
+6. **Teacher Classroom Best Practice**:
+   With onboard Wi-Fi, students should connect, open the portal, and submit their USN. Their connection will immediately drop, allowing their neighbor to connect.

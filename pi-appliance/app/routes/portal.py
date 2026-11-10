@@ -1,9 +1,22 @@
 from flask import Blueprint, render_template, request, redirect, jsonify
 from app.config import Config
 from app.services.attendance import mark_attendance, get_active_session, get_session_count, has_marked_attendance
-from app.services.network import get_mac_address
+from app.services.network import get_mac_address, deauthenticate_client
+import threading
+import time
+import re
 
 portal_bp = Blueprint('portal', __name__)
+
+def _async_deauth(mac, delay=0.5):
+    """Safely kick a student station in the background to free the AP slot."""
+    if not mac:
+        return
+    def worker():
+        time.sleep(delay)
+        deauthenticate_client(mac)
+    threading.Thread(target=worker, daemon=True).start()
+
 
 # ── Captive Portal Universal Interceptor ──────────────────────────────────
 
@@ -30,8 +43,12 @@ def captive_portal_intercept():
         is_authenticated = True
 
     # If authenticated, spoof the exact success response the OS expects
-    # so it thinks the internet is working and closes the portal popup.
+    # so it thinks the internet is working and closes the portal popup,
+    # then quickly kick them so their lingering phone doesn't hoard an AP slot.
     if is_authenticated:
+        if mac:
+            _async_deauth(mac, delay=1.0)
+
         path = request.path
         if 'generate_204' in path:  # Android / ChromeOS
             return '', 204
@@ -79,8 +96,6 @@ def handle_404(e):
 
 # ── Student-facing pages ────────────────────────────────────────────────
 
-import re
-
 @portal_bp.route('/')
 def index():
     """Main attendance form page."""
@@ -123,27 +138,9 @@ def submit():
     success, message = mark_attendance(session['id'], usn, mac, client_ip)
 
     if success:
-        # Kick the student off the WiFi so they can't proxy for someone else
-        # We run this in a background thread with a delay so they can actually
-        # see the "success.html" page before their WiFi connection drops.
+        # Kick student in background to free the hardware Wi-Fi slot for waiting peers
         if mac:
-            import threading
-            import time
-            import subprocess
-            def deauth():
-                # 1s gives the client browser enough time to receive and render success.html
-                # while quickly recycling the Wi-Fi station slot for the next student
-                time.sleep(1)
-                try:
-                    interface = Config.WIFI_INTERFACE
-                    # Try both deauthenticate and disassociate to ensure the device is kicked
-                    # hostapd_cli requires lowercase MAC addresses
-                    subprocess.run(['sudo', 'hostapd_cli', '-i', interface, 'deauthenticate', mac.lower()], check=False)
-                    subprocess.run(['sudo', 'hostapd_cli', '-i', interface, 'disassociate', mac.lower()], check=False)
-                except Exception as e:
-                    print(f"Failed to deauthenticate {mac}: {e}")
-            
-            threading.Thread(target=deauth, daemon=True).start()
+            _async_deauth(mac, delay=0.5)
             
         return render_template('portal/success.html', usn=usn)
     else:
@@ -162,4 +159,3 @@ def override_submit():
     return render_template('portal/index.html',
                            error="Device override is only available via online web dashboard.",
                            session=session, student_count=count)
-

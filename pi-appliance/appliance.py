@@ -15,6 +15,7 @@ import time
 import sys
 import subprocess
 import os
+import shutil
 
 # Ensure project root is on the path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -114,31 +115,83 @@ def lookup_rfid(tag_id):
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# FLASK SERVER MANAGEMENT (for captive portal during attendance)
+# FLASK / GUNICORN SERVER MANAGEMENT (for captive portal during attendance)
 # ══════════════════════════════════════════════════════════════════════════════
 
 _flask_process = None
 
 def start_flask():
-    """Start the Flask captive portal server in a background process."""
+    """Start the captive portal WSGI server in a background process.
+    
+    Uses Gunicorn with multi-threading to handle hundreds of concurrent captive
+    portal probe requests during attendance bursts; falls back to Flask run() if
+    Gunicorn is unavailable.
+    """
     global _flask_process
+    project_dir = os.path.dirname(os.path.abspath(__file__))
+    venv_gunicorn = os.path.join(project_dir, 'venv', 'bin', 'gunicorn')
+    
+    gunicorn_bin = None
+    if os.path.exists(venv_gunicorn):
+        gunicorn_bin = venv_gunicorn
+    elif shutil.which('gunicorn'):
+        gunicorn_bin = shutil.which('gunicorn')
+
+    if gunicorn_bin:
+        # High-concurrency production server: 2 workers, 16 threads, 1024 connection queue
+        cmd = [
+            gunicorn_bin,
+            "-w", "2",
+            "-k", "gthread",
+            "--threads", "16",
+            "--backlog", "1024",
+            "-b", "0.0.0.0:80",
+            "--timeout", "15",
+            "app:create_app()"
+        ]
+    else:
+        cmd = [
+            sys.executable, "-c",
+            "from app import create_app; create_app().run(host='0.0.0.0', port=80, debug=False, threaded=True)"
+        ]
+
     _flask_process = subprocess.Popen(
-        [sys.executable, "-c",
-         "from app import create_app; create_app().run(host='0.0.0.0', port=80, debug=False)"],
-        cwd=os.path.dirname(os.path.abspath(__file__)),
+        cmd,
+        cwd=project_dir,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL
     )
-    time.sleep(2)  # Give Flask time to bind
+    time.sleep(2)  # Give server time to bind
 
 
 def stop_flask():
-    """Stop the Flask captive portal server."""
+    """Stop the captive portal WSGI server."""
     global _flask_process
     if _flask_process:
         _flask_process.terminate()
         _flask_process.wait(timeout=5)
         _flask_process = None
+
+
+def sweep_stale_stations(session_id):
+    """Hygiene check: kick stations that have already marked attendance.
+    
+    This continuously vacates physical Wi-Fi association slots on the AP radio
+    so waiting students don't encounter 'Wi-Fi limit reached'.
+    """
+    try:
+        from app.services.network import get_associated_stations, deauthenticate_client
+        from app.services.attendance import has_marked_attendance
+
+        stations = get_associated_stations()
+        if not stations:
+            return
+
+        for mac in stations:
+            if has_marked_attendance(session_id, mac):
+                deauthenticate_client(mac)
+    except Exception:
+        pass
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -368,6 +421,10 @@ def state_attendance_active():
         count = get_session_count(session_id)
         mins, secs = divmod(remaining, 60)
         display_update(f"{mins}:{secs:02d} Std:{count}")
+        
+        # Periodic station sweep: free AP slots held by clients who have already submitted
+        if remaining % 2 == 0:
+            sweep_stale_stations(session_id)
         
         # Non-blocking check if cancel button pressed
         key = check_button_pressed(timeout=1.0)

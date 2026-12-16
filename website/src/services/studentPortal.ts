@@ -30,6 +30,9 @@ export const studentPortalService = {
       supabase.rpc('get_student_recent_activity', { student_usn: studentUsn, max_results: 10 })
     ])
 
+    if (statsRes.error) throw new Error(statsRes.error.message)
+    if (activityRes.error) throw new Error(activityRes.error.message)
+
     const stats: SubjectStats[] = (statsRes.data || []).map((s: {
       subject_id: string
       subject_name: string
@@ -47,10 +50,11 @@ export const studentPortalService = {
   },
 
   async getSubjectDetails(studentUsn: string, subjectUuid: string): Promise<SubjectDetail[]> {
-    const { data } = await supabase.rpc('get_student_subject_details', {
+    const { data, error } = await supabase.rpc('get_student_subject_details', {
       student_usn: studentUsn,
       subject_uuid: subjectUuid
     })
+    if (error) throw new Error(error.message)
     return data || []
   }
 }

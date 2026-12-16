@@ -17,12 +17,33 @@ export interface StudentInput {
   sub_batch_id?: string | null
 }
 
+const PAGE_SIZE = 1000
+
+async function fetchAllPaginated<T>(
+  fetchPage: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>
+) {
+  const allRows: T[] = []
+  let from = 0
+  while (true) {
+    const { data, error } = await fetchPage(from, from + PAGE_SIZE - 1)
+    if (error) return { data: null as T[] | null, error }
+    const rows = data || []
+    allRows.push(...rows)
+    if (rows.length < PAGE_SIZE) break
+    from += PAGE_SIZE
+  }
+  return { data: allRows, error: null }
+}
+
 export const studentsService = {
   async getAll() {
-    return supabase
-      .from('students')
-      .select('*, classes(name), sub_batches(name)')
-      .order('usn', { ascending: true })
+    return fetchAllPaginated((from, to) =>
+      supabase
+        .from('students')
+        .select('*, classes(name), sub_batches(name)')
+        .order('usn', { ascending: true })
+        .range(from, to)
+    )
   },
 
   async create(student: StudentInput) {
@@ -77,7 +98,13 @@ export const studentsService = {
   },
 
   async getDevices() {
-    return supabase.from('device_registry').select('usn, mac_address')
+    return fetchAllPaginated<{ usn: string; mac_address: string }>((from, to) =>
+      supabase
+        .from('device_registry')
+        .select('usn, mac_address')
+        .order('usn', { ascending: true })
+        .range(from, to)
+    )
   },
 
   async getClasses() {

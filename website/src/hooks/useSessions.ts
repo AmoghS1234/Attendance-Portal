@@ -35,35 +35,45 @@ export function useSessions() {
     if (!user) return
     try {
       const [sessRes, subRes, batchRes] = await Promise.all([
-        sessionsService.getSessions(user.role, user.id),
-        sessionsService.getSubjects(user.role, user.id),
+        sessionsService.getSessions(),
+        sessionsService.getSubjects(),
         sessionsService.getSubBatches()
       ])
 
-      if (sessRes.data) {
+      if (sessRes.error) {
+        toast.error('Failed to load sessions: ' + sessRes.error.message)
+      } else if (sessRes.data) {
         const validSessions = user.role === 'teacher' 
           ? (sessRes.data as unknown as SessionItem[]).filter(d => d.subjects) 
           : (sessRes.data as unknown as SessionItem[])
         setSessions(validSessions)
       }
 
-      if (subRes.data) {
+      if (subRes.error) {
+        toast.error('Failed to load subjects: ' + subRes.error.message)
+      } else if (subRes.data) {
         setSubjects(subRes.data as unknown as SubjectOptionItem[])
         if (subRes.data.length > 0) {
           setSelectedSubjectId(subRes.data[0].id)
         }
       }
 
-      if (batchRes.data) {
+      if (batchRes.error) {
+        toast.error('Failed to load sub-batches: ' + batchRes.error.message)
+      } else if (batchRes.data) {
         setSubBatches(batchRes.data)
       }
+    } catch (err: unknown) {
+      toast.error('Failed to load sessions: ' + (err instanceof Error ? err.message : String(err)))
     } finally {
       setLoading(false)
     }
-  }, [user])
+  }, [user, toast])
 
   useEffect(() => {
-    loadData()
+    Promise.resolve().then(() => {
+      loadData()
+    })
   }, [loadData])
 
   const viewRoster = useCallback(async (session: SessionItem) => {

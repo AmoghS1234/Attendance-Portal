@@ -176,8 +176,8 @@ def stop_flask():
 def sweep_stale_stations(session_id):
     """Hygiene check: kick stations that have already marked attendance.
     
-    This continuously vacates physical Wi-Fi association slots on the AP radio
-    so waiting students don't encounter 'Wi-Fi limit reached'.
+    Waits at least 5 seconds after submission so freshly marked students finish
+    viewing their green tick confirmation before deauthentication.
     """
     try:
         from app.services.network import get_associated_stations, deauthenticate_client
@@ -188,10 +188,10 @@ def sweep_stale_stations(session_id):
             return
 
         for mac in stations:
-            if has_marked_attendance(session_id, mac):
+            if has_marked_attendance(session_id, mac, min_age_seconds=5):
                 deauthenticate_client(mac)
-    except Exception:
-        pass
+    except Exception as e:
+        print(f"[WARN] sweep_stale_stations error: {e}")
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -202,6 +202,8 @@ def state_boot():
     """Initialize the database and prepare the system."""
     display("ATTENDANCE", "Booting up...")
     init_db()
+    if Config.TEACHER_PIN == '1234':
+        print("[WARN] Default TEACHER_PIN ('1234') is active. Set TEACHER_PIN in .env for production.")
     
     # Close out any sessions that were interrupted by a power cut
     from app.services.attendance import cleanup_abandoned_sessions

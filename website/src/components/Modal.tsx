@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { X, AlertCircle } from 'lucide-react'
 
@@ -23,10 +23,41 @@ export default function Modal({
   maxWidth = 'md',
   footer
 }: ModalProps) {
+  const titleId = useId()
+  const dialogRef = useRef<HTMLDivElement>(null)
+
   useEffect(() => {
     if (!isOpen) return
+    const previouslyFocused = document.activeElement as HTMLElement | null
+    dialogRef.current?.focus()
+
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape') {
+        onClose()
+        return
+      }
+      if (e.key === 'Tab' && dialogRef.current) {
+        const focusables = dialogRef.current.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+        if (focusables.length === 0) {
+          e.preventDefault()
+          return
+        }
+        const first = focusables[0]
+        const last = focusables[focusables.length - 1]
+        if (e.shiftKey) {
+          if (document.activeElement === first || document.activeElement === dialogRef.current) {
+            e.preventDefault()
+            last.focus()
+          }
+        } else {
+          if (document.activeElement === last) {
+            e.preventDefault()
+            first.focus()
+          }
+        }
+      }
     }
     const prevOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
@@ -35,6 +66,7 @@ export default function Modal({
     return () => {
       document.body.style.overflow = prevOverflow
       window.removeEventListener('keydown', handleKeyDown)
+      previouslyFocused?.focus()
     }
   }, [isOpen, onClose])
 
@@ -61,14 +93,17 @@ export default function Modal({
       <div className="min-h-full flex items-center justify-center p-3 sm:p-6 text-center">
         {/* Modal Dialog Card */}
         <div 
-          className={`relative bg-card border border-border rounded-2xl w-full ${maxWidthClass} shadow-2xl flex flex-col max-h-[calc(100vh-2rem)] sm:max-h-[calc(100vh-3rem)] z-10 text-left my-auto animate-in fade-in zoom-in-95 duration-150`}
+          ref={dialogRef}
+          tabIndex={-1}
+          className={`relative bg-card border border-border rounded-2xl w-full ${maxWidthClass} shadow-2xl flex flex-col max-h-[calc(100vh-2rem)] sm:max-h-[calc(100vh-3rem)] z-10 text-left my-auto animate-in fade-in zoom-in-95 duration-150 focus:outline-none`}
           onClick={(e) => e.stopPropagation()}
           role="dialog"
           aria-modal="true"
+          aria-labelledby={titleId}
         >
           {/* Sticky Header */}
           <div className="flex items-start justify-between p-5 sm:p-6 pb-4 border-b border-border/80 shrink-0 bg-card rounded-t-2xl">
-            <div className="pr-4">
+            <div className="pr-4" id={titleId}>
               {typeof title === 'string' ? (
                 <h3 className="text-lg font-bold text-foreground tracking-tight">{title}</h3>
               ) : (
@@ -112,4 +147,3 @@ export default function Modal({
 
   return createPortal(modalElement, document.body)
 }
-

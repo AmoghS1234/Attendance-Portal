@@ -86,7 +86,7 @@ export default function Login() {
           </div>
 
           {error && (
-            <div className="bg-destructive/10 border border-destructive/20 text-destructive-foreground p-3 rounded-lg text-sm text-center mb-6">
+            <div className="bg-destructive/10 border border-destructive/20 text-destructive font-medium p-3 rounded-lg text-sm text-center mb-6">
               {error}
             </div>
           )}
@@ -94,7 +94,7 @@ export default function Login() {
           {tab === 'staff' ? (
             <form className="space-y-5" onSubmit={handleStaffLogin}>
               <div>
-                <label className="block text-sm font-medium text-foreground mb-1.5">
+                <label htmlFor="login-email" className="block text-sm font-medium text-foreground mb-1.5">
                   Email address
                 </label>
                 <div className="relative rounded-lg shadow-sm">
@@ -102,6 +102,7 @@ export default function Login() {
                     <Mail className="h-5 w-5 text-muted-foreground" />
                   </div>
                   <input
+                    id="login-email"
                     type="email"
                     required
                     value={email}
@@ -113,7 +114,7 @@ export default function Login() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-foreground mb-1.5">
+                <label htmlFor="login-password" className="block text-sm font-medium text-foreground mb-1.5">
                   Password
                 </label>
                 <div className="relative rounded-lg shadow-sm">
@@ -121,6 +122,7 @@ export default function Login() {
                     <Lock className="h-5 w-5 text-muted-foreground" />
                   </div>
                   <input
+                    id="login-password"
                     type="password"
                     required
                     value={password}
@@ -142,7 +144,7 @@ export default function Login() {
           ) : (
             <form className="space-y-5" onSubmit={handleStudentLogin}>
               <div>
-                <label className="block text-sm font-medium text-foreground mb-1.5">
+                <label htmlFor="login-usn" className="block text-sm font-medium text-foreground mb-1.5">
                   University Seat Number (USN)
                 </label>
                 <div className="relative rounded-lg shadow-sm">
@@ -150,6 +152,7 @@ export default function Login() {
                     <GraduationCap className="h-5 w-5 text-muted-foreground" />
                   </div>
                   <input
+                    id="login-usn"
                     type="text"
                     required
                     value={usn}

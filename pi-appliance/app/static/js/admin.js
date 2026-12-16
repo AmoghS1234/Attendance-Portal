@@ -1,5 +1,5 @@
 // ── Admin Dashboard JS ─────────────────────────────────────────────
-// Polls the API for live attendance + OTP updates
+// Polls the API for live attendance updates
 
 document.addEventListener('DOMContentLoaded', () => {
     if (!SESSION_ACTIVE) return;
@@ -38,26 +38,59 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (count === 0) {
             if (!emptyState) {
-                wrap.innerHTML = '<div class="empty-state" id="empty-state"><p>Waiting for students to connect...</p></div>';
+                const emptyDiv = document.createElement('div');
+                emptyDiv.className = 'empty-state';
+                emptyDiv.id = 'empty-state';
+                const p = document.createElement('p');
+                p.textContent = 'Waiting for students to connect...';
+                emptyDiv.appendChild(p);
+                wrap.replaceChildren(emptyDiv);
             }
             return;
         }
 
-        let html = `<table class="attendance-table" id="attendance-table">
-            <thead><tr><th>#</th><th>USN</th><th>MAC Address</th><th>Time</th></tr></thead>
-            <tbody id="attendance-tbody">`;
+        const table = document.createElement('table');
+        table.className = 'attendance-table';
+        table.id = 'attendance-table';
+
+        const thead = document.createElement('thead');
+        const headRow = document.createElement('tr');
+        ['#', 'USN', 'MAC Address', 'Time'].forEach((label) => {
+            const th = document.createElement('th');
+            th.textContent = label;
+            headRow.appendChild(th);
+        });
+        thead.appendChild(headRow);
+        table.appendChild(thead);
+
+        const tbody = document.createElement('tbody');
+        tbody.id = 'attendance-tbody';
 
         attendance.forEach((record, i) => {
-            html += `<tr class="attendance-row">
-                <td>${i + 1}</td>
-                <td class="usn-cell">${record.usn}</td>
-                <td class="mac-cell">${record.mac || 'N/A'}</td>
-                <td class="time-cell">${record.time}</td>
-            </tr>`;
+            const tr = document.createElement('tr');
+            tr.className = 'attendance-row';
+
+            const tdNum = document.createElement('td');
+            tdNum.textContent = String(i + 1);
+
+            const tdUsn = document.createElement('td');
+            tdUsn.className = 'usn-cell';
+            tdUsn.textContent = record.usn || '';
+
+            const tdMac = document.createElement('td');
+            tdMac.className = 'mac-cell';
+            tdMac.textContent = record.mac || 'N/A';
+
+            const tdTime = document.createElement('td');
+            tdTime.className = 'time-cell';
+            tdTime.textContent = record.time || '';
+
+            tr.append(tdNum, tdUsn, tdMac, tdTime);
+            tbody.appendChild(tr);
         });
 
-        html += '</tbody></table>';
-        wrap.innerHTML = html;
+        table.appendChild(tbody);
+        wrap.replaceChildren(table);
     }
 
     // ── Start polling ─────────────────────────────────────────────

@@ -361,12 +361,7 @@ CREATE POLICY "Teachers view own subjects" ON subjects FOR SELECT USING (
   id IN (SELECT get_teacher_subject_ids(auth.uid()))
 );
 
-CREATE POLICY "Teachers insert own subject_classes" ON subject_classes FOR INSERT WITH CHECK (
-  subject_id IN (SELECT get_teacher_subject_ids(auth.uid()))
-);
-CREATE POLICY "Teachers delete own subject_classes" ON subject_classes FOR DELETE USING (
-  subject_id IN (SELECT get_teacher_subject_ids(auth.uid()))
-);
+-- NOTE: subject_classes writes remain admin-only so teachers/co-teachers cannot expand their class scope.
 
 CREATE POLICY "Teachers insert own subject_teachers" ON subject_teachers FOR INSERT WITH CHECK (
   subject_id IN (SELECT id FROM subjects WHERE teacher_id = auth.uid())
@@ -431,11 +426,45 @@ CREATE POLICY "Teachers delete own sessions" ON sessions FOR DELETE USING (
 CREATE POLICY "Teachers view own attendance" ON attendance FOR SELECT USING (
   session_id IN (SELECT id FROM sessions WHERE subject_id IN (SELECT get_teacher_subject_ids(auth.uid())))
 );
-CREATE POLICY "Teachers update own attendance" ON attendance FOR UPDATE USING (
+CREATE POLICY "Teachers update own attendance" ON attendance FOR UPDATE
+USING (
   session_id IN (SELECT id FROM sessions WHERE subject_id IN (SELECT get_teacher_subject_ids(auth.uid())))
+)
+WITH CHECK (
+  session_id IN (SELECT id FROM sessions WHERE subject_id IN (SELECT get_teacher_subject_ids(auth.uid())))
+  AND EXISTS (
+    SELECT 1
+    FROM sessions sess
+    JOIN subjects sub ON sub.id = sess.subject_id
+    JOIN students st ON st.usn = attendance.usn
+    WHERE sess.id = attendance.session_id
+      AND (
+        st.class_id = sub.class_id
+        OR EXISTS (
+          SELECT 1 FROM subject_classes sc
+          WHERE sc.subject_id = sub.id AND sc.class_id = st.class_id
+        )
+      )
+      AND (sess.sub_batch_id IS NULL OR st.sub_batch_id = sess.sub_batch_id)
+  )
 );
 CREATE POLICY "Teachers insert own attendance" ON attendance FOR INSERT WITH CHECK (
   session_id IN (SELECT id FROM sessions WHERE subject_id IN (SELECT get_teacher_subject_ids(auth.uid())))
+  AND EXISTS (
+    SELECT 1
+    FROM sessions sess
+    JOIN subjects sub ON sub.id = sess.subject_id
+    JOIN students st ON st.usn = attendance.usn
+    WHERE sess.id = attendance.session_id
+      AND (
+        st.class_id = sub.class_id
+        OR EXISTS (
+          SELECT 1 FROM subject_classes sc
+          WHERE sc.subject_id = sub.id AND sc.class_id = st.class_id
+        )
+      )
+      AND (sess.sub_batch_id IS NULL OR st.sub_batch_id = sess.sub_batch_id)
+  )
 );
 CREATE POLICY "Teachers delete own attendance" ON attendance FOR DELETE USING (
   session_id IN (SELECT id FROM sessions WHERE subject_id IN (SELECT get_teacher_subject_ids(auth.uid())))

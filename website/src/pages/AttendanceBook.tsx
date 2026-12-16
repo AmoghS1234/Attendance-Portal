@@ -61,11 +61,13 @@ export default function AttendanceBook() {
 
   const handleRecordSessionSubmit = async () => {
     setRecordLoading(true)
-    await recordSession(recordBatchId || null, recordDate || undefined)
+    const ok = await recordSession(recordBatchId || null, recordDate || undefined)
     setRecordLoading(false)
-    setShowRecordModal(false)
-    setRecordBatchId('')
-    setRecordDate('')
+    if (ok) {
+      setShowRecordModal(false)
+      setRecordBatchId('')
+      setRecordDate('')
+    }
   }
 
   if (loading) return (

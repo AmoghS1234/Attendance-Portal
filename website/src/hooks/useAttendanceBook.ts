@@ -191,18 +191,26 @@ export function useAttendanceBook() {
 
   const loadSubjects = useCallback(async () => {
     try {
-      const { data } = await attendanceService.getSubjects()
+      const { data, error } = await attendanceService.getSubjects()
+      if (error) {
+        toast.error('Failed to load subjects: ' + error.message)
+        return
+      }
       if (data && data.length > 0) {
         setSubjects(data as unknown as SubjectOption[])
         setSelectedSubject((prev) => prev || data[0].id)
       }
+    } catch (err: unknown) {
+      toast.error('Failed to load subjects: ' + (err instanceof Error ? err.message : String(err)))
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [toast])
 
   useEffect(() => {
-    loadSubjects()
+    Promise.resolve().then(() => {
+      loadSubjects()
+    })
   }, [loadSubjects])
 
   useEffect(() => {
@@ -217,6 +225,10 @@ export function useAttendanceBook() {
       try {
         const res = await attendanceService.getMatrix(currentSub)
         if (isMounted) setMatrix(res)
+      } catch (err: unknown) {
+        if (isMounted) {
+          toast.error('Failed to load attendance matrix: ' + (err instanceof Error ? err.message : String(err)))
+        }
       } finally {
         if (isMounted) setMatrixLoading(false)
       }
@@ -225,7 +237,7 @@ export function useAttendanceBook() {
     return () => {
       isMounted = false
     }
-  }, [selectedSubject, subjects])
+  }, [selectedSubject, subjects, toast])
 
   const toggleAttendance = useCallback(async (sessionId: string, usn: string) => {
     if (!matrix) return
@@ -297,10 +309,12 @@ export function useAttendanceBook() {
     try {
       const res = await attendanceService.getMatrix(currentSub)
       setMatrix(res)
+    } catch (err: unknown) {
+      toast.error('Failed to refresh attendance register: ' + (err instanceof Error ? err.message : String(err)))
     } finally {
       setMatrixLoading(false)
     }
-  }, [selectedSubject, subjects])
+  }, [selectedSubject, subjects, toast])
 
   const deleteSession = useCallback(async (sessionId: string) => {
     const confirmed = await confirm({
@@ -324,8 +338,8 @@ export function useAttendanceBook() {
     }
   }, [confirm, selectedSubject, refreshMatrix, toast])
 
-  const recordSession = useCallback(async (subBatchId?: string | null, dateStr?: string) => {
-    if (!selectedSubject) return
+  const recordSession = useCallback(async (subBatchId?: string | null, dateStr?: string): Promise<boolean> => {
+    if (!selectedSubject) return false
     const { error } = await attendanceService.createRecordedSession(
       selectedSubject,
       subBatchId || null,
@@ -333,6 +347,7 @@ export function useAttendanceBook() {
     )
     if (error) {
       toast.error('Failed to record session: ' + error.message)
+      return false
     } else {
       toast.success('Session recorded in register. You can now mark attendance.')
       auditService.logAction('SESSION_RECORDED', 'session', null, {
@@ -340,6 +355,7 @@ export function useAttendanceBook() {
         sub_batch_id: subBatchId || null,
       })
       refreshMatrix()
+      return true
     }
   }, [selectedSubject, refreshMatrix, toast])
 
@@ -361,8 +377,8 @@ export function useAttendanceBook() {
         )
         exportAllSubjectsAttendanceExcel(allData, defaultTeacher, ay)
         toast.success(`Exported all ${subjects.length} courses to single Excel workbook`)
-      } catch (err: any) {
-        toast.error('Failed to export all subjects: ' + err.message)
+      } catch (err: unknown) {
+        toast.error('Failed to export all subjects: ' + (err instanceof Error ? err.message : String(err)))
       } finally {
         setIsExportingAll(false)
       }
@@ -438,8 +454,8 @@ export function useAttendanceBook() {
         setTimeout(() => {
           window.print()
         }, 350)
-      } catch (err: any) {
-        toast.error('Failed to prepare all subjects for print: ' + err.message)
+      } catch (err: unknown) {
+        toast.error('Failed to prepare all subjects for print: ' + (err instanceof Error ? err.message : String(err)))
       } finally {
         setIsPreparingAllPrint(false)
       }

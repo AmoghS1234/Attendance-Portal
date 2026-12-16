@@ -34,6 +34,24 @@ export interface AttendanceMatrix {
   records: Record<string, Set<string>> // session_id -> Set<usn>
 }
 
+const PAGE_SIZE = 1000
+
+async function fetchAllPages<T>(
+  fetchPage: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>
+): Promise<T[]> {
+  const allRows: T[] = []
+  let from = 0
+  while (true) {
+    const { data, error } = await fetchPage(from, from + PAGE_SIZE - 1)
+    if (error) throw new Error(error.message)
+    const rows = data || []
+    allRows.push(...rows)
+    if (rows.length < PAGE_SIZE) break
+    from += PAGE_SIZE
+  }
+  return allRows
+}
+
 export const attendanceService = {
   async getSubjects() {
     return supabase
@@ -44,10 +62,12 @@ export const attendanceService = {
 
   async getMatrix(subject: SubjectOption): Promise<AttendanceMatrix> {
     // 1. Resolve all linked classes (support for multi-class combined sessions)
-    const { data: multiClasses } = await supabase
+    const { data: multiClasses, error: mcError } = await supabase
       .from('subject_classes')
       .select('class_id')
       .eq('subject_id', subject.id)
+
+    if (mcError) throw new Error(mcError.message)
 
     const classIds = [subject.class_id]
     if (multiClasses && multiClasses.length > 0) {
@@ -56,22 +76,32 @@ export const attendanceService = {
       })
     }
 
-    const [studentsRes, sessionsRes, subBatchesRes] = await Promise.all([
-      supabase
-        .from('students')
-        .select('usn, name, class_id, sub_batch_id, sub_batches(name)')
-        .in('class_id', classIds)
-        .order('usn'),
-      supabase
-        .from('sessions')
-        .select('id, started_at, sub_batch_id')
-        .eq('subject_id', subject.id)
-        .order('started_at', { ascending: true }),
+    const [studentsData, sessionsData, subBatchesRes] = await Promise.all([
+      fetchAllPages((from, to) =>
+        supabase
+          .from('students')
+          .select('usn, name, class_id, sub_batch_id, sub_batches(name)')
+          .in('class_id', classIds)
+          .order('usn', { ascending: true })
+          .range(from, to)
+      ),
+      fetchAllPages<{ id: string; started_at: string; sub_batch_id: string | null }>((from, to) =>
+        supabase
+          .from('sessions')
+          .select('id, started_at, sub_batch_id')
+          .eq('subject_id', subject.id)
+          .eq('is_active', false)
+          .order('started_at', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to)
+      ),
       supabase
         .from('sub_batches')
         .select('id, name')
         .in('class_id', classIds)
     ])
+
+    if (subBatchesRes.error) throw new Error(subBatchesRes.error.message)
 
     const batchMap: Record<string, string> = {}
     if (subBatchesRes.data) {
@@ -80,17 +110,18 @@ export const attendanceService = {
       })
     }
 
-    const sessionsData = sessionsRes.data || []
     const sessionIds = sessionsData.map((s) => s.id)
 
     let attendanceData: { session_id: string; usn: string }[] = []
     if (sessionIds.length > 0) {
-      const { data } = await supabase
-        .from('attendance')
-        .select('session_id, usn')
-        .in('session_id', sessionIds)
-
-      if (data) attendanceData = data
+      attendanceData = await fetchAllPages<{ session_id: string; usn: string }>((from, to) =>
+        supabase
+          .from('attendance')
+          .select('session_id, usn')
+          .in('session_id', sessionIds)
+          .order('id', { ascending: true })
+          .range(from, to)
+      )
     }
 
     const records: Record<string, Set<string>> = {}
@@ -100,7 +131,7 @@ export const attendanceService = {
     })
 
     return {
-      students: (studentsRes.data || []) as unknown as AttendanceStudent[],
+      students: studentsData as unknown as AttendanceStudent[],
       sessions: sessionsData.map((s) => ({
         id: s.id,
         sub_batch_id: s.sub_batch_id,

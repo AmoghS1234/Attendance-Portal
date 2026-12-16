@@ -37,25 +37,19 @@ export interface AttendanceRecord {
 }
 
 export const sessionsService = {
-  async getSessions(userRole?: string, userId?: string) {
-    let query = supabase
+  async getSessions() {
+    // RLS policies already scope subjects & sessions for primary teachers and co-teachers
+    return supabase
       .from('sessions')
       .select('*, subjects(name, classes!class_id(name), subject_classes(class_id, classes!class_id(name))), sub_batches(name), attendance(count)')
       .order('started_at', { ascending: false })
-
-    if (userRole === 'teacher' && userId) {
-      query = query.eq('subjects.teacher_id', userId)
-    }
-
-    return query
   },
 
-  async getSubjects(userRole?: string, userId?: string) {
-    let query = supabase.from('subjects').select('id, name, class_id, classes!class_id(name), subject_classes(class_id, classes!class_id(name))')
-    if (userRole === 'teacher' && userId) {
-      query = query.eq('teacher_id', userId)
-    }
-    return query
+  async getSubjects() {
+    // RLS policies already scope subjects for primary teachers and co-teachers
+    return supabase
+      .from('subjects')
+      .select('id, name, class_id, classes!class_id(name), subject_classes(class_id, classes!class_id(name))')
   },
 
   async getSubBatches() {

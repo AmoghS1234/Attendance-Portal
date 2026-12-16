@@ -54,11 +54,11 @@ function App() {
               {user && user.role !== 'student' && (
                 <Route element={<Layout />}>
                   <Route path="/dashboard" element={<Dashboard />} />
-                  <Route path="/teachers" element={<Teachers />} />
-                  <Route path="/classes" element={<Classes />} />
+                  <Route path="/teachers" element={user.role === 'admin' ? <Teachers /> : <Navigate to="/dashboard" replace />} />
+                  <Route path="/classes" element={user.role === 'admin' ? <Classes /> : <Navigate to="/dashboard" replace />} />
                   <Route path="/subjects" element={<Subjects />} />
-                  <Route path="/students" element={<Students />} />
-                  <Route path="/devices" element={<Devices />} />
+                  <Route path="/students" element={user.role === 'admin' ? <Students /> : <Navigate to="/dashboard" replace />} />
+                  <Route path="/devices" element={user.role === 'admin' ? <Devices /> : <Navigate to="/dashboard" replace />} />
                   <Route path="/rfid" element={<RfidTags />} />
                   <Route path="/sessions" element={<Sessions />} />
                   <Route path="/attendance-book" element={<AttendanceBook />} />

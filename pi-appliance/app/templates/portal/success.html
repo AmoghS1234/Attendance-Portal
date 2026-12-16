@@ -74,13 +74,13 @@
             {% endif %}
 
             <div class="disconnect-banner">
-                <span id="disconnect-msg">Disconnecting in <span id="countdown" class="countdown-num">2</span>s to free slot for next student...</span>
+                <span id="disconnect-msg">Disconnecting in <span id="countdown" class="countdown-num">3</span>s to free slot for next student...</span>
             </div>
         </div>
     </div>
 
     <script>
-        let count = 2;
+        let count = 3;
         const countdownEl = document.getElementById('countdown');
         const msgEl = document.getElementById('disconnect-msg');
         const timer = setInterval(() => {

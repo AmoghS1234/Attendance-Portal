@@ -37,9 +37,9 @@ export function useDevices() {
   }, [loadData])
 
   const registerDevice = useCallback(async () => {
-    const cleanMac = newDevice.mac_address.toUpperCase().trim()
-    // MAC address validation (e.g. AA:BB:CC:DD:EE:FF or AA-BB-CC-DD-EE-FF)
-    const macRegex = /^([0-9A-F]{2}[:-]){5}([0-9A-F]{2})$/i
+    const cleanMac = newDevice.mac_address.toUpperCase().trim().replace(/-/g, ':')
+    // MAC address validation (normalized to AA:BB:CC:DD:EE:FF)
+    const macRegex = /^([0-9A-F]{2}:){5}([0-9A-F]{2})$/
     if (!macRegex.test(cleanMac)) {
       setModalError('Invalid MAC format. Please use format AA:BB:CC:DD:EE:FF')
       return

@@ -11,6 +11,11 @@ table inet captive_portal {
         # Intercept ALL HTTP traffic and force it to Flask on port 80.
         # This catches captive portal probes sent to hardcoded Google IPs.
         iifname "wlan0" tcp dport 80 redirect to :80
+
+        # Redirect HTTPS, DoT, and QUIC probes to local chain input so they receive
+        # an immediate TCP RST / ICMP unreachable instead of timing out when ip_forward=0.
+        iifname "wlan0" tcp dport { 443, 853 } redirect to :443
+        iifname "wlan0" udp dport 443 redirect to :443
     }
 
     chain input {
@@ -19,6 +24,10 @@ table inet captive_portal {
         iif lo accept
         ct state established,related accept
 
+        # ICMP / ICMPv6 (for fast unreachable signals & neighbor discovery)
+        ip protocol icmp accept
+        ip6 nexthdr icmpv6 accept
+
         # DHCP
         iifname "wlan0" udp dport { 67, 68 } accept
 
@@ -26,10 +35,10 @@ table inet captive_portal {
         iifname "wlan0" udp dport 53 accept
         iifname "wlan0" tcp dport 53 accept
 
-        # HTTP (Flask on port 80)
+        # HTTP (Flask/Gunicorn on port 80)
         iifname "wlan0" tcp dport 80 accept
 
-        # Reject HTTPS and DoT immediately (fast failure triggers captive portal)
+        # Reject HTTPS, DoT, and QUIC immediately (fast failure triggers captive portal)
         iifname "wlan0" tcp dport { 443, 853 } reject with tcp reset
         iifname "wlan0" udp dport 443 reject
 

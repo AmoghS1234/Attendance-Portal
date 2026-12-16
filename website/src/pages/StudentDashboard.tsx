@@ -64,10 +64,11 @@ export default function StudentDashboard() {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {stats.map((stat) => (
-              <div 
-                key={stat.subject_id} 
+              <button
+                type="button"
+                key={stat.subject_id}
                 onClick={() => handleSubjectClick(stat)}
-                className="bg-card border border-border backdrop-blur-md rounded-2xl p-6 hover:border-primary/50 transition-colors cursor-pointer group shadow-sm"
+                className="w-full text-left bg-card border border-border backdrop-blur-md rounded-2xl p-6 hover:border-primary/50 focus:outline-none focus:ring-2 focus:ring-primary transition-colors cursor-pointer group shadow-sm"
               >
                 <div className="flex justify-between items-start mb-4">
                   <div>
@@ -94,7 +95,7 @@ export default function StudentDashboard() {
                   <span>{stat.sessions_present} attended</span>
                   <span>{stat.total_sessions} total</span>
                 </div>
-              </div>
+              </button>
             ))}
           </div>
         )}

@@ -27,7 +27,9 @@ if [ "$STATE" == "hotspot" ]; then
     echo "SSID: $SSID | Gateway: $AP_IP/$AP_NETMASK"
     echo "══════════════════════════════════════════════════════════════════"
     
-    # 1. Apply high-concurrency kernel sysctl tuning for 200+ students
+    # 1. Unblock Wi-Fi, set regulatory domain, and apply high-concurrency kernel sysctl tuning
+    rfkill unblock wifi 2>/dev/null || true
+    iw reg set IN 2>/dev/null || true
     sysctl -w net.ipv4.neigh.default.gc_thresh1=512 2>/dev/null || true
     sysctl -w net.ipv4.neigh.default.gc_thresh2=1024 2>/dev/null || true
     sysctl -w net.ipv4.neigh.default.gc_thresh3=2048 2>/dev/null || true
@@ -41,7 +43,7 @@ if [ "$STATE" == "hotspot" ]; then
     
     if [ "$IS_WIRELESS" -eq 1 ]; then
         sed -i "s/^interface=.*/interface=$IFACE/" "$PROJECT_DIR/network/hostapd.conf"
-        sed -i "s/^ssid=.*/ssid=$SSID/" "$PROJECT_DIR/network/hostapd.conf"
+        sed -i "s|^ssid=.*|ssid=$SSID|" "$PROJECT_DIR/network/hostapd.conf"
     fi
     
     # 3. Stop conflicting services
@@ -51,7 +53,7 @@ if [ "$STATE" == "hotspot" ]; then
         killall wpa_supplicant 2>/dev/null || true
     fi
     
-    # Stop any previous instances of hostapd or dnsmasq
+    # Stop any previous instances of hostapd or dnsmasq and remove stale leases
     if [ -f /tmp/attendance-hostapd.pid ]; then
         kill $(cat /tmp/attendance-hostapd.pid) 2>/dev/null || true
         rm -f /tmp/attendance-hostapd.pid
@@ -62,6 +64,7 @@ if [ "$STATE" == "hotspot" ]; then
     fi
     killall hostapd 2>/dev/null || true
     killall dnsmasq 2>/dev/null || true
+    rm -f /tmp/attendance-dnsmasq.leases
     
     # 4. Configure interface IP
     ip link set "$IFACE" down 2>/dev/null || true
@@ -69,18 +72,21 @@ if [ "$STATE" == "hotspot" ]; then
     ip addr add "$AP_IP/$AP_NETMASK" dev "$IFACE"
     ip link set "$IFACE" up
     
-    # 5. Start dnsmasq for DHCP & DNS interception
-    dnsmasq -C "$PROJECT_DIR/network/dnsmasq.conf" --pid-file=/tmp/attendance-dnsmasq.pid
-    
-    # 6. Start hostapd only if running on a wireless interface
-    # (If using eth0 with an external AP, hostapd is NOT needed because the external AP handles the radio)
+    # 5. Start hostapd FIRST when running on a wireless interface so interface AP mode settles cleanly
     if [ "$IS_WIRELESS" -eq 1 ]; then
         hostapd -B "$PROJECT_DIR/network/hostapd.conf" -P /tmp/attendance-hostapd.pid
+        sleep 1
+        iw dev "$IFACE" set power_save off 2>/dev/null || true
+        ip addr replace "$AP_IP/$AP_NETMASK" dev "$IFACE"
     else
         echo "[INFO] Running on Ethernet ($IFACE) with external AP; hostapd omitted."
     fi
+
+    # 6. Start dnsmasq for DHCP & DNS interception
+    dnsmasq -C "$PROJECT_DIR/network/dnsmasq.conf" --pid-file=/tmp/attendance-dnsmasq.pid --dhcp-leasefile=/tmp/attendance-dnsmasq.leases
     
-    # 7. Load captive portal firewall rules
+    # 7. Clear any leftover table and load captive portal firewall rules
+    nft delete table inet captive_portal 2>/dev/null || true
     nft -f "$PROJECT_DIR/network/captive-portal.nft"
     
     echo "✓ Attendance Hotspot Active."

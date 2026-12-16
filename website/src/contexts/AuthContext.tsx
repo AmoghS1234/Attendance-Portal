@@ -100,6 +100,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     if (profileErr || !profile) return 'Profile not found. Contact admin.'
 
+    localStorage.removeItem('student_session')
     setUser({
       id: profile.id,
       name: profile.name,
@@ -117,6 +118,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     if (error) return error.message
     if (!data || data.length === 0) return 'USN not found. Please check and try again.'
+
+    // Clear any leftover Supabase staff/admin session so student logout cannot reveal it
+    try {
+      await supabase.auth.signOut()
+    } catch {
+      // Ignore signOut errors when switching from an expired/offline staff session
+    }
 
     const student = data[0]
     const session = {
@@ -138,10 +146,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   const logout = async () => {
-    if (user?.role === 'student') {
-      localStorage.removeItem('student_session')
-    } else {
+    localStorage.removeItem('student_session')
+    try {
       await supabase.auth.signOut()
+    } catch {
+      // Ignore signOut errors when no Supabase auth session exists
     }
     setUser(null)
   }

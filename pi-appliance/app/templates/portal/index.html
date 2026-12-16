@@ -56,7 +56,7 @@
                 </button>
             </form>
             {% else %}
-            <form action="{{ url_for('portal.submit') }}" method="POST" class="portal-form" id="attendance-form" onsubmit="return confirm('Are you sure your USN is ' + document.getElementById('usn').value.toUpperCase() + '?');">
+            <form action="{{ url_for('portal.submit') }}" method="POST" class="portal-form" id="attendance-form">
                 <div class="input-group">
                     <label for="usn">University Serial Number</label>
                     <div class="input-wrapper">

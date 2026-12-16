@@ -62,7 +62,8 @@ export const subjectsService = {
         subject_id: res.data.id,
         class_id: cid,
       }))
-      await supabase.from('subject_classes').insert(links)
+      const { error: scError } = await supabase.from('subject_classes').insert(links)
+      if (scError) return { data: null, error: scError }
     }
 
     // Link co-teachers
@@ -72,7 +73,8 @@ export const subjectsService = {
         teacher_id: tid,
         role: 'co_teacher',
       }))
-      await supabase.from('subject_teachers').insert(teachers)
+      const { error: stError } = await supabase.from('subject_teachers').insert(teachers)
+      if (stError) return { data: null, error: stError }
     }
 
     return res
@@ -96,24 +98,28 @@ export const subjectsService = {
     if (res.error) return res
 
     // Re-sync subject_classes
-    await supabase.from('subject_classes').delete().eq('subject_id', id)
+    const { error: delScErr } = await supabase.from('subject_classes').delete().eq('subject_id', id)
+    if (delScErr) return { data: null, error: delScErr }
     if (allClassIds.length > 0) {
       const links = allClassIds.map((cid) => ({
         subject_id: id,
         class_id: cid,
       }))
-      await supabase.from('subject_classes').insert(links)
+      const { error: insScErr } = await supabase.from('subject_classes').insert(links)
+      if (insScErr) return { data: null, error: insScErr }
     }
 
     // Re-sync subject_teachers
-    await supabase.from('subject_teachers').delete().eq('subject_id', id)
+    const { error: delStErr } = await supabase.from('subject_teachers').delete().eq('subject_id', id)
+    if (delStErr) return { data: null, error: delStErr }
     if (input.co_teacher_ids && input.co_teacher_ids.length > 0) {
       const teachers = input.co_teacher_ids.map((tid) => ({
         subject_id: id,
         teacher_id: tid,
         role: 'co_teacher',
       }))
-      await supabase.from('subject_teachers').insert(teachers)
+      const { error: insStErr } = await supabase.from('subject_teachers').insert(teachers)
+      if (insStErr) return { data: null, error: insStErr }
     }
 
     return res

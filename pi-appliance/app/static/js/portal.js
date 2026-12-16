@@ -15,7 +15,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Show loading spinner on submit
     if (form && submitBtn) {
-        form.addEventListener('submit', () => {
+        form.addEventListener('submit', (e) => {
+            if (e.defaultPrevented) return;
             const btnText = submitBtn.querySelector('.btn-text');
             const btnLoader = submitBtn.querySelector('.btn-loader');
             if (btnText) btnText.style.display = 'none';

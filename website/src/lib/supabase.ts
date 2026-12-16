@@ -1,11 +1,18 @@
 import { createClient, processLock } from '@supabase/supabase-js'
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
+const rawSupabaseUrl = import.meta.env.VITE_SUPABASE_URL
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
 
-if (!supabaseUrl || !supabaseAnonKey) {
+if (!rawSupabaseUrl || !supabaseAnonKey) {
   throw new Error("Missing Supabase environment variables.")
 }
+
+const useProxy =
+  ((import.meta.env.PROD && import.meta.env.VITE_USE_SUPABASE_PROXY !== 'false') ||
+    import.meta.env.VITE_USE_SUPABASE_PROXY === 'true') &&
+  typeof window !== 'undefined'
+
+const supabaseUrl = useProxy ? `${window.location.origin}/supabase` : rawSupabaseUrl
 
 // Single primary Supabase client using in-process locking to prevent Navigator LockManager collisions
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {

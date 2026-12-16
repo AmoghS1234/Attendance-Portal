@@ -61,7 +61,7 @@ export function useTeachers() {
   const deleteTeacher = useCallback(async (id: string, name?: string) => {
     const confirmed = await confirm({
       title: 'Delete Faculty Account',
-      message: `Permanently delete ${name ? `faculty member "${name}"` : 'this teacher'}? Their account will be revoked.`,
+      message: `Permanently delete ${name ? `faculty member "${name}"` : 'this teacher'}? Warning: this will also permanently delete all courses, sessions, and attendance records where they are the primary instructor. Reassign courses first if you want to keep attendance history.`,
       confirmText: 'Delete Faculty',
       danger: true,
     })

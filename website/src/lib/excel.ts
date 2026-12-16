@@ -144,10 +144,10 @@ export function exportAttendanceExcel(
   const ws = XLSX.utils.aoa_to_sheet(aoa)
   ws['!cols'] = cols
 
-  const sheetName = `${subjectData.subjectCode}`.replace(/[\/\\?*\[\]:]/g, '_').slice(0, 31)
+  const sheetName = `${subjectData.subjectCode}`.replace(/[/\\?*[\]:]/g, '_').slice(0, 31)
   XLSX.utils.book_append_sheet(wb, ws, sheetName || 'Attendance')
 
-  const cleanClass = subjectData.className.replace(/[\/\\?*\[\]:\s+]+/g, '_')
+  const cleanClass = subjectData.className.replace(/[/\\?*[\]:\s+]+/g, '_')
   const cleanYear = (subjectData.academicYear || '2026-27').replace(/[^a-zA-Z0-9]/g, '-')
   const filename = `Attendance_${subjectData.subjectCode}_${cleanClass}_AY${cleanYear}_${new Date().toISOString().split('T')[0]}.xlsx`
   XLSX.writeFile(wb, filename)
@@ -207,7 +207,7 @@ export function exportAllSubjectsAttendanceExcel(
     const ws = XLSX.utils.aoa_to_sheet(aoa)
     ws['!cols'] = cols
 
-    let baseName = `${subj.subjectCode} (${subj.className})`.replace(/[\/\\?*\[\]:]/g, '_').slice(0, 31)
+    const baseName = `${subj.subjectCode} (${subj.className})`.replace(/[/\\?*[\]:]/g, '_').slice(0, 31)
     let candidate = baseName
     let count = 1
     while (usedSheetNames.has(candidate)) {
@@ -218,7 +218,7 @@ export function exportAllSubjectsAttendanceExcel(
     XLSX.utils.book_append_sheet(wb, ws, candidate)
   })
 
-  const cleanTeacher = teacherName.replace(/[\/\\?*\[\]:\s+]+/g, '_')
+  const cleanTeacher = teacherName.replace(/[/\\?*[\]:\s+]+/g, '_')
   const cleanYear = academicYear.replace(/[^a-zA-Z0-9]/g, '-')
   const filename = `Attendance_All_Subjects_${cleanTeacher}_AY${cleanYear}_${new Date().toISOString().split('T')[0]}.xlsx`
   XLSX.writeFile(wb, filename)
@@ -269,6 +269,8 @@ export async function parseStudentSpreadsheet(
   const errors: string[] = []
 
   const defaultClass = classes.find(c => c.id === targetClassId)
+  const seenUsns = new Set<string>()
+  const usnFormatRegex = /^[A-Z0-9\-_/]{3,25}$/
 
   rawRows.forEach((row, idx) => {
     const entries = Object.entries(row)
@@ -308,10 +310,18 @@ export async function parseStudentSpreadsheet(
     if (!cleanUsn) {
       isValid = false
       rowError = `Row ${idx + 2}: Missing USN`
+    } else if (!usnFormatRegex.test(cleanUsn)) {
+      isValid = false
+      rowError = `Row ${idx + 2}: Invalid USN format "${cleanUsn}"`
+    } else if (seenUsns.has(cleanUsn)) {
+      isValid = false
+      rowError = `Row ${idx + 2}: Duplicate USN "${cleanUsn}"`
     } else if (!cleanName) {
       isValid = false
       rowError = `Row ${idx + 2}: Missing Student Name`
     }
+
+    if (cleanUsn) seenUsns.add(cleanUsn)
 
     // Determine Class ID
     let resolvedClassId: string | null = null
@@ -326,27 +336,33 @@ export async function parseStudentSpreadsheet(
         resolvedClassId = match.id
         resolvedClassName = match.name
       } else {
-        resolvedClassName = `${rawClass} (Unmatched)`
+        resolvedClassName = `${rawClass} (Unknown)`
+        isValid = false
+        if (!rowError) rowError = `Row ${idx + 2}: Unknown class "${rawClass}"`
       }
     }
 
-    // Determine Sub-Batch ID if batch column is present
+    // Determine Sub-Batch ID if batch column is present (exact / token match, never substring match like A1 -> A10)
     let resolvedSubBatchId: string | null = null
     let resolvedSubBatchName: string | undefined
 
     if (rawBatch) {
+      const normalizedTarget = rawBatch.trim().toLowerCase()
+      const escapedTarget = normalizedTarget.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      const suffixRegex = new RegExp(`(?:^|\\s)${escapedTarget}$`, 'i')
       const matchBatch = subBatches.find(sb => {
         const matchesClass = resolvedClassId ? sb.class_id === resolvedClassId : true
-        return matchesClass && (
-          sb.name.toLowerCase() === rawBatch.toLowerCase() ||
-          sb.name.toLowerCase().includes(rawBatch.toLowerCase())
-        )
+        if (!matchesClass) return false
+        const sbName = sb.name.trim().toLowerCase()
+        return sbName === normalizedTarget || sbName === `batch ${normalizedTarget}` || suffixRegex.test(sbName)
       })
       if (matchBatch) {
         resolvedSubBatchId = matchBatch.id
         resolvedSubBatchName = matchBatch.name
       } else {
-        resolvedSubBatchName = rawBatch
+        resolvedSubBatchName = `${rawBatch} (Unknown)`
+        isValid = false
+        if (!rowError) rowError = `Row ${idx + 2}: Unknown batch "${rawBatch}"`
       }
     }
 

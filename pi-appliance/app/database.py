@@ -4,10 +4,11 @@ from app.config import Config
 
 
 def get_db():
-    """Get a database connection with Row factory and WAL mode."""
-    conn = sqlite3.connect(Config.DB_PATH)
+    """Get a database connection with Row factory, busy timeout, and foreign keys."""
+    conn = sqlite3.connect(Config.DB_PATH, timeout=15.0)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA busy_timeout=15000")
+    conn.execute("PRAGMA synchronous=NORMAL")
     conn.execute("PRAGMA foreign_keys=ON")
     return conn
 
@@ -16,6 +17,7 @@ def init_db():
     """Initialize the database schema."""
     os.makedirs(os.path.dirname(Config.DB_PATH), exist_ok=True)
     conn = get_db()
+    conn.execute("PRAGMA journal_mode=WAL")
     conn.executescript('''
         CREATE TABLE IF NOT EXISTS classes (
             id TEXT PRIMARY KEY,

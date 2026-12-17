@@ -44,6 +44,19 @@ def get_mac_address(ip_address):
     except Exception:
         pass
 
+    # Method 3: dnsmasq DHCP leases file (<expiry> <mac> <ip> <hostname> <client-id>)
+    for lease_file in ('/tmp/attendance-dnsmasq.leases', '/var/lib/misc/dnsmasq.leases'):
+        try:
+            with open(lease_file, 'r') as f:
+                for line in f:
+                    fields = line.strip().split()
+                    if len(fields) >= 3 and fields[2] == ip_address:
+                        mac = fields[1].strip()
+                        if mac and mac != '00:00:00:00:00:00':
+                            return mac.upper()
+        except (FileNotFoundError, PermissionError):
+            pass
+
     return None
 
 

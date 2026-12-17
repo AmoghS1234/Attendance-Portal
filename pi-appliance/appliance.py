@@ -16,6 +16,7 @@ import sys
 import subprocess
 import os
 import shutil
+import socket
 
 # Ensure project root is on the path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -119,17 +120,21 @@ def lookup_rfid(tag_id):
 # ══════════════════════════════════════════════════════════════════════════════
 
 _flask_process = None
+_flask_log_file = None
 
 def start_flask():
     """Start the captive portal WSGI server in a background process.
     
     Uses Gunicorn with multi-threading to handle hundreds of concurrent captive
     portal probe requests during attendance bursts; falls back to Flask run() if
-    Gunicorn is unavailable.
+    Gunicorn is unavailable. Polls 127.0.0.1:80 until listening before returning.
     """
-    global _flask_process
+    global _flask_process, _flask_log_file
+    stop_flask()
+
     project_dir = os.path.dirname(os.path.abspath(__file__))
     venv_gunicorn = os.path.join(project_dir, 'venv', 'bin', 'gunicorn')
+    log_path = '/tmp/attendance-portal.log'
     
     gunicorn_bin = None
     if os.path.exists(venv_gunicorn):
@@ -147,6 +152,8 @@ def start_flask():
             "--backlog", "1024",
             "-b", "0.0.0.0:80",
             "--timeout", "15",
+            "--access-logfile", log_path,
+            "--error-logfile", log_path,
             "app:create_app()"
         ]
     else:
@@ -155,22 +162,47 @@ def start_flask():
             "from app import create_app; create_app().run(host='0.0.0.0', port=80, debug=False, threaded=True)"
         ]
 
+    _flask_log_file = open(log_path, "a")
     _flask_process = subprocess.Popen(
         cmd,
         cwd=project_dir,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL
+        stdout=_flask_log_file,
+        stderr=_flask_log_file
     )
-    time.sleep(2)  # Give server time to bind
+
+    # Actively wait until port 80 is accepting TCP connections (up to 8s)
+    deadline = time.time() + 8.0
+    while time.time() < deadline:
+        if _flask_process.poll() is not None:
+            print(f"[WARN] Portal server exited prematurely (check {log_path})")
+            break
+        try:
+            with socket.create_connection(("127.0.0.1", 80), timeout=0.5):
+                return
+        except OSError:
+            time.sleep(0.25)
 
 
 def stop_flask():
     """Stop the captive portal WSGI server."""
-    global _flask_process
+    global _flask_process, _flask_log_file
     if _flask_process:
-        _flask_process.terminate()
-        _flask_process.wait(timeout=5)
+        try:
+            _flask_process.terminate()
+            _flask_process.wait(timeout=5)
+        except Exception:
+            try:
+                _flask_process.kill()
+                _flask_process.wait(timeout=2)
+            except Exception:
+                pass
         _flask_process = None
+    if _flask_log_file:
+        try:
+            _flask_log_file.close()
+        except Exception:
+            pass
+        _flask_log_file = None
 
 
 def sweep_stale_stations(session_id):
@@ -399,51 +431,52 @@ def state_attendance_active():
     session_id = create_session(subject_id=tag['subject_id'], sub_batch_id=tag.get('sub_batch_id'))
     _current_session_id = session_id
     
-    # Switch to hotspot mode
-    display("Starting Hotspot...", "Switching network...")
-    if Config.USE_DYNAMIC_SSID:
-        safe_class_name = "".join(c for c in tag['class_name'] if c.isalnum() or c in [' ', '-', '_'])
-        hotspot_ssid = f"Attendance {safe_class_name}"[:32]
-    else:
-        hotspot_ssid = Config.SSID
-    toggle_network("hotspot", ssid=hotspot_ssid)
-    time.sleep(1)
-    
-    # Start Flask captive portal
+    # Start Flask/Gunicorn FIRST so port 80 is already listening when phones connect
+    display("Starting Portal...", "Warming server...")
     start_flask()
-    
-    display("ACTIVE [A]Cancel", "Students connect")
-    print(f"  Press 'a' during countdown to CANCEL")
-    print(f"{'═'*50}")
-    
+
     duration = Config.ATTENDANCE_DURATION
     cancelled = False
-    
-    for remaining in range(duration, 0, -1):
-        count = get_session_count(session_id)
-        mins, secs = divmod(remaining, 60)
-        display_update(f"{mins}:{secs:02d} Std:{count}")
-        
-        # Periodic station sweep: free AP slots held by clients who have already submitted
-        if remaining % 2 == 0:
-            sweep_stale_stations(session_id)
-        
-        # Non-blocking check if cancel button pressed
-        key = check_button_pressed(timeout=1.0)
-        if key == "a":
-            cancelled = True
-            break
-    
-    print()  # Clear the inline display
-    
-    # Give Flask a 10s grace period to process any final pending submissions
-    if not cancelled:
-        display_update("Finishing...")
-        time.sleep(10)
-    
-    # Stop Flask & hotspot
-    stop_flask()
-    toggle_network("internet")
+
+    try:
+        # Switch to hotspot mode
+        display("Starting Hotspot...", "Switching network...")
+        if Config.USE_DYNAMIC_SSID:
+            safe_class_name = "".join(c for c in tag['class_name'] if c.isalnum() or c in [' ', '-', '_'])
+            hotspot_ssid = f"Attendance {safe_class_name}"[:32]
+        else:
+            hotspot_ssid = Config.SSID
+        toggle_network("hotspot", ssid=hotspot_ssid)
+
+        display("ACTIVE [A]Cancel", "Students connect")
+        print(f"  Press 'a' during countdown to CANCEL")
+        print(f"{'═'*50}")
+
+        for remaining in range(duration, 0, -1):
+            count = get_session_count(session_id)
+            mins, secs = divmod(remaining, 60)
+            display_update(f"{mins}:{secs:02d} Std:{count}")
+            
+            # Periodic station sweep: free AP slots held by clients who have already submitted
+            if remaining % 2 == 0:
+                sweep_stale_stations(session_id)
+            
+            # Non-blocking check if cancel button pressed
+            key = check_button_pressed(timeout=1.0)
+            if key == "a":
+                cancelled = True
+                break
+
+        print()  # Clear the inline display
+
+        # Give Flask a 10s grace period to process any final pending submissions
+        if not cancelled:
+            display_update("Finishing...")
+            time.sleep(10)
+    finally:
+        # Always stop Flask & restore hotspot cleanly even if an exception occurred
+        stop_flask()
+        toggle_network("internet")
     
     if cancelled:
         # Cancel: delete everything as if this never happened

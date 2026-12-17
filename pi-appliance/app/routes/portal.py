@@ -53,8 +53,12 @@ def captive_portal_intercept():
     if host in (Config.AP_IP, '127.0.0.1', 'localhost'):
         return None
 
-    # Static assets and API
-    if request.path.startswith('/static/') or request.path == '/captive-portal-api':
+    # Static assets, API, and form submissions (never 302-redirect POSTs or submit endpoints!)
+    if (
+        request.method == 'POST'
+        or request.path.startswith('/static/')
+        or request.path in ('/captive-portal-api', '/submit', '/override_submit')
+    ):
         return None
 
     # Check if the user has already marked attendance
@@ -193,23 +197,30 @@ def submit():
 
     session = get_active_session()
     if not session:
-        return render_template('portal/inactive.html')
+        return _no_cache(make_response(render_template('portal/inactive.html')))
 
     count = get_session_count(session['id'])
 
     # Validate inputs
     if not usn:
-        return render_template('portal/index.html',
-                               error="Please enter your USN",
-                               session=session, student_count=count)
+        return _no_cache(make_response(render_template(
+            'portal/index.html',
+            error="Please enter your USN",
+            session=session,
+            student_count=count
+        )))
 
     # USN / Student ID Format Validation (letters, numbers, hyphens, slashes)
     if not re.match(r'^[A-Z0-9\-_/]{3,25}$', usn):
-        return render_template('portal/index.html',
-                               error="Invalid USN format. Please enter a valid University Seat Number.",
-                               usn=usn, session=session, student_count=count)
+        return _no_cache(make_response(render_template(
+            'portal/index.html',
+            error="Invalid USN format. Please enter a valid University Seat Number.",
+            usn=usn,
+            session=session,
+            student_count=count
+        )))
 
-    # Get MAC address from ARP table
+    # Get MAC address from ARP table / dnsmasq leases
     client_ip = request.remote_addr
     mac = get_mac_address(client_ip)
 
@@ -227,11 +238,15 @@ def submit():
         if mac:
             _async_deauth(mac, delay=3.0)
 
-        return render_template('portal/success.html', usn=usn, student_name=student_name)
+        return _no_cache(make_response(render_template('portal/success.html', usn=usn, student_name=student_name)))
     else:
-        return render_template('portal/index.html',
-                               error=message, usn=usn,
-                               session=session, student_count=count)
+        return _no_cache(make_response(render_template(
+            'portal/index.html',
+            error=message,
+            usn=usn,
+            session=session,
+            student_count=count
+        )))
 
 
 @portal_bp.route('/override_submit', methods=['POST'])
@@ -239,8 +254,11 @@ def override_submit():
     """Handle device override submission fallback."""
     session = get_active_session()
     if not session:
-        return render_template('portal/inactive.html')
+        return _no_cache(make_response(render_template('portal/inactive.html')))
     count = get_session_count(session['id'])
-    return render_template('portal/index.html',
-                           error="Device override is only available via online web dashboard.",
-                           session=session, student_count=count)
+    return _no_cache(make_response(render_template(
+        'portal/index.html',
+        error="Device override is only available via online web dashboard.",
+        session=session,
+        student_count=count
+    )))
